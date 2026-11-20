@@ -55,6 +55,8 @@ type toolView struct {
 	ID         string            `json:"id"`
 	Assignment *stock.Assignment `json:"assignment"`
 	Reported   *reportedView     `json:"reported"`
+	LoadID     string            `json:"load_id,omitempty"`
+	TagPending bool              `json:"tag_pending,omitempty"`
 	FromNFC    bool              `json:"from_nfc"`
 	Assign     assign.Reason     `json:"assign"`
 	Unassign   assign.Reason     `json:"unassign"`
@@ -113,7 +115,8 @@ func shapeOf(tree connectorapi.ToolTree, id connectorapi.ToolID, view *toolView)
 type toolsView struct {
 	printerView
 
-	Tools []toolView `json:"tools"`
+	LoadFinished bool       `json:"load_finished,omitempty"`
+	Tools        []toolView `json:"tools"`
 }
 
 // tools answers the tools of one printer.
@@ -159,7 +162,7 @@ func (s *server) tools(w http.ResponseWriter, r *http.Request, by string) {
 
 	for _, id := range slices.Sorted(maps.Keys(p.Tools.Tools)) {
 		tool := p.Tools.Tools[id]
-		if !holdsMaterial(tool) {
+		if !assign.HoldsMaterial(tool) {
 			continue
 		}
 
@@ -172,14 +175,26 @@ func (s *server) tools(w http.ResponseWriter, r *http.Request, by string) {
 		}
 
 		view := toolView{
-			ID: string(id), Assignment: on[string(id)], Reported: reportedOf(*tool), FromNFC: rules.FromNFC,
-			Assign: assign.MayAssign(state, rules, candidate), Unassign: assign.MayUnassign(state, rules),
+			ID:         string(id),
+			LoadID:     p.Load.ForTool(id),
+			Assignment: on[string(id)],
+			Reported:   reportedOf(*tool),
+			FromNFC:    rules.FromNFC,
+			Assign:     assign.MayAssign(state, rules, candidate),
+			Unassign:   assign.MayUnassign(state, rules),
+		}
+		if rules.FromNFC {
+			var last connectorapi.ReportedMaterial
+			if view.Assignment != nil {
+				last, _ = stock.DecodeReport(view.Assignment.Reported)
+			}
+			view.TagPending = last.InstanceUUID != tool.Reported.InstanceUUID
 		}
 		shapeOf(p.Tools, id, &view)
 		out = append(out, view)
 	}
 
-	answer(w, http.StatusOK, toolsView{printerView: view, Tools: out})
+	answer(w, http.StatusOK, toolsView{printerView: view, LoadFinished: p.Load.Finished, Tools: out})
 }
 
 // toolRow is one printer tool as another module reads it: what is on it,
@@ -269,7 +284,7 @@ func (s *server) allTools(w http.ResponseWriter, r *http.Request, by string) {
 func rowsOf(p printers.Printer, on map[[2]string]stock.AssignedSpool, rows []toolRow) []toolRow {
 	for _, id := range slices.Sorted(maps.Keys(p.Tools.Tools)) {
 		tool := p.Tools.Tools[id]
-		if !holdsMaterial(tool) {
+		if !assign.HoldsMaterial(tool) {
 			continue
 		}
 
@@ -303,13 +318,6 @@ func reportedOf(t connectorapi.Tool) *reportedView {
 	}
 
 	return view
-}
-
-// holdsMaterial is true for a tool that takes a material: one the printer
-// has switched on, and not a head with a feeder. Each slot of a feeder holds
-// its own material, and the head holds none.
-func holdsMaterial(t *connectorapi.Tool) bool {
-	return t != nil && !t.Disabled && !t.HasFeeder()
 }
 
 // toolHandler is a route on one tool the caller may operate.
@@ -357,7 +365,7 @@ func (s *server) operating(next toolHandler, gone handler) handler {
 			return
 		}
 
-		if tool := p.Tools.Tools[connectorapi.ToolID(id)]; holdsMaterial(tool) {
+		if tool := p.Tools.Tools[connectorapi.ToolID(id)]; assign.HoldsMaterial(tool) {
 			next(w, r, by, p, *tool)
 
 			return
@@ -388,8 +396,9 @@ func refuseTool(w http.ResponseWriter, p printers.Printer, reason assign.Reason)
 
 // assignRequest names a material or a spool, one of the two.
 type assignRequest struct {
-	MaterialUUID string `json:"material_uuid,omitempty"`
-	SpoolID      *int64 `json:"spool_id,omitempty"`
+	AfterLoad    *string `json:"after_load,omitempty"`
+	MaterialUUID string  `json:"material_uuid,omitempty"`
+	SpoolID      *int64  `json:"spool_id,omitempty"`
 }
 
 // assign puts a material or a spool on a tool, once the rules allow it.
@@ -405,15 +414,26 @@ func (s *server) assign(w http.ResponseWriter, r *http.Request, by string, p pri
 		return
 	}
 
-	state, rules := assign.StateOf(p.Connected, p.State), assign.ToolOf(tool)
-
 	a, err := s.store.AssignIf(r.Context(), by, stock.Assignment{
 		DeviceID: p.ID, ToolID: string(tool.ID), MaterialUUID: body.MaterialUUID, SpoolID: body.SpoolID,
 		By: stock.ByPerson,
 	}, func(a stock.Assignment) error {
+		if body.AfterLoad != nil {
+			current, ok := s.fleet.Printer(p.ID)
+			t := current.Tools.Tools[tool.ID]
+			if !ok || *body.AfterLoad == "" || current.Load.ForTool(tool.ID) != *body.AfterLoad ||
+				!assign.HoldsMaterial(t) || t.Material == nil || !current.Connected {
+				return refusalError(assign.LoadInterrupted)
+			}
+			if !current.Load.Finished {
+				return refusalError(assign.WhileBusy)
+			}
+			p, tool = current, *t
+		}
+
 		if reason := assign.MayAssign(
-			state,
-			rules,
+			assign.StateOf(p.Connected, p.State),
+			assign.ToolOf(tool),
 			assign.Candidate{Abbreviation: a.Abbreviation, Type: a.Type},
 		); reason != assign.Allowed {
 			return refusalError(reason)
@@ -528,7 +548,7 @@ func (s *server) placed(ctx context.Context, by string, spools []stock.Spool) {
 			continue
 		}
 
-		on.Gone = !holdsMaterial(p.Tools.Tools[connectorapi.ToolID(on.ToolID)])
+		on.Gone = !assign.HoldsMaterial(p.Tools.Tools[connectorapi.ToolID(on.ToolID)])
 	}
 }
 

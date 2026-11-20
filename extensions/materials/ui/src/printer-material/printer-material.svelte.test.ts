@@ -260,6 +260,135 @@ describe('the material section', () => {
     await expect.poll(() => sent(stub, 'PUT')).toEqual([{ spool_id: 7 }]);
   });
 
+  it.each([
+    { compact: true, outcome: 'confirm' },
+    { compact: false, outcome: 'confirm' },
+    { compact: true, outcome: 'brief stop' },
+    { compact: false, outcome: 'next load' },
+    { compact: false, outcome: 'server interruption' },
+    { compact: true, outcome: 'known tag' },
+  ])(
+    'keeps a busy tool selection pending for $outcome (compact=$compact)',
+    async ({ compact, outcome }) => {
+      const live = $state({ state: 'BUSY' });
+      const fleet: ReadonlyFleet = {
+        devices: [],
+        loading: false,
+        loaded: true,
+        error: undefined,
+        device: () =>
+          ({
+            id: 'core',
+            connected: true,
+            state: { '/state': live.state },
+          }) as unknown as Device,
+      };
+      const busy = printer(
+        [
+          tool('0', {
+            assign: 'busy',
+            load_id: 'load-1',
+            unassign: 'busy',
+            reported: reported({ abbreviation: 'PLA' }),
+          }),
+        ],
+        { state: 'BUSY' },
+      );
+      const done = printer(
+        [
+          tool(
+            '0',
+            outcome === 'known tag'
+              ? {
+                  load_id: 'load-1',
+                  from_nfc: true,
+                  assign: 'nfc',
+                  reported: reported({
+                    instance_uuid: 'tag',
+                    material_uuid: '',
+                  }),
+                  assignment: assignment({
+                    by: 'printer',
+                    material_uuid: 'b',
+                    spool_id: 7,
+                  }),
+                }
+              : {
+                  load_id: 'load-1',
+                  reported: reported({ abbreviation: 'PLA' }),
+                },
+          ),
+        ],
+        { load_finished: true },
+      );
+      const stub = started(
+        {
+          [TOOLS]: [busy, done],
+          [`${TOOLS}/0`]: [
+            outcome === 'server interruption'
+              ? refused(409, 'materials/TOOL_REFUSED', {
+                  reason: 'load-interrupted',
+                  state: 'STOPPED',
+                })
+              : { status: 200, body: assignment() },
+          ],
+        },
+        fleet,
+      );
+      await render(PrinterMaterial, { deviceId: 'core', compact });
+      if (compact) await page.getByTestId('filament-position').click();
+      else
+        await page.getByRole('button', { name: 'Assign', exact: true }).click();
+      await page.getByRole('button', { name: /^PLA b/ }).click();
+      await page.getByRole('button', { name: 'Select for this load' }).click();
+      await expect
+        .element(page.getByText('Waiting for the printer to finish.'))
+        .toBeVisible();
+      expect(sent(stub, 'PUT')).toEqual([]);
+      const discarded = page.getByText(
+        'Selection discarded. Check the material on the printer.',
+      );
+      if (outcome === 'brief stop') {
+        live.state = 'ATTENTION';
+        await expect.element(discarded).toBeVisible();
+      }
+      live.state = 'IDLE';
+      const confirm = page.getByRole('button', {
+        name: 'Confirm loaded material',
+      });
+      if (outcome === 'known tag') {
+        await expect
+          .element(page.getByText('Waiting for the printer to finish.'))
+          .not.toBeInTheDocument();
+        await expect.element(discarded).not.toBeInTheDocument();
+        expect(sent(stub, 'PUT')).toEqual([]);
+        return;
+      }
+      if (outcome === 'brief stop') {
+        await expect.element(discarded).toBeVisible();
+        await expect.element(confirm).not.toBeInTheDocument();
+        return;
+      }
+      await expect.element(confirm).toBeEnabled();
+      if (outcome === 'next load') {
+        live.state = 'BUSY';
+        await expect.element(discarded).toBeVisible();
+        live.state = 'IDLE';
+        await expect.element(confirm).not.toBeInTheDocument();
+        return;
+      }
+      expect(sent(stub, 'PUT')).toEqual([]);
+      await confirm.click();
+      if (outcome === 'server interruption') {
+        await expect.element(discarded).toBeVisible();
+        await expect.element(confirm).not.toBeInTheDocument();
+      }
+      await expect
+        .poll(() => sent(stub, 'PUT'))
+        .toEqual([{ material_uuid: 'b', after_load: 'load-1' }]);
+    },
+  );
+
   it('lists favourites, then the catalogue, from one search', async () => {
     const stub = started({
       [TOOLS]: [printer([tool('0')])],

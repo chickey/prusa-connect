@@ -7,6 +7,12 @@ Write the entry in the same change as the code. One bullet per behaviour a
 person outside this repository can observe: a route, a setting, a screen, a
 refusal. Name the route and the setting key, never a function or a file.
 
+## 0.3.3 - 2026-12-09
+
+### Added
+
+- On tools that report their material, operators can pick a material or spool while the printer loads filament. The picker keeps the choice open for confirmation when the printer is ready. A load that ends in STOPPED, as one after a stopped print, counts as finished.
+
 ## 0.3.2 - 2026-12-09
 
 ### Changed

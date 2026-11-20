@@ -50,6 +50,7 @@ type Printer struct {
 	Connected       bool
 	// State is the value of the printer's state machine, such as IDLE.
 	State string
+	Load  Load
 	Tools connectorapi.ToolTree
 }
 
@@ -63,6 +64,7 @@ type Follower struct {
 
 	mu       sync.Mutex
 	printers map[string]deviceapi.Device
+	loads    map[string]Load
 	// listed is true once a listing of the printers was read.
 	listed bool
 
@@ -74,7 +76,7 @@ type Follower struct {
 func New(devices Devices, subscribe Subscribe, store *stock.Store, log *slog.Logger) *Follower {
 	return &Follower{
 		devices: devices, subscribe: subscribe, store: store, log: log,
-		printers: map[string]deviceapi.Device{},
+		printers: map[string]deviceapi.Device{}, loads: map[string]Load{},
 	}
 }
 
@@ -89,7 +91,9 @@ func (f *Follower) Printer(id string) (Printer, bool) {
 		return Printer{}, false
 	}
 
-	return printerOf(d), true
+	p := printerOf(d)
+	p.Load = f.loads[id]
+	return p, true
 }
 
 // Listed is true once the follower has listed the printers. A printer it
@@ -142,7 +146,8 @@ func printerOf(d deviceapi.Device) Printer {
 // lost, so the first window of each subscription lists the printers again.
 func (f *Follower) Run(ctx context.Context) error {
 	params := busapi.SubscribeParams{Types: []string{
-		event.TypeDeviceTelemetrySampled, event.TypeDevicePresenceChanged, event.TypeDeviceRecordChanged,
+		event.TypeDeviceTelemetrySampled, event.TypeDevicePresenceChanged,
+		event.TypeDeviceRecordChanged, event.TypeDeviceStateChanged,
 	}}
 
 	for wait := firstRetry; ; {
@@ -158,6 +163,10 @@ func (f *Follower) Run(ctx context.Context) error {
 				return f.window(ctx, w)
 			})
 		}
+
+		f.mu.Lock()
+		clear(f.loads)
+		f.mu.Unlock()
 
 		if read {
 			wait = firstRetry
@@ -201,6 +210,7 @@ func (f *Follower) reload(ctx context.Context) error {
 	}
 
 	f.mu.Lock()
+	clear(f.loads)
 	f.printers, f.listed = listed, true
 	f.mu.Unlock()
 
@@ -269,42 +279,21 @@ func (f *Follower) window(ctx context.Context, w busapi.Window) error {
 		}
 	}
 
-	changed, gone := f.samples(w.Telemetry)
+	changed, gone := f.samples(w.Telemetry, w.Events...)
 
 	for _, raw := range w.Events {
-		id, ok := deviceOf(raw)
+		var envelope event.Envelope
+		if json.Unmarshal(raw, &envelope) != nil || envelope.Type == event.TypeDeviceStateChanged {
+			continue
+		}
+		id, ok := deviceOf(envelope.Subject)
 		if !ok {
 			continue
 		}
 
-		d, err := f.devices.Get(ctx, deviceapi.GetParams{ID: id})
-		if errors.Is(err, deviceapi.ErrNoDevice) {
-			f.mu.Lock()
-			delete(f.printers, id)
-			f.mu.Unlock()
-
-			continue
+		if err := f.refresh(ctx, id); err != nil {
+			return err
 		}
-
-		if err != nil {
-			return fmt.Errorf("read printer %s: %w", id, err)
-		}
-
-		if d.Retired {
-			f.mu.Lock()
-			delete(f.printers, id)
-			f.mu.Unlock()
-
-			if err = f.forget(ctx, id); err != nil {
-				return err
-			}
-
-			continue
-		}
-
-		f.mu.Lock()
-		f.printers[id] = d
-		f.mu.Unlock()
 
 		changed[id] = true
 	}
@@ -320,18 +309,49 @@ func (f *Follower) window(ctx context.Context, w busapi.Window) error {
 	return nil
 }
 
+// refresh reads the device after a presence or record change.
+func (f *Follower) refresh(ctx context.Context, id string) error {
+	d, err := f.devices.Get(ctx, deviceapi.GetParams{ID: id})
+	missing := errors.Is(err, deviceapi.ErrNoDevice)
+	if err != nil && !missing {
+		return fmt.Errorf("read printer %s: %w", id, err)
+	}
+	f.mu.Lock()
+	if missing || d.Retired {
+		delete(f.loads, id)
+		delete(f.printers, id)
+	} else {
+		old := f.printers[id]
+		if !d.Connected || d.CapabilityEpoch != old.CapabilityEpoch {
+			delete(f.loads, id)
+		} else if _, ok := f.loads[id]; ok {
+			f.checkLoadTools(id, connectorapi.ReadTools(old.State), connectorapi.ReadTools(d.State))
+		}
+		f.printers[id] = d
+	}
+	f.mu.Unlock()
+	if d.Retired {
+		return f.forget(ctx, id)
+	}
+	return nil
+}
+
 // samples writes the telemetry of one window into the printers' trees. A
 // null value removes its path. It answers the printers a tool path of
 // changed, and the tools each of them lost: tools in the tree before the
 // window and out of it after. Only such an explicit removal takes a tool
 // away. A tree read whole may still be filling after a reconnect, and a tool
 // missing from it has not left.
-func (f *Follower) samples(telemetry []json.RawMessage) (map[string]bool, map[string][]connectorapi.ToolID) {
+func (f *Follower) samples(telemetry []json.RawMessage, facts ...json.RawMessage) (
+	map[string]bool, map[string][]connectorapi.ToolID,
+) {
 	changed := map[string]bool{}
 	before := map[string]connectorapi.ToolTree{}
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	f.loadEvents(facts)
 
 	for _, raw := range telemetry {
 		id, path, value, ok := sampleOf(raw)
@@ -361,6 +381,7 @@ func (f *Follower) samples(telemetry []json.RawMessage) (map[string]bool, map[st
 
 	for id, tree := range before {
 		after := connectorapi.ReadTools(f.printers[id].State)
+		f.checkLoadTools(id, tree, after)
 		for tool := range tree.Tools {
 			if after.Tools[tool] == nil {
 				gone[id] = append(gone[id], tool)
@@ -395,7 +416,7 @@ func sampleOf(raw json.RawMessage) (id, path string, value json.RawMessage, ok b
 		return "", "", nil, false
 	}
 
-	id, ok = deviceOf(raw)
+	id, ok = deviceOf(envelope.Subject)
 
 	return id, reading.Path, reading.Value, ok
 }
@@ -414,13 +435,8 @@ func write(d *deviceapi.Device, path string, value json.RawMessage) {
 }
 
 // deviceOf reads the device id out of an envelope's subject, device:<id>.
-func deviceOf(raw json.RawMessage) (string, bool) {
-	var envelope event.Envelope
-	if json.Unmarshal(raw, &envelope) != nil {
-		return "", false
-	}
-
-	origin, err := event.ParseOrigin(envelope.Subject)
+func deviceOf(subject string) (string, bool) {
+	origin, err := event.ParseOrigin(subject)
 	if err != nil || origin.Kind() != event.KindDevice {
 		return "", false
 	}

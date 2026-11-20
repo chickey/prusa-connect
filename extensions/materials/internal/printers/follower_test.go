@@ -251,6 +251,70 @@ func sample(path string, value any) json.RawMessage {
 	})
 }
 
+func TestPendingLoadFollowsOneBusyPeriod(t *testing.T) {
+	w := follow(t, printer("p1", map[connectorapi.ToolID]tool{"0": pla(""), "1": pla("")}))
+	w.start(t)
+	read := func() Load {
+		p, _ := w.follower.Printer("p1")
+		return p.Load
+	}
+	state := func(word string) {
+		w.bus.send(t, busapi.Window{Telemetry: []json.RawMessage{sample(statePath, word)}})
+	}
+	fact := func(from, to string) json.RawMessage {
+		return encode(event.Envelope{Type: event.TypeDeviceStateChanged, Subject: "device:p1",
+			Data: encode(event.StateChanged{DeviceID: "p1", From: from, To: to})})
+	}
+
+	state("BUSY")
+	if read().ID != "" {
+		t.Fatal("telemetry alone offered a selection")
+	}
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("IDLE", "BUSY")}})
+	first := read()
+	state("MANIPULATING")
+	state("IDLE")
+	if first.ID == "" || read().ID != first.ID || read().Finished || first.Finished {
+		t.Fatal("a sample ended the selection")
+	}
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("BUSY", "MANIPULATING"), fact("MANIPULATING", "IDLE")}})
+	if got := read(); got.ID != first.ID || !got.Finished {
+		t.Fatal("the load lost its selection before confirmation")
+	}
+
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("IDLE", "BUSY"), fact("BUSY", "IDLE")}})
+	second := read()
+	if second.ID == first.ID || !second.Finished {
+		t.Fatal("a second load kept the first selection")
+	}
+	w.bus.send(
+		t,
+		busapi.Window{
+			Events: []json.RawMessage{fact("IDLE", "BUSY"), fact("BUSY", "STOPPED"), fact("STOPPED", "IDLE")},
+		},
+	)
+	if stopped := read(); stopped.ID == "" || stopped.ID == second.ID || !stopped.Finished {
+		t.Fatal("a load that ended in STOPPED did not finish")
+	}
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("IDLE", "BUSY")}})
+	enabled := connectorapi.ToolPath("0", connectorapi.ToolEnabled)
+	w.bus.send(t, busapi.Window{Telemetry: []json.RawMessage{sample(enabled, false)}})
+	w.bus.send(t, busapi.Window{Telemetry: []json.RawMessage{sample(enabled, true)}})
+	remaining := read()
+	if remaining.ForTool("0") != "" || remaining.ForTool("1") == "" {
+		t.Fatalf("after disabling tool 0 the tool ids are %q and %q", remaining.ForTool("0"), remaining.ForTool("1"))
+	}
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("BUSY", "IDLE")}})
+	if load := read(); !load.Finished || load.ForTool("1") != remaining.ForTool("1") {
+		t.Fatal("the other tool could not confirm its load")
+	}
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{fact("IDLE", "BUSY")}})
+	w.bus.send(t, busapi.Window{Resync: true})
+	if read().ID != "" {
+		t.Fatal("the selection survived a gap in reports")
+	}
+}
+
 func TestFollowerAppliesAReportedNFCSpool(t *testing.T) {
 	w := follow(t)
 	read, assigned := w.spool(t), w.spool(t)

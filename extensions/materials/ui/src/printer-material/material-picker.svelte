@@ -42,6 +42,7 @@
   import SpoolDetails from '../add-dialog/spool-details.svelte';
   import CustomMaterialForm from '../add-dialog/custom-material-form.svelte';
   import type {
+    AssignRequest,
     Detail,
     MaterialFields,
     MaterialsService,
@@ -49,6 +50,7 @@
     Spool,
     Tool,
   } from '../api';
+  import PendingLoad from './pending-load.svelte';
   import { heldCatalogue } from '../catalogue.svelte';
   import { WHEEL, WHEEL_OUTER } from '../colour-palette';
   import { heldHost } from '../host';
@@ -64,6 +66,7 @@
     service,
     deviceId,
     tool,
+    duringLoad,
     onclose,
     onassigned,
     ontitle,
@@ -72,6 +75,7 @@
     service: MaterialsService;
     deviceId: string;
     tool: Tool;
+    duringLoad: string | undefined;
     /** Cancel, and what the host shuts itself on after an assignment. */
     onclose: () => void;
     /** The tool took the choice; the host reads its tools again. */
@@ -95,6 +99,14 @@
     Promise.resolve(inventory.mayWrite),
   );
 
+  const openedDuringLoad = untrack(() => duringLoad);
+  const selectForLoad = $derived(openedDuringLoad ?? duringLoad);
+  let pending = $state.raw<{
+    choice: AssignRequest;
+    loadId: string;
+    spoolUUID?: string | undefined;
+    label: string;
+  }>();
   const reported = untrack(() => tool.reported);
   const hasMaterial = untrack(() => Boolean(tool.assignment?.material_uuid));
 
@@ -197,7 +209,7 @@
       ?.focus();
     void list.readFacets();
     const current = tool.assignment?.material_uuid;
-    if (!current) return;
+    if (!current || selectForLoad) return;
     const { signal } = spoolRead;
     void service.material(current, signal).then(
       (detail) => {
@@ -388,7 +400,7 @@
 
   const ready = $derived(
     reading
-      ? hasMaterial
+      ? hasMaterial && !selectForLoad
       : picked !== undefined &&
           spools !== undefined &&
           (spools.length === 0 || spoolId !== ''),
@@ -402,13 +414,24 @@
       if (picked === undefined) {
         await service.unassign(deviceId, tool.id);
       } else {
-        await service.assign(
-          deviceId,
-          tool.id,
+        const choice =
           spoolId === '' || spoolId === 'material'
             ? { material_uuid: picked.uuid }
-            : { spool_id: Number(spoolId) },
-        );
+            : { spool_id: Number(spoolId) };
+        if (selectForLoad) {
+          pending = {
+            choice,
+            loadId: selectForLoad,
+            spoolUUID: spools?.find((spool) => spool.id === choice.spool_id)
+              ?.uuid,
+            label:
+              choice.spool_id === undefined
+                ? picked.name
+                : `${picked.name} · ${t('materials.printer.spool', { id: choice.spool_id })}`,
+          };
+          return;
+        }
+        await service.assign(deviceId, tool.id, choice);
       }
       onassigned();
     } catch (thrown) {
@@ -528,7 +551,20 @@
 {/snippet}
 
 <div data-module={OWN_MODULE} class="flex min-h-0 flex-col">
-  {#if creating}
+  {#if pending}
+    <PendingLoad
+      {service}
+      device={deviceId}
+      toolId={tool.id}
+      {onbusy}
+      loadId={pending.loadId}
+      spoolUUID={pending.spoolUUID}
+      choice={pending.choice}
+      label={pending.label}
+      {onclose}
+      {onassigned}
+    />
+  {:else if creating}
     <div
       bind:this={formArea}
       tabindex="-1"
@@ -854,7 +890,9 @@
               disabled={!ready || assigning}
               onclick={() => void confirm()}
             >
-              {t('printerDetailInfo.filament.confirm')}
+              {selectForLoad
+                ? t('materials.load.select')
+                : t('printerDetailInfo.filament.confirm')}
             </Button>
           </div>
         </div>

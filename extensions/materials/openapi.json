@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "materials",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "description": "The routes materials serves. Every path is relative to the mount the host assigns, and the host serves this document rebased under it at <mount>/openapi.json. Every answer is JSON with snake_case fields and RFC 3339 times; a refusal is application/problem+json."
   },
   "paths": {
@@ -1080,6 +1080,10 @@
                       "type": "object",
                       "description": "Its tools.",
                       "properties": {
+                        "load_finished": {
+                          "type": "boolean",
+                          "description": "The busy period ended in standby. The operator can now confirm an untagged load."
+                        },
                         "tools": {
                           "type": "array",
                           "description": "By id, without a tool the printer switched off.",
@@ -2373,14 +2377,15 @@
       },
       "Reason": {
         "type": "string",
-        "description": "Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty and nfc.",
+        "description": "Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty, nfc and load-interrupted.",
         "enum": [
           "",
           "printing",
           "busy",
           "reported-loaded",
           "reported-empty",
-          "nfc"
+          "nfc",
+          "load-interrupted"
         ]
       },
       "Printer": {
@@ -2570,6 +2575,14 @@
             ],
             "description": "What the printer reports, null for a printer that reports no material."
           },
+          "load_id": {
+            "type": "string",
+            "description": "Identifies the busy period when the material was picked for this tool. An interruption, a missing tool or a gap in reports ends it."
+          },
+          "tag_pending": {
+            "type": "boolean",
+            "description": "The printer read a tag and its stored assignment still reflects an earlier report."
+          },
           "from_nfc": {
             "type": "boolean",
             "description": "Whether the printer read the spool off its NFC tag."
@@ -2644,6 +2657,11 @@
           "material_uuid": {
             "type": "string",
             "description": "A catalogue material, or a custom material of the caller's."
+          },
+          "after_load": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The load_id seen when the operator picked the material. Require that same load and a connected printer in standby, STOPPED included, with a tool that reports its material."
           },
           "spool_id": {
             "type": "integer",

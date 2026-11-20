@@ -1,3 +1,5 @@
+import { STATE_PATH, textAt } from '@prusa/connect-ui/domain';
+import { untrack } from 'svelte';
 import type { ModuleHost } from '@prusa/connect-ui/slots';
 
 import type { MaterialsService, PrinterTools, Spool, Tool } from '../api';
@@ -105,7 +107,18 @@ function printerMaterials(
   const poll = setInterval(() => {
     if (!document.hidden && !gone) void read();
   }, POLL_MS);
+  const stopWatching = $effect.root(() => {
+    let seen: string | undefined;
+    $effect(() => {
+      const device = host.fleet.device(deviceId);
+      if (!device) return;
+      const current = `${String(device.connected)} ${textAt(device, STATE_PATH) ?? ''}`;
+      if (seen !== undefined && current !== seen) untrack(soon);
+      seen = current;
+    });
+  });
   const stop = (): void => {
+    stopWatching();
     reads += 1;
     clearInterval(poll);
     clearTimeout(settle);

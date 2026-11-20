@@ -967,10 +967,10 @@ export interface components {
             gone: boolean;
         };
         /**
-         * @description Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty and nfc.
+         * @description Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty, nfc and load-interrupted.
          * @enum {string}
          */
-        Reason: "" | "printing" | "busy" | "reported-loaded" | "reported-empty" | "nfc";
+        Reason: "" | "printing" | "busy" | "reported-loaded" | "reported-empty" | "nfc" | "load-interrupted";
         /** @description One printer, for the picker. */
         Printer: {
             /** @description The printer's device id. */
@@ -1049,6 +1049,10 @@ export interface components {
             assignment: components["schemas"]["Assignment"] | null;
             /** @description What the printer reports, null for a printer that reports no material. */
             reported: components["schemas"]["Reported"] | null;
+            /** @description Identifies the busy period when the material was picked for this tool. An interruption, a missing tool or a gap in reports ends it. */
+            load_id?: string;
+            /** @description The printer read a tag and its stored assignment still reflects an earlier report. */
+            tag_pending?: boolean;
             /** @description Whether the printer read the spool off its NFC tag. */
             from_nfc: boolean;
             /** @description Why an assign is refused. A material the report does not match is refused with reported-loaded when it is picked. */
@@ -1082,6 +1086,8 @@ export interface components {
         AssignRequest: {
             /** @description A catalogue material, or a custom material of the caller's. */
             material_uuid?: string;
+            /** @description The load_id seen when the operator picked the material. Require that same load and a connected printer in standby, STOPPED included, with a tool that reports its material. */
+            after_load?: string;
             /**
              * Format: int64
              * @description A spool in stock that is on no other tool.
@@ -1706,6 +1712,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Printer"] & {
+                        /** @description The busy period ended in standby. The operator can now confirm an untagged load. */
+                        load_finished?: boolean;
                         /** @description By id, without a tool the printer switched off. */
                         tools: components["schemas"]["Tool"][];
                     };

@@ -809,6 +809,93 @@ func TestAssignRefusedWhilePrinting(t *testing.T) {
 	}
 }
 
+func TestAssignmentConfirmedAfterLoading(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, nil)
+	h.seed(t, 0)
+	const body = `{"material_uuid":"m-1","after_load":"first"}`
+
+	next := printer("d1", "READY", new("Custom"))
+	next.Load = printers.Load{ID: "second", Finished: true}
+	h.fleet["d1"] = next
+	_, tools := h.send(t, "user:alice", http.MethodGet, "/printers/d1/tools", "")
+	if tool := tools["tools"].([]any)[0].(map[string]any); tool["load_id"] != "second" ||
+		tools["load_finished"] != true {
+		t.Fatalf("the tool did not report its completed load: %v", tools)
+	}
+	staleStatus, stale := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0", body)
+	if staleStatus != http.StatusConflict || stale["params"].(map[string]any)["reason"] != "load-interrupted" {
+		t.Fatalf("a confirmation for an earlier load answered %d %v", staleStatus, stale)
+	}
+
+	for _, tc := range []struct {
+		state     string
+		connected bool
+		material  *string
+		want      int
+	}{
+		{"IDLE", false, new("Custom"), http.StatusConflict},
+		{"BUSY", true, new("Custom"), http.StatusConflict},
+		{"IDLE", true, nil, http.StatusConflict},
+		{"IDLE", true, new(""), http.StatusConflict},
+		{"IDLE", true, new("PETG"), http.StatusConflict},
+		// A load after a stopped print ends in STOPPED again.
+		{"STOPPED", true, new("Custom"), http.StatusOK},
+		{"READY", true, new("Custom"), http.StatusOK},
+	} {
+		p := printer("d1", tc.state, tc.material)
+		p.Load = printers.Load{ID: "first", Finished: true}
+		p.Connected = tc.connected
+		h.fleet["d1"] = p
+		status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0", body)
+		if status != tc.want {
+			t.Errorf("%s connected=%t: got %d %v, want %d", tc.state, tc.connected, status, answer, tc.want)
+		}
+		if tc.want == http.StatusConflict && len(h.mustAssignments(t, "d1")) != 0 {
+			t.Fatal("a refused load changed the assignment")
+		}
+	}
+}
+
+type disconnectOnCheck struct {
+	*access
+
+	fleet fleet
+}
+
+func (d disconnectOnCheck) Check(ctx context.Context, p accessapi.CheckParams) (accessapi.Decision, error) {
+	printer := d.fleet["d1"]
+	printer.Connected = false
+	d.fleet["d1"] = printer
+
+	return d.access.Check(ctx, p)
+}
+
+func TestLoadInterruptedDuringAccessCheck(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, nil)
+	h.seed(t, 0)
+	p := printer("d1", "READY", new("Custom"))
+	p.Load = printers.Load{ID: "first", Finished: true}
+	h.fleet["d1"] = p
+	h.handler = routes.New(
+		h.store,
+		h.imp,
+		routes.Sources{DataDir: h.data, Uploads: true},
+		h.live,
+		h.fleet,
+		h.seen,
+		disconnectOnCheck{h.access, h.fleet},
+	)
+	status, _ := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0",
+		`{"material_uuid":"m-1","after_load":"first"}`)
+	if status != http.StatusConflict || len(h.mustAssignments(t, "d1")) != 0 {
+		t.Fatalf("a printer that disconnected before confirmation answered %d", status)
+	}
+}
+
 func TestAssignAnswersRetryableWhenAccessFails(t *testing.T) {
 	t.Parallel()
 

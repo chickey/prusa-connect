@@ -11,6 +11,7 @@
 
   import type { PrinterTools } from '../api';
   import { heldHost } from '../host';
+  import { selectableLoad } from './reasons';
   import { toolOffer } from './tool-offer';
   import type { ToolView } from './tool-view';
 
@@ -60,7 +61,9 @@
       <Button
         size="sm"
         variant="secondary"
-        disabled={!operate || tool.assign !== '' || working}
+        disabled={!operate ||
+          (tool.assign !== '' && !selectableLoad(printer, tool)) ||
+          working}
         onclick={onassign}
       >
         {view.name === undefined

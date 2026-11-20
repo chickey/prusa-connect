@@ -39,7 +39,12 @@
   import FaultNote from '../materials-page/fault-note.svelte';
   import { OWN_MODULE } from '../own-module';
   import { artworkOf, stateBadge, stateOf } from '../printer-row';
-  import { reasonText, refusalText } from '../printer-material/reasons';
+  import PendingLoad from '../printer-material/pending-load.svelte';
+  import {
+    selectableLoad,
+    reasonText,
+    refusalText,
+  } from '../printer-material/reasons';
   import { toolLabel } from '../printer-material/tool-label';
 
   let {
@@ -80,7 +85,9 @@
   let printer = $state.raw<PrinterTools | undefined>(undefined);
   /** The tool the last assign went to, for the material it reports. */
   let target = $state.raw<Tool | undefined>(undefined);
+  let pending = $state.raw<{ device: string; tool: string; loadId: string }>();
   let busy = $state(false);
+  let confirming = $state(false);
   let fault = $state.raw<unknown>(undefined);
   /** The fault is a page of printers that could not be read. */
   let pageFailed = $state(false);
@@ -151,19 +158,26 @@
     reading = false;
     printers = undefined;
     printer = undefined;
+    pending = undefined;
     target = undefined;
     fault = undefined;
     pageFailed = false;
     onclose();
   };
 
-  const assign = async (device: string, tool: Tool): Promise<void> => {
+  const assign = async (on: PrinterTools, tool: Tool): Promise<void> => {
     if (spool === undefined || busy) return;
+    if (!on.may_operate) return;
+    const loadId = selectableLoad(on, tool);
+    if (loadId) {
+      pending = { device: on.id, tool: tool.id, loadId };
+      return;
+    }
     busy = true;
     fault = undefined;
     target = tool;
     try {
-      await service.assign(device, tool.id, { spool_id: spool.id });
+      await service.assign(on.id, tool.id, { spool_id: spool.id });
       onassigned();
       close();
     } catch (thrown) {
@@ -184,7 +198,7 @@
       busy = false;
       const [only] = answer.tools;
       if (answer.tools.length === 1 && only !== undefined) {
-        await assign(picked.id, only);
+        await assign(answer, only);
       } else {
         printer = answer;
       }
@@ -199,7 +213,7 @@
 <Dialog
   open={spool !== undefined}
   onOpenChange={(next: boolean) => {
-    if (!next) close();
+    if (!next && !confirming) close();
   }}
 >
   <!-- The panel is portalled, so it carries the module's name for its
@@ -231,7 +245,25 @@
         </div>
       {/if}
 
-      {#if printer !== undefined}
+      {#if pending && spool}
+        <PendingLoad
+          {service}
+          device={pending.device}
+          toolId={pending.tool}
+          onbusy={(value: boolean) => (confirming = value)}
+          loadId={pending.loadId}
+          spoolUUID={spool.uuid}
+          choice={{ spool_id: spool.id }}
+          label={spool.material_name +
+            ' · ' +
+            t('materials.printer.spool', { id: spool.id })}
+          onclose={close}
+          onassigned={() => {
+            onassigned();
+            close();
+          }}
+        />
+      {:else if printer !== undefined}
         {@const shown = printer}
         <div class="flex flex-col gap-3">
           <div>
@@ -254,18 +286,20 @@
           {:else}
             <ul class="flex flex-col gap-2">
               {#each shown.tools as tool (tool.id)}
-                {@const reason = reasonText(
-                  t,
-                  tool.assign,
-                  'assign',
-                  shown.state,
-                  tool.reported?.abbreviation ?? '',
-                )}
+                {@const reason = selectableLoad(shown, tool)
+                  ? undefined
+                  : reasonText(
+                      t,
+                      tool.assign,
+                      'assign',
+                      shown.state,
+                      tool.reported?.abbreviation ?? '',
+                    )}
                 <li>
                   <Tile
                     size="sm"
                     disabled={reason !== undefined || busy}
-                    onclick={() => void assign(shown.id, tool)}
+                    onclick={() => void assign(shown, tool)}
                   >
                     <span class="flex flex-col">
                       <span class="font-medium"

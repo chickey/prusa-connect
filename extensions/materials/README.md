@@ -225,6 +225,13 @@ connected, offers Unassign instead. The module applies these rules:
 `GET /printers/{device}/tools` says why a change would be refused, and the
 tab shows that reason behind an info mark beside the disabled buttons.
 
+Materials follows each load from its start on hosts that send
+`device.state.changed` events. If the tool reports its material, the
+operator can pick a material or spool while the printer is busy. Keep the
+picker open until the printer reads the spool's NFC tag or Materials asks for
+confirmation. For an untagged spool, confirm only when the
+filament has loaded. Closing the picker discards the choice.
+
 A spool the printer read off an NFC tag shows an NFC mark. Its tile has Add to
 Materials, which creates a spool with the tag's UUID and the source `printer`.
 A tag that a spool already carries adds nothing. A manual spool of the same

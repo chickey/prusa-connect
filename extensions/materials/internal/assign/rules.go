@@ -59,6 +59,8 @@ const (
 	ReportedEmpty Reason = "reported-empty"
 	// ReadOffTag is a tool whose spool the printer read off its NFC tag.
 	ReadOffTag Reason = "nfc"
+	// LoadInterrupted means a pending load lost its reporting tool or stopped.
+	LoadInterrupted Reason = "load-interrupted"
 )
 
 // Tool is what the rules need to know of one printer tool.
@@ -70,6 +72,13 @@ type Tool struct {
 	Reported *string
 	// FromNFC is true when the printer read the tool's spool off its NFC tag.
 	FromNFC bool
+}
+
+// HoldsMaterial is true for a tool that takes a material: one the printer
+// has switched on, and not a head with a feeder. Each slot of a feeder holds
+// its own material, and the head holds none.
+func HoldsMaterial(t *connectorapi.Tool) bool {
+	return t != nil && !t.Disabled && !t.HasFeeder()
 }
 
 // ToolOf reads what the rules need out of one tool of a printer's tree. A

@@ -1588,6 +1588,102 @@ describe('a spool and the printers', () => {
     expect(JSON.parse(patch.body!)).toEqual({ remaining_weight_g: 405 });
   });
 
+  it.each([
+    'empty',
+    'offline',
+    'stopped',
+    'matching tag',
+    'other tag',
+    'same material',
+  ])(
+    'follows a pending spool on its selected tool when the printer reports %s',
+    async (outcome) => {
+      const spool1 = spool(1);
+      const busy = toolOf('1', {
+        reported: { abbreviation: 'PLA' },
+        assign: 'busy',
+        load_id: 'load-1',
+        unassign: 'busy',
+      });
+      const other = toolOf('0');
+      const tool = toolOf('1', {
+        load_id: 'load-1',
+        reported: { abbreviation: 'PLA' },
+      });
+      const tagged = outcome.endsWith('tag');
+      const last = toolOf('1', {
+        ...tool,
+        from_nfc: tagged || outcome === 'empty',
+        tag_pending: outcome === 'empty',
+        assign: tagged || outcome === 'empty' ? 'nfc' : '',
+        reported: {
+          abbreviation: outcome === 'empty' ? '' : 'PLA',
+          instance_uuid: outcome === 'matching tag' ? spool1.uuid : 'another',
+        },
+      });
+      const stub = started(
+        'a',
+        standard({
+          [`${M}/printers`]: [printers(printerRow('xl'))],
+          [`${M}/printers/xl/tools`]: [
+            toolsOf('xl', [other, busy], { state: 'BUSY' }),
+            toolsOf('xl', [other, last], {
+              state: outcome === 'stopped' ? 'STOPPED' : 'IDLE',
+              connected: outcome !== 'offline',
+              load_finished: true,
+            }),
+          ],
+          [`${M}/materials/a/spools`]: [
+            { status: 200, body: { spools: [spool1], total: 1 } },
+          ],
+          [`${M}/printers/xl/tools/1`]: [{ status: 200, body: {} }],
+        }),
+      );
+      await draw(stub);
+      await page
+        .getByRole('button', { name: 'Assign spool 1 to a printer' })
+        .click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: /XL/ }).click();
+      await dialog.getByRole('button', { name: 'Tool 2' }).click();
+      if (outcome === 'matching tag') {
+        await expect.element(dialog).not.toBeInTheDocument();
+      } else if (outcome === 'same material' || outcome === 'stopped') {
+        // A load after a stopped print ends in STOPPED, a standby state.
+        const confirm = dialog.getByRole('button', {
+          name: 'Confirm loaded material',
+        });
+        await expect.element(confirm).toBeEnabled();
+        expect(stub.calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
+        await confirm.click();
+        await expect
+          .poll(() =>
+            stub.calls
+              .filter((c) => c.method === 'PUT')
+              .map((c) => [c.url, JSON.parse(c.body!) as unknown]),
+          )
+          .toEqual([
+            [`${M}/printers/xl/tools/1`, { spool_id: 1, after_load: 'load-1' }],
+          ]);
+        return;
+      } else {
+        await expect
+          .element(
+            dialog.getByText(
+              'Selection discarded. Check the material on the printer.',
+            ),
+          )
+          .toBeVisible();
+        await expect
+          .element(
+            dialog.getByRole('button', { name: 'Confirm loaded material' }),
+          )
+          .not.toBeInTheDocument();
+      }
+      expect(stub.calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
+    },
+  );
+
   it('assigns a spool to a printer with one tool in one click', async () => {
     const stub = started(
       'a',
