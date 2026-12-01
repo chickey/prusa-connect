@@ -290,6 +290,16 @@
     }
   };
 
+  const downloadOne = (entry: StorageRow): void => {
+    const link = document.createElement('a');
+    link.href = storage.contentUrl(storage.storage, entry.path);
+    link.download = entry.name;
+    link.rel = 'noopener';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  };
+
   const startMove = (): void => {
     moving = true;
     void storage.browseFolders(storage.storage, '');
@@ -705,6 +715,7 @@
             {searching}
             {query}
             {movable}
+            {browsable}
             {writable}
             {printable}
             {selection}
@@ -726,6 +737,7 @@
               );
             }}
             onMoveTo={startMoveOne}
+            onDownload={downloadOne}
             onRename={startRename}
             onDelete={(entry: StorageRow) => {
               pending = [entry];

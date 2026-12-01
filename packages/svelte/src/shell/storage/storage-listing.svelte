@@ -3,6 +3,7 @@
   import PlayIcon from '@lucide/svelte/icons/play';
   import type { Snippet } from 'svelte';
 
+  import DownloadIcon from '@lucide/svelte/icons/download';
   import FolderInputIcon from '@lucide/svelte/icons/folder-input';
   import InboxIcon from '@lucide/svelte/icons/inbox';
   import PencilIcon from '@lucide/svelte/icons/pencil';
@@ -66,6 +67,8 @@
     emptyFolder,
     searching,
     query,
+    movable,
+    browsable,
     writable,
     printable,
     selection,
@@ -76,6 +79,8 @@
     fileActions,
     sharing,
     onOpen,
+    onMoveTo,
+    onDownload,
     onPrint,
     onRename,
     onDelete,
@@ -90,6 +95,7 @@
     searching: boolean;
     query: string;
     movable: boolean;
+    browsable: boolean;
     writable: boolean;
     printable: boolean;
     /** The paths of the ticked rows. */
@@ -109,6 +115,7 @@
     sharing?: FolderSharing | undefined;
     onOpen: (path: string) => void;
     onMoveTo: (entry: StorageRow) => void;
+    onDownload: (entry: StorageRow) => void;
     onPrint: (entry: StorageRow) => void;
     onRename: (entry: StorageRow) => void;
     onDelete: (entry: StorageRow) => void;
@@ -338,6 +345,12 @@
                 {t('storage.action.moveTo')}
               </DropdownMenuItem>
             {/if}
+            {#if browsable && !entry.folder}
+              <DropdownMenuItem onSelect={() => onDownload(entry)}>
+                <DownloadIcon aria-hidden="true" />
+                {t('storage.action.download')}
+              </DropdownMenuItem>
+            {/if}
             {#if writable}
               <DropdownMenuItem onSelect={() => onRename(entry)}>
                 <PencilIcon aria-hidden="true" />
@@ -482,7 +495,11 @@
               {/if}
               {@render printAction(entry)}
               {@const folding =
-                movable || writable || printsFrom(entry) || sharesHere(entry)}
+                movable ||
+                (browsable && !entry.folder) ||
+                writable ||
+                printsFrom(entry) ||
+                sharesHere(entry)}
               {#if fileActions && storageName !== undefined && !entry.folder}
                 <!-- A module's menu takes the row's acts, so the row has one
                      kebab. -->

@@ -1,6 +1,7 @@
 {
   "storage.action.create": "Create",
   "storage.action.delete": "Delete",
+  "storage.action.download": "Download",
   "storage.action.moveHere": "Move here",
   "storage.action.moveTo": "Move to…",
   "storage.action.newFolder": "New folder",
