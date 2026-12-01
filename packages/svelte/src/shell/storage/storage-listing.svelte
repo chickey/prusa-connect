@@ -3,6 +3,7 @@
   import PlayIcon from '@lucide/svelte/icons/play';
   import type { Snippet } from 'svelte';
 
+  import FolderInputIcon from '@lucide/svelte/icons/folder-input';
   import InboxIcon from '@lucide/svelte/icons/inbox';
   import PencilIcon from '@lucide/svelte/icons/pencil';
   import Share2Icon from '@lucide/svelte/icons/share-2';
@@ -88,6 +89,7 @@
     emptyFolder: boolean;
     searching: boolean;
     query: string;
+    movable: boolean;
     writable: boolean;
     printable: boolean;
     /** The paths of the ticked rows. */
@@ -106,6 +108,7 @@
     /** The folders this server shares. With it the table has a Shared column. */
     sharing?: FolderSharing | undefined;
     onOpen: (path: string) => void;
+    onMoveTo: (entry: StorageRow) => void;
     onPrint: (entry: StorageRow) => void;
     onRename: (entry: StorageRow) => void;
     onDelete: (entry: StorageRow) => void;
@@ -329,6 +332,12 @@
                 {t('storage.share.on')}
               </DropdownMenuCheckboxItem>
             {/if}
+            {#if movable}
+              <DropdownMenuItem onSelect={() => onMoveTo(entry)}>
+                <FolderInputIcon aria-hidden="true" />
+                {t('storage.action.moveTo')}
+              </DropdownMenuItem>
+            {/if}
             {#if writable}
               <DropdownMenuItem onSelect={() => onRename(entry)}>
                 <PencilIcon aria-hidden="true" />
@@ -473,7 +482,7 @@
               {/if}
               {@render printAction(entry)}
               {@const folding =
-                writable || printsFrom(entry) || sharesHere(entry)}
+                movable || writable || printsFrom(entry) || sharesHere(entry)}
               {#if fileActions && storageName !== undefined && !entry.folder}
                 <!-- A module's menu takes the row's acts, so the row has one
                      kebab. -->

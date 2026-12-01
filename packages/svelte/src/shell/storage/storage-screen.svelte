@@ -96,6 +96,7 @@
   let printing = $state<StorageRow | undefined>(undefined);
   let query = $state('');
   let moving = $state(false);
+  let moveTarget = $state<StorageRow | undefined>(undefined);
   let creating = $state(false);
   let folderName = $state('');
   let renaming = $state<StorageRow | undefined>(undefined);
@@ -237,6 +238,7 @@
     search('');
     pending = [];
     moving = false;
+    moveTarget = undefined;
   };
 
   const walk = (place: StoragePlace): void => {
@@ -293,6 +295,11 @@
     void storage.browseFolders(storage.storage, '');
   };
 
+  const startMoveOne = (entry: StorageRow): void => {
+    moveTarget = entry;
+    void storage.browseFolders(storage.storage, '');
+  };
+
   // The rows are taken first, because the selection is cleared before the
   // first answer arrives.
   const moveTo = async (destination: string): Promise<void> => {
@@ -318,6 +325,23 @@
       const name = rows.find((entry) => entry.path === row.from)?.name;
       toast.error(t('storage.move.failed', { name: name ?? row.from }), {
         description: describeFault(row.fault).title,
+      });
+    }
+  };
+
+  const moveOne = async (destination: string): Promise<void> => {
+    const entry = moveTarget;
+    moveTarget = undefined;
+    if (entry === undefined) return;
+
+    const [result] = await storage.moveAll(storage.storage, [
+      { from: entry.path, to: under(destination, entry.name) },
+    ]);
+    if (result?.fault === undefined) {
+      toast.success(t('storage.move.done', { count: 1 }));
+    } else {
+      toast.error(t('storage.move.failed', { name: entry.name }), {
+        description: describeFault(result.fault).title,
       });
     }
   };
@@ -680,6 +704,7 @@
             {emptyFolder}
             {searching}
             {query}
+            {movable}
             {writable}
             {printable}
             {selection}
@@ -700,6 +725,7 @@
                   .map((device) => device.id),
               );
             }}
+            onMoveTo={startMoveOne}
             onRename={startRename}
             onDelete={(entry: StorageRow) => {
               pending = [entry];
@@ -909,11 +935,16 @@
 <!-- Moving an entry to the folder it is already in is what the server
      refuses, so that folder cannot be taken. -->
 <StorageFolderDialog
-  open={moving}
+  open={moving || moveTarget !== undefined}
   onOpenChange={(next: boolean) => {
-    moving = next;
+    if (!next) {
+      moving = false;
+      moveTarget = undefined;
+    }
   }}
-  title={t('storage.move.title', { count: pickedRows.length })}
+  title={t('storage.move.title', {
+    count: moveTarget !== undefined ? 1 : pickedRows.length,
+  })}
   description={t('storage.move.note')}
   confirmLabel={t('storage.action.moveHere')}
   {root}
@@ -922,5 +953,8 @@
   folders={storage.pickerFolders}
   fault={storage.pickerError}
   onWalk={(path: string) => void storage.browseFolders(storage.storage, path)}
-  onConfirm={(destination: string) => void moveTo(destination)}
+  onConfirm={(destination: string) =>
+    moveTarget !== undefined
+      ? void moveOne(destination)
+      : void moveTo(destination)}
 />
