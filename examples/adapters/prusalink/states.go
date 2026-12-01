@@ -1,0 +1,70 @@
+package prusalink
+
+// The states this dialect reports at /state, the moves between them, and the
+// verbs each one accepts.
+//
+// PrusaLink (Marlin firmware on MK3S/MK2.5S) reports these printer states via
+// GET /api/v1/status. The state word arrives as upper case in the API
+// response, so the mapping below is a direct pass-through. ATTENTION means
+// the printer needs user action (door open, filament runout, preheat).
+
+import "github.com/prusa3d/prusa-connect/sdk/connectorapi"
+
+// The state words, as the PrusaLink API reports them.
+const (
+	stateIdle      connectorapi.StateName = "IDLE"
+	statePrinting  connectorapi.StateName = "PRINTING"
+	statePaused    connectorapi.StateName = "PAUSED"
+	stateFinished  connectorapi.StateName = "FINISHED"
+	stateStopped   connectorapi.StateName = "STOPPED"
+	stateError     connectorapi.StateName = "ERROR"
+	stateAttention connectorapi.StateName = "ATTENTION"
+	stateBusy      connectorapi.StateName = "BUSY"
+)
+
+// states is this dialect's declared state set.
+func states() connectorapi.StateSet {
+	idle := []connectorapi.Capability{VerbSendStateInfo}
+	printable := append(
+		[]connectorapi.Capability{VerbPausePrint, VerbStopPrint}, idle...)
+	pausable := append(
+		[]connectorapi.Capability{VerbResumePrint, VerbStopPrint}, idle...)
+
+	return connectorapi.StateSet{
+		States: []connectorapi.DeviceState{
+			{Name: stateIdle, DisplayName: "Idle", Accepts: idle},
+			{Name: statePrinting, DisplayName: "Printing", Accepts: printable},
+			{Name: statePaused, DisplayName: "Paused", Accepts: pausable},
+			{Name: stateFinished, DisplayName: "Finished", Accepts: idle},
+			{Name: stateStopped, DisplayName: "Stopped", Accepts: idle},
+			{Name: stateError, DisplayName: "Error", Accepts: idle},
+			{Name: stateAttention, DisplayName: "Attention", Accepts: idle},
+			{Name: stateBusy, DisplayName: "Busy", Accepts: idle},
+		},
+		Transitions: []connectorapi.Transition{
+			// Machine-driven moves into printing.
+			{From: stateIdle, To: statePrinting},
+			{From: stateFinished, To: statePrinting},
+			{From: stateStopped, To: statePrinting},
+			{From: stateError, To: statePrinting},
+			{From: stateAttention, To: statePrinting},
+			{From: stateBusy, To: statePrinting},
+			// Verb-driven transitions.
+			{From: statePrinting, To: statePaused, Verb: VerbPausePrint},
+			{From: statePaused, To: statePrinting, Verb: VerbResumePrint},
+			{From: statePrinting, To: stateStopped, Verb: VerbStopPrint},
+			{From: statePaused, To: stateStopped, Verb: VerbStopPrint},
+			// Machine-driven terminal transitions.
+			{From: statePrinting, To: stateFinished},
+			{From: statePrinting, To: stateError},
+			{From: statePrinting, To: stateAttention},
+			{From: statePrinting, To: stateBusy},
+			{From: stateBusy, To: statePrinting},
+			{From: stateFinished, To: stateIdle},
+			{From: stateStopped, To: stateIdle},
+			{From: stateError, To: stateIdle},
+			{From: stateAttention, To: stateIdle},
+			{From: stateBusy, To: stateIdle},
+		},
+	}
+}

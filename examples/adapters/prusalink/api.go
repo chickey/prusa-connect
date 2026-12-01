@@ -1,0 +1,59 @@
+package prusalink
+
+// Wire types for the PrusaLink HTTP API (Marlin firmware, MK3S/MK2.5S).
+//
+// Field names follow the PrusaLink v1 REST API exactly. Fields this driver
+// does not read are left out rather than carried, because a field nothing
+// uses is a field nobody keeps correct.
+
+// infoResponse is what GET /api/v1/info answers.
+type infoResponse struct {
+	Serial         string  `json:"serial"`
+	Name           string  `json:"name"`
+	Hostname       string  `json:"hostname"`
+	NozzleDiameter float64 `json:"nozzle_diameter"`
+	MMU            bool    `json:"mmu"`
+}
+
+// versionResponse is what GET /api/version answers.
+type versionResponse struct {
+	API     string `json:"api"`
+	Version string `json:"version"`
+	Text    string `json:"text"`
+}
+
+// statusResponse is what GET /api/v1/status answers.
+type statusResponse struct {
+	Printer printerStatus `json:"printer"`
+	Job     *jobInStatus  `json:"job,omitempty"`
+}
+
+type printerStatus struct {
+	// State is the printer's own word for what it is doing: IDLE, PRINTING,
+	// PAUSED, FINISHED, STOPPED, ERROR, ATTENTION, BUSY.
+	State        string  `json:"state"`
+	TempNozzle   float64 `json:"temp_nozzle"`
+	TargetNozzle float64 `json:"target_nozzle"`
+	TempBed      float64 `json:"temp_bed"`
+	TargetBed    float64 `json:"target_bed"`
+	Filament     string  `json:"filament"`
+}
+
+type jobInStatus struct {
+	ID            int     `json:"id"`
+	Progress      float64 `json:"progress"`
+	TimeRemaining int     `json:"time_remaining"`
+	TimePrinting  int     `json:"time_printing"`
+}
+
+// jobResponse is what GET /api/v1/job answers when a print is on the bed.
+type jobResponse struct {
+	ID    int     `json:"id"`
+	State string  `json:"state"`
+	File  jobFile `json:"file"`
+}
+
+type jobFile struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
