@@ -59,7 +59,6 @@ func states() connectorapi.StateSet {
 			{From: statePrinting, To: stateError},
 			{From: statePrinting, To: stateAttention},
 			{From: statePrinting, To: stateBusy},
-			{From: stateBusy, To: statePrinting},
 			{From: stateFinished, To: stateIdle},
 			{From: stateStopped, To: stateIdle},
 			{From: stateError, To: stateIdle},
