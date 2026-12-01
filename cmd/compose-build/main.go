@@ -62,6 +62,10 @@ func run(ctx context.Context, args []string, stdout, stderr *os.File) int {
 	workDir := flags.String("work", "", "the scratch directory to generate into, defaulting to a temporary one")
 	keep := flags.Bool("keep", false, "leave the generated module in place after the build")
 	printOnly := flags.Bool("print", false, "write the generated module and stop, building nothing")
+	goos := flags.String("goos", "", "GOOS for the binary (empty = host platform)")
+	goarch := flags.String("goarch", "", "GOARCH for the binary (empty = host platform)")
+	goarm := flags.String("goarm", "", "GOARM for the binary (empty = default for GOARCH)")
+	ldflags := flags.String("ldflags", "", "-ldflags value passed to go build")
 
 	if err := flags.Parse(args); err != nil {
 		return exitUsage
@@ -81,7 +85,7 @@ func run(ctx context.Context, args []string, stdout, stderr *os.File) int {
 	if err = compose(
 		ctx,
 		build,
-		options{work: *workDir, keep: *keep, printOnly: *printOnly},
+		options{work: *workDir, keep: *keep, printOnly: *printOnly, goos: *goos, goarch: *goarch, goarm: *goarm, ldflags: *ldflags},
 		stdout,
 		stderr,
 	); err != nil {
@@ -98,6 +102,13 @@ type options struct {
 	work      string
 	keep      bool
 	printOnly bool
+	// Cross-compilation targets. When non-empty, these are set in the
+	// environment of the final `go build` only, not for `go run` or `go mod
+	// tidy`, so compose-build itself always runs on the host platform.
+	goos    string
+	goarch  string
+	goarm   string
+	ldflags string
 }
 
 // Build is the configuration an operator writes. Every key has a default. The
@@ -284,7 +295,34 @@ func compose(ctx context.Context, build Build, opts options, stdout, stderr *os.
 
 	fmt.Fprintln(stdout, "Building with tags: "+tags)
 
-	compile := goCommand(ctx, work, stderr, "build", "-tags", tags, "-o", output, ".")
+	buildArgs := []string{"build", "-tags", tags}
+	if opts.ldflags != "" {
+		buildArgs = append(buildArgs, "-ldflags", opts.ldflags)
+	}
+
+	buildArgs = append(buildArgs, "-o", output, ".")
+
+	compile := goCommand(ctx, work, stderr, buildArgs...)
+
+	if opts.goos != "" || opts.goarch != "" || opts.goarm != "" {
+		env := os.Environ()
+		env = append(env, "CGO_ENABLED=0")
+
+		if opts.goos != "" {
+			env = append(env, "GOOS="+opts.goos)
+		}
+
+		if opts.goarch != "" {
+			env = append(env, "GOARCH="+opts.goarch)
+		}
+
+		if opts.goarm != "" {
+			env = append(env, "GOARM="+opts.goarm)
+		}
+
+		compile.Env = env
+	}
+
 	if err = compile.Run(); err != nil {
 		return fmt.Errorf("build the composed binary: %w", err)
 	}
