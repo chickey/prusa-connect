@@ -166,8 +166,6 @@ RUN go run ./cmd/compress-app ./internal/transport/http/httpapi/appdist
 # cannot be read here. `make docker-check` passes what scripts/build-version.sh
 # prints, and a build from a release archive passes the release,
 # `--build-arg BUILD_VERSION=0.2.0`. Empty stamps nothing.
-ARG CONFIG_FILE=config/config.yaml
-ARG EXTRA_BUILD_TAGS=""
 ARG BUILD_VERSION=""
 ARG UPGRADE_PUBLIC_KEYS=""
 # Where the binary links its documentation: the beta portal while the project
@@ -177,12 +175,20 @@ ARG DOCS_URL=https://beta.prusa3d.com/connect-local/docs/{version}/
 # for linux/arm/v7, and GOARM takes the number alone. Empty on amd64 and arm64,
 # where Go ignores GOARM.
 ARG TARGETOS TARGETARCH TARGETVARIANT
-RUN TAGS="$(go run ./cmd/detect-build-tags --config "$CONFIG_FILE" --variant full --extra "$EXTRA_BUILD_TAGS")" && \
-    echo "Building with tags: full $TAGS" && \
-    GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" CGO_ENABLED=0 \
-    go build -v -tags "full $TAGS" \
-    -ldflags="-X github.com/prusa3d/prusa-connect/internal/kernel/version.stamped=${BUILD_VERSION} -X github.com/prusa3d/prusa-connect/internal/kernel/version.docsURL=${DOCS_URL} -X github.com/prusa3d/prusa-connect/internal/upgrade.officialPublicKeys=${UPGRADE_PUBLIC_KEYS}" \
-    -o /prusa_connect ./cmd/prusa-connect
+# compose-build generates a composition module that blank-imports the PrusaLink
+# adapter, tidies it, and builds it. --goos/--goarch/--goarm forward the target
+# platform to the final `go build` only; compose-build itself always runs on
+# the host platform (--platform=$BUILDPLATFORM above), so `go run` works
+# without emulation. The adapter's go.mod replace directives are carried from
+# the core into the scratch module, so local source resolution works inside
+# Docker without network access.
+RUN go run ./cmd/compose-build \
+    --config examples/adapters/prusalink/build.yaml \
+    --output /prusa_connect \
+    --goos "$TARGETOS" \
+    --goarch "$TARGETARCH" \
+    --goarm "${TARGETVARIANT#v}" \
+    --ldflags "-X github.com/prusa3d/prusa-connect/internal/kernel/version.stamped=${BUILD_VERSION} -X github.com/prusa3d/prusa-connect/internal/kernel/version.docsURL=${DOCS_URL} -X github.com/prusa3d/prusa-connect/internal/upgrade.officialPublicKeys=${UPGRADE_PUBLIC_KEYS}"
 
 # The parts release, laid out by the script its own gate packs with. Its Go
 # module binds the sdk to this checkout through a replace, and its two
