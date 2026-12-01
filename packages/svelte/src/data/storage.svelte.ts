@@ -606,6 +606,20 @@ export class Storage {
   }
 
   /**
+   * Returns only the folders directly inside one directory. Unlike
+   * `browseFolders`, this stores no state and is meant for components that
+   * manage their own tree state (e.g. the sidebar folder tree).
+   */
+  async readFolders(
+    storage: string,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StorageEntry[]> {
+    const listing = await readStorageFiles(this.#client, storage, path, signal);
+    return (listing.items ?? []).filter((row) => row.folder);
+  }
+
+  /**
    * Lists the folders directly inside one directory, for a picker choosing
    * where something goes. The listing the page shows is left alone.
    *

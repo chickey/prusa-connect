@@ -25,6 +25,7 @@ export type StorageSource = Pick<
   | 'loading'
   | 'moveAll'
   | 'open'
+  | 'readFolders'
   | 'pickerError'
   | 'pickerFolders'
   | 'pickerPath'

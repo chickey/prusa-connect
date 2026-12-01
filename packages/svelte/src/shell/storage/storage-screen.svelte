@@ -51,6 +51,7 @@
   import tilesIcon from './assets/tiles.svg';
   import StorageListing from './storage-listing.svelte';
   import StorageFolderDialog from './storage-folder-dialog.svelte';
+  import StorageFolderTree from './storage-folder-tree.svelte';
   import StorageUploads from './storage-uploads.svelte';
   import type {
     StorageFieldId,
@@ -573,6 +574,21 @@
         class={[SPLIT_ROW, 'pt-section-block pb-panel-padding-mobile']}
       >
         <div class={SPLIT_LEADING}>
+          {#if storage.storage !== ''}
+            <div class="mb-6 flex flex-col gap-2">
+              <h2 class="text-sm font-medium">{t('storage.tree.heading')}</h2>
+              <div class="max-h-72 overflow-y-auto">
+                <StorageFolderTree
+                  storageName={storage.storage}
+                  rootName={root}
+                  directory={storage.directory}
+                  readFolders={(s, p) => storage.readFolders(s, p)}
+                  onOpen={openFolder}
+                />
+              </div>
+            </div>
+          {/if}
+
           {#if writable}
             <h2 class="mb-3 text-sm font-medium">
               {t('storage.upload.heading', {
