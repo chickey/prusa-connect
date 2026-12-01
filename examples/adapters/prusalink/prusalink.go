@@ -76,6 +76,17 @@ const (
 	optionModel  = "model"
 	optionVendor = "vendor"
 
+	// optionAPIKey is a per-endpoint X-Api-Key credential that overrides the
+	// connector-level api_key in Config. Each printer has its own key, so set
+	// auth_type and api_key in the connector's config block only when every
+	// printer it manages shares one key (unusual). The common case is to leave
+	// api_key blank in the connector config and set api_key in each endpoint's
+	// options map so that credentials stay per-printer.
+	optionAPIKey = "api_key"
+
+	// optionPassword is the per-endpoint Maker password for HTTP Digest auth.
+	optionPassword = "password"
+
 	// defaultVendor is the vendor written when the config names none.
 	defaultVendor = "Prusa Research"
 )
@@ -131,14 +142,15 @@ func doc() extension.Doc {
 				Summary: "Authentication method: api_key or digest.",
 			},
 			{
-				Key:     "api_key",
-				Type:    extension.OptionString,
-				Summary: "The X-Api-Key value from the printer's settings page.",
+				Key: "api_key",
+				Type: extension.OptionString,
+				Summary: "X-Api-Key credential shared by every printer in this connector. " +
+					"Set api_key on the endpoint instead to give each printer its own key (recommended for a fleet).",
 			},
 			{
 				Key:     "password",
 				Type:    extension.OptionString,
-				Summary: "The Maker password, used for HTTP Digest authentication.",
+				Summary: "Maker password for HTTP Digest, shared by every printer in this connector. Set password on the endpoint for per-printer credentials.",
 			},
 		},
 	}
@@ -264,23 +276,42 @@ func (d *Driver) Connect(
 			With(fault.StringParam("key", "address"))
 	}
 
-	identity, err := d.identify(ctx, base, endpoint)
+	// Per-endpoint credentials override the connector-level transport. Each
+	// printer has its own API key, so the most common deployment leaves the
+	// connector config's api_key empty and fills in api_key (or password) on
+	// each endpoint's options map instead.
+	transport := d.endpointTransport(endpoint)
+
+	identity, err := d.identify(ctx, base, endpoint, transport)
 	if err != nil {
 		return nil, err
 	}
 
 	resolved := d.Baseline().Intersect(profile)
 
-	client := &http.Client{Transport: d.transport}
+	client := &http.Client{Transport: transport}
 
 	return newSession(client, base, d.timeout, d.pollInterval, identity, resolved), nil
 }
 
+// endpointTransport returns the HTTP transport to use for one endpoint.
+// Options on the endpoint override the connector-level transport so that each
+// printer can carry its own credential without a separate connector instance.
+func (d *Driver) endpointTransport(endpoint connectorapi.Endpoint) http.RoundTripper {
+	if key := endpoint.Options[optionAPIKey]; key != "" {
+		return &apiKeyTransport{base: http.DefaultTransport, key: key}
+	}
+	if pwd := endpoint.Options[optionPassword]; pwd != "" {
+		return &digestTransport{base: http.DefaultTransport, username: "maker", password: pwd}
+	}
+	return d.transport
+}
+
 // identify fetches the printer's identity from /api/v1/info and /api/version.
 func (d *Driver) identify(
-	ctx context.Context, base string, endpoint connectorapi.Endpoint,
+	ctx context.Context, base string, endpoint connectorapi.Endpoint, transport http.RoundTripper,
 ) (connectorapi.Identity, error) {
-	client := &http.Client{Transport: d.transport}
+	client := &http.Client{Transport: transport}
 
 	info, err := getJSON[infoResponse](ctx, client, d.timeout, base+"/api/v1/info")
 	if err != nil {
