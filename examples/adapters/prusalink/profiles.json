@@ -12,17 +12,23 @@
         "core.command.send_state_info": {"flag": true},
         "core.command.stop_print": {"flag": true},
         "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_nozzle_temperature#nozzle_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 300, "unit": "celsius"},
         "core.command.set_bed_temperature": {"flag": true},
+        "core.command.set_bed_temperature#bed_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 120, "unit": "celsius"},
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
+        "core.command.home#axis": {"flag": true, "kind": "string", "supported": ["X", "Y", "Z"]},
         "core.command.set_speed": {"flag": true},
+        "core.command.set_speed#speed": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.set_flow": {"flag": true},
+        "core.command.set_flow#flow": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
         "core.command.delete_file": {"flag": true},
         "core.command.delete_folder": {"flag": true},
         "core.feature.file_upload": {"flag": true},
-        "core.command.start_print": {"flag": true}
+        "core.command.start_print": {"flag": true},
+        "core.command.start_print#path": {"flag": true, "kind": "string", "required": true, "has_limit": true, "limit": 1024}
       }
     },
     {
@@ -36,17 +42,23 @@
         "core.command.send_state_info": {"flag": true},
         "core.command.stop_print": {"flag": true},
         "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_nozzle_temperature#nozzle_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 300, "unit": "celsius"},
         "core.command.set_bed_temperature": {"flag": true},
+        "core.command.set_bed_temperature#bed_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 120, "unit": "celsius"},
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
+        "core.command.home#axis": {"flag": true, "kind": "string", "supported": ["X", "Y", "Z"]},
         "core.command.set_speed": {"flag": true},
+        "core.command.set_speed#speed": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.set_flow": {"flag": true},
+        "core.command.set_flow#flow": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
         "core.command.delete_file": {"flag": true},
         "core.command.delete_folder": {"flag": true},
         "core.feature.file_upload": {"flag": true},
-        "core.command.start_print": {"flag": true}
+        "core.command.start_print": {"flag": true},
+        "core.command.start_print#path": {"flag": true, "kind": "string", "required": true, "has_limit": true, "limit": 1024}
       }
     },
     {
@@ -60,17 +72,23 @@
         "core.command.send_state_info": {"flag": true},
         "core.command.stop_print": {"flag": true},
         "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_nozzle_temperature#nozzle_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 300, "unit": "celsius"},
         "core.command.set_bed_temperature": {"flag": true},
+        "core.command.set_bed_temperature#bed_temperature": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 0, "has_limit": true, "limit": 120, "unit": "celsius"},
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
+        "core.command.home#axis": {"flag": true, "kind": "string", "supported": ["X", "Y", "Z"]},
         "core.command.set_speed": {"flag": true},
+        "core.command.set_speed#speed": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.set_flow": {"flag": true},
+        "core.command.set_flow#flow": {"flag": true, "kind": "integer", "required": true, "has_min": true, "min": 20, "has_limit": true, "limit": 999, "unit": "percent"},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
         "core.command.delete_file": {"flag": true},
         "core.command.delete_folder": {"flag": true},
         "core.feature.file_upload": {"flag": true},
-        "core.command.start_print": {"flag": true}
+        "core.command.start_print": {"flag": true},
+        "core.command.start_print#path": {"flag": true, "kind": "string", "required": true, "has_limit": true, "limit": 1024}
       }
     }
   ]
