@@ -7,18 +7,16 @@
         "from": "0.0.1-0"
       },
       "capabilities": {
-        "core.command.pause_print": {
-          "flag": true
-        },
-        "core.command.resume_print": {
-          "flag": true
-        },
-        "core.command.send_state_info": {
-          "flag": true
-        },
-        "core.command.stop_print": {
-          "flag": true
-        }
+        "core.command.pause_print": {"flag": true},
+        "core.command.resume_print": {"flag": true},
+        "core.command.send_state_info": {"flag": true},
+        "core.command.stop_print": {"flag": true},
+        "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_bed_temperature": {"flag": true},
+        "core.command.disable_steppers": {"flag": true},
+        "core.command.home": {"flag": true},
+        "core.command.set_speed": {"flag": true},
+        "core.command.set_flow": {"flag": true}
       }
     },
     {
@@ -27,18 +25,16 @@
         "from": "0.0.1-0"
       },
       "capabilities": {
-        "core.command.pause_print": {
-          "flag": true
-        },
-        "core.command.resume_print": {
-          "flag": true
-        },
-        "core.command.send_state_info": {
-          "flag": true
-        },
-        "core.command.stop_print": {
-          "flag": true
-        }
+        "core.command.pause_print": {"flag": true},
+        "core.command.resume_print": {"flag": true},
+        "core.command.send_state_info": {"flag": true},
+        "core.command.stop_print": {"flag": true},
+        "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_bed_temperature": {"flag": true},
+        "core.command.disable_steppers": {"flag": true},
+        "core.command.home": {"flag": true},
+        "core.command.set_speed": {"flag": true},
+        "core.command.set_flow": {"flag": true}
       }
     },
     {
@@ -47,18 +43,16 @@
         "from": "0.0.1-0"
       },
       "capabilities": {
-        "core.command.pause_print": {
-          "flag": true
-        },
-        "core.command.resume_print": {
-          "flag": true
-        },
-        "core.command.send_state_info": {
-          "flag": true
-        },
-        "core.command.stop_print": {
-          "flag": true
-        }
+        "core.command.pause_print": {"flag": true},
+        "core.command.resume_print": {"flag": true},
+        "core.command.send_state_info": {"flag": true},
+        "core.command.stop_print": {"flag": true},
+        "core.command.set_nozzle_temperature": {"flag": true},
+        "core.command.set_bed_temperature": {"flag": true},
+        "core.command.disable_steppers": {"flag": true},
+        "core.command.home": {"flag": true},
+        "core.command.set_speed": {"flag": true},
+        "core.command.set_flow": {"flag": true}
       }
     }
   ]

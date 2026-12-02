@@ -33,9 +33,10 @@
 // layer. This driver is for observing and controlling a print that was
 // started at the machine or through another path.
 //
-// Temperature commands are not implemented. PrusaLink's Marlin firmware
-// does not expose a REST endpoint for setting temperatures; that is
-// available only on Buddy firmware (MK4, XL, etc.).
+// Temperature and G-code commands are sent via POST /api/v1/printer/gcode.
+// Set-nozzle-temperature (M104), set-bed-temperature (M140), home (G28),
+// disable-steppers (M84), set-speed (M220) and set-flow (M221) are all
+// supported through that endpoint.
 package prusalink
 
 import (
@@ -115,8 +116,9 @@ func doc() extension.Doc {
 	return extension.Doc{
 		Summary: "A Prusa MK3S or MK2.5S printer reached through PrusaLink over HTTP.",
 		Description: "The host dials the address in the endpoint list, reads the printer's " +
-			"identity, and polls its state. It supports pause, resume and stop. " +
-			"Print start and temperature commands are not implemented for this firmware. " +
+			"identity, and polls its state. It supports pause, resume, stop, " +
+			"nozzle/bed temperature, home, disable steppers, speed and flow. " +
+			"Print start (file upload) is not implemented. " +
 			"Set auth_type to api_key or digest in the config block.",
 		Version:   "0.1.0",
 		Contract:  connectorapi.Contract,
@@ -256,11 +258,43 @@ func NewDriver(timeout, pollInterval time.Duration, transport http.RoundTripper)
 // It is pure: it reads nothing and returns a fresh set each time, so a
 // caller that edits what it was handed cannot change the next answer.
 func (d *Driver) Baseline() connectorapi.Set {
+	ak := connectorapi.ArgumentKey
 	return connectorapi.Set{
-		VerbSendStateInfo: {Flag: true},
-		VerbPausePrint:    {Flag: true},
-		VerbResumePrint:   {Flag: true},
-		VerbStopPrint:     {Flag: true},
+		VerbSendStateInfo:   {Flag: true},
+		VerbPausePrint:      {Flag: true},
+		VerbResumePrint:     {Flag: true},
+		VerbStopPrint:       {Flag: true},
+		VerbSetNozzleTemp:   {Flag: true},
+		VerbSetBedTemp:      {Flag: true},
+		VerbDisableSteppers: {Flag: true},
+		VerbHome:            {Flag: true},
+		VerbSetSpeed:        {Flag: true},
+		VerbSetFlow:         {Flag: true},
+
+		ak(VerbSetNozzleTemp, "nozzle_temperature"): {
+			Kind: connectorapi.KindInteger, Required: true,
+			HasMin: true, Min: 0, HasLimit: true, Limit: 300,
+			Unit: connectorapi.UnitCelsius,
+		},
+		ak(VerbSetBedTemp, "bed_temperature"): {
+			Kind: connectorapi.KindInteger, Required: true,
+			HasMin: true, Min: 0, HasLimit: true, Limit: 120,
+			Unit: connectorapi.UnitCelsius,
+		},
+		ak(VerbHome, "axis"): {
+			Kind:      connectorapi.KindString,
+			Supported: []string{"X", "Y", "Z"},
+		},
+		ak(VerbSetSpeed, "speed"): {
+			Kind: connectorapi.KindInteger, Required: true,
+			HasMin: true, Min: 20, HasLimit: true, Limit: 999,
+			Unit: connectorapi.UnitPercent,
+		},
+		ak(VerbSetFlow, "flow"): {
+			Kind: connectorapi.KindInteger, Required: true,
+			HasMin: true, Min: 20, HasLimit: true, Limit: 999,
+			Unit: connectorapi.UnitPercent,
+		},
 	}
 }
 

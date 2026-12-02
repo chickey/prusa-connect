@@ -1,6 +1,7 @@
 package prusalink
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -101,7 +102,27 @@ func (s *Session) Do(ctx context.Context, cmd connectorapi.Command) (connectorap
 		return s.doSendStateInfo(ctx)
 	}
 
-	return s.doJobCommand(ctx, cmd.Verb)
+	switch cmd.Verb {
+	case VerbPausePrint, VerbResumePrint, VerbStopPrint:
+		return s.doJobCommand(ctx, cmd.Verb)
+	case VerbSetNozzleTemp:
+		return s.doGCodeCommand(ctx, fmt.Sprintf("M104 S%s", cmd.Args["nozzle_temperature"]))
+	case VerbSetBedTemp:
+		return s.doGCodeCommand(ctx, fmt.Sprintf("M140 S%s", cmd.Args["bed_temperature"]))
+	case VerbDisableSteppers:
+		return s.doGCodeCommand(ctx, "M84")
+	case VerbHome:
+		if axis := cmd.Args["axis"]; axis != "" {
+			return s.doGCodeCommand(ctx, fmt.Sprintf("G28 %s", axis))
+		}
+		return s.doGCodeCommand(ctx, "G28")
+	case VerbSetSpeed:
+		return s.doGCodeCommand(ctx, fmt.Sprintf("M220 S%s", cmd.Args["speed"]))
+	case VerbSetFlow:
+		return s.doGCodeCommand(ctx, fmt.Sprintf("M221 S%s", cmd.Args["flow"]))
+	}
+
+	return connectorapi.Result{}, fmt.Errorf("prusalink: unhandled verb %s", cmd.Verb)
 }
 
 // doSendStateInfo fetches the current status and returns a successful result.
@@ -136,8 +157,6 @@ func (s *Session) doJobCommand(ctx context.Context, verb connectorapi.Capability
 	case VerbStopPrint:
 		method = http.MethodDelete
 		path = s.base + "/api/v1/job/" + id
-	default:
-		return connectorapi.Result{}, fmt.Errorf("prusalink: unhandled verb %s", verb)
 	}
 
 	callCtx, cancel := context.WithTimeout(ctx, s.timeout)
@@ -157,6 +176,47 @@ func (s *Session) doJobCommand(ctx context.Context, verb connectorapi.Capability
 
 	// PrusaLink returns 204 No Content on success. 409 Conflict means the
 	// printer is in a state that does not accept the command.
+	if resp.StatusCode == http.StatusConflict {
+		return connectorapi.Result{OK: false, MachineReason: "conflict: " + resp.Status}, nil
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return connectorapi.Result{OK: false, MachineReason: resp.Status}, nil
+	}
+
+	return connectorapi.Result{OK: true}, nil
+}
+
+// doGCodeCommand sends a single G-code line to the printer via the PrusaLink
+// gcode endpoint (POST /api/v1/printer/gcode).
+func (s *Session) doGCodeCommand(ctx context.Context, gcode string) (connectorapi.Result, error) {
+	type gcodeRequest struct {
+		Script string `json:"script"`
+	}
+
+	body, err := json.Marshal(gcodeRequest{Script: gcode})
+	if err != nil {
+		return connectorapi.Result{}, fmt.Errorf("prusalink: marshal gcode request: %w", err)
+	}
+
+	callCtx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(callCtx, http.MethodPost,
+		s.base+"/api/v1/printer/gcode", bytes.NewReader(body))
+	if err != nil {
+		return connectorapi.Result{}, fmt.Errorf("prusalink: build gcode request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return connectorapi.Result{}, unreachable(s.base, "gcode request failed").Wrap(err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
 	if resp.StatusCode == http.StatusConflict {
 		return connectorapi.Result{OK: false, MachineReason: "conflict: " + resp.Status}, nil
 	}

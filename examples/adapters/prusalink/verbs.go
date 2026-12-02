@@ -15,4 +15,16 @@ const (
 	VerbResumePrint = connectorapi.Capability("core.command.resume_print")
 	// VerbStopPrint cancels the running print.
 	VerbStopPrint = connectorapi.Capability("core.command.stop_print")
+	// VerbSetNozzleTemp sets the hot-end target temperature (M104 Snnn).
+	VerbSetNozzleTemp = connectorapi.Capability("core.command.set_nozzle_temperature")
+	// VerbSetBedTemp sets the heated-bed target temperature (M140 Snnn).
+	VerbSetBedTemp = connectorapi.Capability("core.command.set_bed_temperature")
+	// VerbDisableSteppers releases the stepper motors (M84).
+	VerbDisableSteppers = connectorapi.Capability("core.command.disable_steppers")
+	// VerbHome homes one or all axes (G28).
+	VerbHome = connectorapi.Capability("core.command.home")
+	// VerbSetSpeed sets the print-speed factor in percent (M220 Snnn).
+	VerbSetSpeed = connectorapi.Capability("core.command.set_speed")
+	// VerbSetFlow sets the extrusion-flow factor in percent (M221 Snnn).
+	VerbSetFlow = connectorapi.Capability("core.command.set_flow")
 )

@@ -24,11 +24,31 @@ const (
 
 // states is this dialect's declared state set.
 func states() connectorapi.StateSet {
-	idle := []connectorapi.Capability{VerbSendStateInfo}
+	// gcodeControls are verbs available whenever the printer is not actively
+	// moving under a print job: temperature adjustment, homing and motor release.
+	gcodeControls := []connectorapi.Capability{
+		VerbSetNozzleTemp,
+		VerbSetBedTemp,
+		VerbDisableSteppers,
+		VerbHome,
+	}
+
+	idle := append([]connectorapi.Capability{VerbSendStateInfo}, gcodeControls...)
+
+	// During a print the user may also adjust speed and flow but must not home
+	// or disable motors; temperature control is still allowed.
+	printGcode := []connectorapi.Capability{
+		VerbSetNozzleTemp,
+		VerbSetBedTemp,
+		VerbSetSpeed,
+		VerbSetFlow,
+	}
 	printable := append(
-		[]connectorapi.Capability{VerbPausePrint, VerbStopPrint}, idle...)
+		[]connectorapi.Capability{VerbPausePrint, VerbStopPrint, VerbSendStateInfo},
+		printGcode...)
 	pausable := append(
-		[]connectorapi.Capability{VerbResumePrint, VerbStopPrint}, idle...)
+		[]connectorapi.Capability{VerbResumePrint, VerbStopPrint, VerbSendStateInfo},
+		printGcode...)
 
 	return connectorapi.StateSet{
 		States: []connectorapi.DeviceState{
