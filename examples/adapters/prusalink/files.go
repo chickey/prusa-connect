@@ -334,15 +334,26 @@ func (s *Session) listFolderViaOctoAPI(ctx context.Context, path string) (connec
 	}
 
 	isFolder := strings.ToLower(resp.Type) == "folder"
-	return connectorapi.Listing{
-		Directory: connectorapi.File{
-			Path:   path,
-			Name:   resp.Name,
-			Folder: isFolder,
-			Size:   resp.Size,
-		},
-		Entries: entries,
-	}, nil
+	dir := connectorapi.File{
+		Path:   path,
+		Name:   resp.Name,
+		Folder: isFolder,
+		Size:   resp.Size,
+	}
+
+	// When asked for one file (not a folder), try to fetch its thumbnail via
+	// the v1 files API. This is important when octoFilesAPI is set: an SD card
+	// 404 flipped the flag for the whole session, but the USB storage still
+	// supports v1 thumbnails, so we try and silently ignore failures (SD card
+	// paths will 404 here too, which is correct).
+	if !isFolder {
+		thumbURL := s.base + filesPath(path) + "?thumbnail=m"
+		if thumb, fetchErr := getRaw(ctx, s.client, s.timeout, thumbURL); fetchErr == nil {
+			dir.Preview = thumb
+		}
+	}
+
+	return connectorapi.Listing{Directory: dir, Entries: entries}, nil
 }
 
 // CreateFolder implements connectorapi.FileManager. PrusaLink does not expose
