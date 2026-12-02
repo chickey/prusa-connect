@@ -37,10 +37,14 @@ type Session struct {
 	// cancel ends the poll loop. Calling it more than once is safe.
 	cancel context.CancelFunc
 
-	// octoFilesAPI is set once we learn that /api/v1/files returns 404,
+	// octoFilesAPI is set once we learn that /api/v1/storage returns 404,
 	// meaning this firmware only speaks the OctoPrint-compatible /api/files
 	// endpoint. The transition is false→true and never reverses.
 	octoFilesAPI atomic.Bool
+
+	// sending is true while a file transfer is running. PrusaLink takes one
+	// transfer at a time.
+	sending atomic.Bool
 }
 
 var _ connectorapi.Session = (*Session)(nil)
@@ -108,6 +112,8 @@ func (s *Session) Do(ctx context.Context, cmd connectorapi.Command) (connectorap
 	}
 
 	switch cmd.Verb {
+	case VerbStartPrint:
+		return s.startPrint(ctx, cmd.Args[startPrintArgument])
 	case VerbPausePrint, VerbResumePrint, VerbStopPrint:
 		return s.doJobCommand(ctx, cmd.Verb)
 	case VerbSetNozzleTemp:

@@ -19,7 +19,10 @@
         "core.command.set_flow": {"flag": true},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
-        "core.command.delete_file": {"flag": true}
+        "core.command.delete_file": {"flag": true},
+        "core.command.delete_folder": {"flag": true},
+        "core.feature.file_upload": {"flag": true},
+        "core.command.start_print": {"flag": true}
       }
     },
     {
@@ -40,7 +43,10 @@
         "core.command.set_flow": {"flag": true},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
-        "core.command.delete_file": {"flag": true}
+        "core.command.delete_file": {"flag": true},
+        "core.command.delete_folder": {"flag": true},
+        "core.feature.file_upload": {"flag": true},
+        "core.command.start_print": {"flag": true}
       }
     },
     {
@@ -61,7 +67,10 @@
         "core.command.set_flow": {"flag": true},
         "core.command.send_info": {"flag": true},
         "core.command.send_file_info": {"flag": true},
-        "core.command.delete_file": {"flag": true}
+        "core.command.delete_file": {"flag": true},
+        "core.command.delete_folder": {"flag": true},
+        "core.feature.file_upload": {"flag": true},
+        "core.command.start_print": {"flag": true}
       }
     }
   ]

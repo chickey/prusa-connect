@@ -272,7 +272,13 @@ func (d *Driver) Baseline() connectorapi.Set {
 		VerbSetFlow:         {Flag: true},
 		VerbSendInfo:        {Flag: true},
 		VerbSendFileInfo:    {Flag: true},
+		VerbFileUpload:      {Flag: true},
 		VerbDeleteFile:      {Flag: true},
+		VerbDeleteFolder:    {Flag: true},
+		VerbStartPrint:      {Flag: true},
+		connectorapi.ArgumentKey(VerbStartPrint, startPrintArgument): {
+			Kind: connectorapi.KindString, Required: true, HasLimit: true, Limit: 1024,
+		},
 
 		ak(VerbSetNozzleTemp, "nozzle_temperature"): {
 			Kind: connectorapi.KindInteger, Required: true,
