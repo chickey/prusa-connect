@@ -16,7 +16,10 @@
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
         "core.command.set_speed": {"flag": true},
-        "core.command.set_flow": {"flag": true}
+        "core.command.set_flow": {"flag": true},
+        "core.command.send_info": {"flag": true},
+        "core.command.send_file_info": {"flag": true},
+        "core.command.delete_file": {"flag": true}
       }
     },
     {
@@ -34,7 +37,10 @@
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
         "core.command.set_speed": {"flag": true},
-        "core.command.set_flow": {"flag": true}
+        "core.command.set_flow": {"flag": true},
+        "core.command.send_info": {"flag": true},
+        "core.command.send_file_info": {"flag": true},
+        "core.command.delete_file": {"flag": true}
       }
     },
     {
@@ -52,7 +58,10 @@
         "core.command.disable_steppers": {"flag": true},
         "core.command.home": {"flag": true},
         "core.command.set_speed": {"flag": true},
-        "core.command.set_flow": {"flag": true}
+        "core.command.set_flow": {"flag": true},
+        "core.command.send_info": {"flag": true},
+        "core.command.send_file_info": {"flag": true},
+        "core.command.delete_file": {"flag": true}
       }
     }
   ]

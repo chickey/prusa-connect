@@ -27,4 +27,11 @@ const (
 	VerbSetSpeed = connectorapi.Capability("core.command.set_speed")
 	// VerbSetFlow sets the extrusion-flow factor in percent (M221 Snnn).
 	VerbSetFlow = connectorapi.Capability("core.command.set_flow")
+
+	// VerbSendInfo asks the printer for its identity and storage list.
+	VerbSendInfo = connectorapi.VerbSendInfo
+	// VerbSendFileInfo asks the printer for the contents of one path.
+	VerbSendFileInfo = connectorapi.VerbSendFileInfo
+	// VerbDeleteFile removes one file from the printer's storage.
+	VerbDeleteFile = connectorapi.VerbDeleteFile
 )

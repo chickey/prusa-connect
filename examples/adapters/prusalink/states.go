@@ -33,7 +33,16 @@ func states() connectorapi.StateSet {
 		VerbHome,
 	}
 
-	idle := append([]connectorapi.Capability{VerbSendStateInfo}, gcodeControls...)
+	// fileVerbs are available in every state: browsing and deleting files does
+	// not depend on whether a print is running (the printer may refuse a delete
+	// during a print at the API level, but the verb is always offered).
+	fileVerbs := []connectorapi.Capability{
+		VerbSendInfo,
+		VerbSendFileInfo,
+		VerbDeleteFile,
+	}
+
+	idle := append(append([]connectorapi.Capability{VerbSendStateInfo}, gcodeControls...), fileVerbs...)
 
 	// During a print the user may also adjust speed and flow but must not home
 	// or disable motors; temperature control is still allowed.
@@ -43,12 +52,12 @@ func states() connectorapi.StateSet {
 		VerbSetSpeed,
 		VerbSetFlow,
 	}
-	printable := append(
+	printable := append(append(
 		[]connectorapi.Capability{VerbPausePrint, VerbStopPrint, VerbSendStateInfo},
-		printGcode...)
-	pausable := append(
+		printGcode...), fileVerbs...)
+	pausable := append(append(
 		[]connectorapi.Capability{VerbResumePrint, VerbStopPrint, VerbSendStateInfo},
-		printGcode...)
+		printGcode...), fileVerbs...)
 
 	return connectorapi.StateSet{
 		States: []connectorapi.DeviceState{

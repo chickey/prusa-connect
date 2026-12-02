@@ -270,6 +270,9 @@ func (d *Driver) Baseline() connectorapi.Set {
 		VerbHome:            {Flag: true},
 		VerbSetSpeed:        {Flag: true},
 		VerbSetFlow:         {Flag: true},
+		VerbSendInfo:        {Flag: true},
+		VerbSendFileInfo:    {Flag: true},
+		VerbDeleteFile:      {Flag: true},
 
 		ak(VerbSetNozzleTemp, "nozzle_temperature"): {
 			Kind: connectorapi.KindInteger, Required: true,
