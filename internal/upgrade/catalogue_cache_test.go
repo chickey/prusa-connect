@@ -71,6 +71,48 @@ func TestCachedSourceReadsTheCatalogueOncePerChannelScopeAndTTL(t *testing.T) {
 	}
 }
 
+type scopeChangingSource struct {
+	calls  int
+	change func()
+}
+
+func (s *scopeChangingSource) List(context.Context, string) ([]Release, error) {
+	s.calls++
+	s.change()
+
+	return []Release{{Version: "1.1.0"}}, nil
+}
+
+func (*scopeChangingSource) Download(context.Context, Asset, io.Writer) error { return nil }
+
+// A read during which the scope changes, in either direction, is answered
+// and not kept: the next read under either scope asks the source again.
+func TestCachedSourceKeepsNoAnswerReadWhileTheScopeChanged(t *testing.T) {
+	t.Parallel()
+
+	for _, direction := range [][2]string{{"paired", "suspended"}, {"suspended", "paired"}} {
+		scope := direction[0]
+		upstream := &scopeChangingSource{}
+		upstream.change = func() { scope = direction[1] }
+		cache := &CachedSource{Source: upstream, Scope: func() string { return scope }}
+
+		if _, err := cache.List(t.Context(), "1.0.0"); err != nil {
+			t.Fatal(err)
+		}
+		upstream.change = func() {}
+		for _, next := range direction {
+			scope = next
+			before := upstream.calls
+			if _, err := cache.List(t.Context(), "1.0.0"); err != nil {
+				t.Fatal(err)
+			}
+			if upstream.calls != before+1 {
+				t.Fatalf("%s to %s: scope %s was answered from the cache", direction[0], direction[1], next)
+			}
+		}
+	}
+}
+
 func TestCachedSourceNeverCachesAFailure(t *testing.T) {
 	t.Parallel()
 

@@ -83,3 +83,32 @@
     fault={new Error('The server refused the settings.')}
   />
 </Story>
+
+<Story name="Described by the module" asChild>
+  <ModuleSettingsForm
+    {...base}
+    options={[
+      {
+        key: 'address',
+        type: 'string',
+        summary:
+          "The address of this server that cameras connect to. Empty uses this machine's own address, shown in the field.",
+        default: '',
+      },
+      {
+        key: 'snapshot_interval',
+        type: 'int',
+        summary: 'How often a camera sends a picture, in seconds.',
+        default: '30',
+      },
+    ]}
+    config={{}}
+    hints={{
+      address: {
+        title: 'Camera connection address',
+        placeholder: '192.168.1.20',
+      },
+      snapshot_interval: { title: 'Picture interval' },
+    }}
+  />
+</Story>

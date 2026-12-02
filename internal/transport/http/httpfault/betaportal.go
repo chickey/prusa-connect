@@ -76,6 +76,9 @@ func BetaPortalUnavailable() *fault.Fault {
 	return betaPortalUnavailable.New("the Beta Portal is unavailable")
 }
 
+// CodeBetaPortalUnavailable names the failure for a caller that branches on it.
+func CodeBetaPortalUnavailable() fault.Code { return betaPortalUnavailable.Code() }
+
 // BetaPortalRevocationIncomplete reports the safe local-clear fallback.
 func BetaPortalRevocationIncomplete() *fault.Fault {
 	return betaPortalRevocationIncomplete.New("local authorization was cleared")

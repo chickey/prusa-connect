@@ -295,6 +295,40 @@ test('refreshes online releases when portal pairing completes', async () => {
   expect(pairedClient.listServerUpgradeReleases).toHaveBeenCalledOnce();
 });
 
+test('reads the releases again when the pairing ends', async () => {
+  const fromPortal = { version: '1.3.0-beta.1', name: 'Portal build' };
+  const fromGitHub = { version: '1.2.1', name: 'Public release' };
+  const listServerUpgradeReleases = vi
+    .fn()
+    .mockResolvedValueOnce([fromPortal])
+    .mockResolvedValue([fromGitHub]);
+  const client = {
+    listServerUpgradeReleases,
+  } as unknown as MaintenanceClient;
+  const delivery = {
+    getPortalPairingStatus: vi.fn(() =>
+      Promise.resolve({ state: 'paired' as const }),
+    ),
+    startPortalPairing: vi.fn(),
+    refreshPortalPairing: vi.fn(),
+    disconnectPortal: vi.fn(() =>
+      Promise.resolve({ state: 'unpaired' as const }),
+    ),
+    uploadOfflineBundle: vi.fn(),
+  } as unknown as UpgradeDeliveryService;
+  const maintenance = new Maintenance(client, delivery);
+
+  await maintenance.portal?.load();
+  await maintenance.refreshReleases();
+  expect(maintenance.releases).toEqual([fromPortal]);
+
+  await maintenance.portal?.disconnect();
+
+  await vi.waitFor(() => {
+    expect(maintenance.releases).toEqual([fromGitHub]);
+  });
+});
+
 test('records offline bundle progress and the inspected receipt', async () => {
   const receipt = {
     bundle: {

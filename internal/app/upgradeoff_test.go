@@ -83,6 +83,8 @@ func TestUpgradesOffBuildsNoUpgradeService(t *testing.T) {
 	version, err := holder.ServerVersion(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, "test", version.Version)
+	require.Empty(t, version.UpdateRepository)
+	require.False(t, version.UpdatePortal)
 }
 
 // TestUpgradesOffRunsNoScheduledUpgradeAndKeepsTheRestart is a server switched

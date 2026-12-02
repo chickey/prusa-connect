@@ -342,8 +342,9 @@ type Upgrade struct {
 	PostgresBackup  string        `yaml:"postgres_backup"`
 	RehearsalDSN    string        `yaml:"rehearsal_dsn"`
 	TrialTimeout    time.Duration `yaml:"trial_timeout"`
-	// ReleaseRepository is the legacy GitHub source. Naming one opts out of
-	// Server's generic machine update API.
+	// ReleaseRepository is a GitHub repository read for releases even while
+	// paired. Empty: a server paired with the Beta Portal reads Server, and any
+	// other server reads the public GitHub releases.
 	ReleaseRepository string `yaml:"release_repository"`
 }
 

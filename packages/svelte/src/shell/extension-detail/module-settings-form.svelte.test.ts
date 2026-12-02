@@ -33,6 +33,26 @@ describe('ModuleSettingsForm', () => {
     expect(onsave).toHaveBeenCalledWith({ shelf_size: 6 });
   });
 
+  it('draws the title and the value in use a module gave a setting', async () => {
+    await render(ModuleSettingsForm, {
+      options: [{ key: 'address', type: 'string', summary: '', default: '' }],
+      hints: {
+        address: {
+          title: 'Camera connection address',
+          placeholder: '192.168.1.20',
+        },
+      },
+      config: {},
+      saving: false,
+      onsave: vi.fn().mockResolvedValue(true),
+      onreload: vi.fn(),
+    });
+
+    const field = page.getByLabelText('Camera connection address');
+    await expect.element(field).toHaveValue('');
+    await expect.element(field).toHaveAttribute('placeholder', '192.168.1.20');
+  });
+
   it('never shows a stored secret and sends the marker back', async () => {
     const onsave = vi.fn().mockResolvedValue(true);
     await render(ModuleSettingsForm, {

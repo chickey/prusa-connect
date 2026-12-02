@@ -133,6 +133,33 @@
     declaredPanes.length > 0 ? declaredPanes : manifestPanes,
   );
   const options = $derived(row?.instance?.module?.options ?? []);
+  // What the module's bundle added to its settings. Each placeholder is read
+  // once when the page opens, or when the bundle describes the setting again.
+  const settingHints = $derived(slots?.registry.settingHints(namespace) ?? {});
+  const placeholders = $state<Record<string, string>>({});
+  $effect(() => {
+    let current = true;
+    for (const [key, hint] of Object.entries(settingHints)) {
+      hint
+        .placeholder?.()
+        .then((value) => {
+          if (current && value !== undefined) placeholders[key] = value;
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      current = false;
+    };
+  });
+  const fieldHints = $derived(
+    Object.fromEntries(
+      Object.entries(settingHints).map(([key, hint]) => [
+        key,
+        { title: hint.title, placeholder: placeholders[key] },
+      ]),
+    ),
+  );
   const askedPorts = $derived(row?.instance?.module?.asked?.listen ?? []);
   // The routes whose body is written to the module's folder, with the limit
   // the operator approved (ADR-20261120-xys rule 5).
@@ -632,6 +659,7 @@
     {@const instance = row.instance}
     <ModuleSettingsForm
       options={row.instance.module?.options ?? []}
+      hints={fieldHints}
       config={row.instance.config}
       locked={lockedReason}
       saving={catalogue.writing !== undefined}

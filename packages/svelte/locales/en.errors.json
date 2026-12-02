@@ -285,6 +285,8 @@
   "error.core.resource/MODULE_REQUIRED_BY.action": "requires names each module that requires this one and its range. Remove or switch off those modules first, or update them to releases that work with the change.",
   "error.core.resource/MODULE_UPDATE_ROLLED_BACK": "The new release did not start, so the release it replaced runs again",
   "error.core.resource/MODULE_UPDATE_ROLLED_BACK.action": "Nothing of the update was kept: the files, the declaration and the grants are those of the release named declared, and a database of the module's own is as it was before, because a migration that fails is undone whole. reason says why the new release did not start, such as a migration that failed or a database a newer release migrated. Install a release that fixes it.",
+  "error.core.resource/RELEASE_SOURCE_UNAVAILABLE": "The server could not read the releases from GitHub",
+  "error.core.resource/RELEASE_SOURCE_UNAVAILABLE.action": "Try again in a moment. If it keeps failing, check that this server can reach github.com and that core.upgrade.release_repository, when set, names a repository that exists.",
   "error.core.resource/SAFE_MODE": "This server runs in safe mode, so it runs no module",
   "error.core.resource/SAFE_MODE.action": "Safe mode starts no module, installed or declared in the configuration file, and installs none. A module can still be removed and its settings changed. Restart the server normally to start modules again.",
   "error.core.resource/STATE_NOT_CONFIGURED": "This deployment keeps no module state, so there is nowhere to read or write a record",

@@ -101,6 +101,7 @@ test('starts portal pairing without asking the browser for a credential', async 
     },
   });
 
+  await page.getByRole('button', { name: 'Pair', exact: true }).click();
   await page.getByRole('button', { name: 'Start pairing' }).click();
 
   expect(start).toHaveBeenCalledOnce();

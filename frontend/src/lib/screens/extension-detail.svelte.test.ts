@@ -444,6 +444,69 @@ describe('the page of one extension', () => {
     expect(tabs[1]?.textContent).toContain('Spool shelves');
   });
 
+  it('draws what the module said about a setting: its title and the value in use', async () => {
+    const registry = new SlotRegistry();
+    registry.declare(NAMESPACE, contributes);
+    registry.registerSection(NAMESPACE, 'settings', 'spools', PlainPane);
+    registry.describeSetting(NAMESPACE, 'shelf', {
+      title: 'Shelf address',
+      placeholder: () => Promise.resolve('192.168.1.20'),
+    });
+
+    await open(
+      registry,
+      [
+        {
+          ...instance,
+          config: {},
+          module: {
+            ...instance.module,
+            options: [{ key: 'shelf', type: 'string', default: '', doc: '' }],
+          },
+        },
+      ],
+      { namespace: NAMESPACE },
+    );
+
+    const field = page.getByLabelText('Shelf address');
+    await expect.element(field).toHaveAttribute('placeholder', '192.168.1.20');
+  });
+
+  it('keeps the manifest default when the module gives no value in use', async () => {
+    const registry = new SlotRegistry();
+    registry.describeSetting(NAMESPACE, 'shelf', {
+      placeholder: () => Promise.reject(new Error('offline')),
+    });
+    registry.describeSetting(NAMESPACE, 'label', {
+      placeholder: () => Promise.resolve(undefined),
+    });
+
+    await open(
+      registry,
+      [
+        {
+          ...instance,
+          config: {},
+          module: {
+            ...instance.module,
+            options: [
+              { key: 'shelf', type: 'string', default: 'A1', doc: '' },
+              { key: 'label', type: 'string', default: 'Spools', doc: '' },
+            ],
+          },
+        },
+      ],
+      { namespace: NAMESPACE },
+    );
+
+    await expect
+      .element(page.getByLabelText('Shelf'))
+      .toHaveAttribute('placeholder', 'A1');
+    await expect
+      .element(page.getByLabelText('Label'))
+      .toHaveAttribute('placeholder', 'Spools');
+  });
+
   it('opens on no pane of a module the app refused', async () => {
     const registry = new SlotRegistry();
     registry.refuse({ namespace: NAMESPACE, reason: 'threw', detail: 'boom' });

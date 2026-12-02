@@ -134,6 +134,12 @@ export interface ModuleHost {
    */
   pageHref(path: string): string;
   /**
+   * Adds a label and the value in use while the field is empty to a setting
+   * its manifest declares, on the module's Settings tab. A core without it
+   * leaves it out.
+   */
+  describeSetting?(key: string, hint: SettingHint): void;
+  /**
    * Sends files from the person's computer to a printer the way a file
    * dropped on that printer's page is sent: the page asks whether to keep a
    * copy in a storage of this server, with the module's own entry of the
@@ -159,6 +165,14 @@ export interface ModuleHost {
     files: readonly StoredFileRef[],
     action: string,
   ): void;
+}
+
+/** What a module adds to one of its settings on its Settings tab. */
+export interface SettingHint {
+  /** The field's label, in place of the one made from the key. */
+  readonly title?: string;
+  /** The value the module uses while the field is empty, read when the module's page opens. */
+  readonly placeholder?: () => Promise<string | undefined>;
 }
 
 /** What a bundle default-exports. */

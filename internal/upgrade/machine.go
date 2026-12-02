@@ -40,6 +40,49 @@ type ReleaseSource interface {
 	Download(context.Context, Asset, io.Writer) error
 }
 
+// PairedSource lists from Portal while Paired reports a pairing the portal
+// serves, and from Public otherwise. Pairing can start or end while the server runs, so
+// each List asks again. A download goes where its asset came from: an asset
+// at the origin of PortalURL is the portal's, whatever the pairing says by
+// then, so the three files of one release never come from two sources.
+type PairedSource struct {
+	Portal    ReleaseSource
+	Public    ReleaseSource
+	Paired    func() bool
+	PortalURL string
+}
+
+func (s PairedSource) List(ctx context.Context, current string) ([]Release, error) {
+	if s.Paired() {
+		releases, err := s.Portal.List(ctx, current)
+		// A refusal can be what ends the pairing or suspends the access. The
+		// server then has no portal to read, so it reads the public releases
+		// in the same call and the page is not left with the refusal.
+		if err == nil || s.Paired() {
+			return releases, err
+		}
+	}
+
+	return s.Public.List(ctx, current)
+}
+
+func (s PairedSource) Download(ctx context.Context, asset Asset, destination io.Writer) error {
+	if SameOrigin(s.PortalURL, asset.URL) {
+		return s.Portal.Download(ctx, asset, destination)
+	}
+
+	return s.Public.Download(ctx, asset, destination)
+}
+
+// SameOrigin reports whether address is served at the origin of base. Two
+// addresses that do not parse, or a base that names no host, share none.
+func SameOrigin(base, address string) bool {
+	from, baseErr := url.Parse(base)
+	to, err := url.Parse(address)
+
+	return baseErr == nil && err == nil && from.Host != "" && httporigin.Same(from, to)
+}
+
 // MachineClient reads the generic machine update API served below BaseURL.
 // Authorize signs every request, including each same-origin redirect.
 // Rejected sees each 401 answer to a signed request and says whether to sign
@@ -150,7 +193,7 @@ func compatibleMachineReleases(
 ) []Release {
 	releases := make([]Release, 0, len(catalog))
 	for _, release := range catalog {
-		if PermitVersion(current, release.Version) != nil {
+		if !newerVersion(current, release.Version) {
 			continue
 		}
 		if release.Binary.Name != assetName || release.Sums.Name == "" || release.Signature.Name == "" {

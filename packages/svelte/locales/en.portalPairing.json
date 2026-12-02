@@ -56,7 +56,7 @@
   "portalPairing.steps.done": "Paired",
   "portalPairing.steps.label": "Pairing steps",
   "portalPairing.steps.start": "Start pairing",
-  "portalPairing.suspended.body": "The pairing stays, but this server gets no test releases while your access to the product is suspended. Ask the product team to restore it; you do not need to pair again.",
+  "portalPairing.suspended.body": "The pairing stays, but this server gets no test releases while your access to the product is suspended. Until then it takes the public releases from GitHub. Ask the product team to restore it; you do not need to pair again.",
   "portalPairing.suspended.title": "The Beta Portal suspended your access",
   "portalPairing.unreachable.body": "This server could not reach the Beta Portal. Check its internet connection, then try again.",
   "portalPairing.unreachable.title": "The Beta Portal cannot be reached"

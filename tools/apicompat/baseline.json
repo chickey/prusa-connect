@@ -464,6 +464,12 @@
             "description": "Whether this server serves the web app at its origin root. False means the root answers 404 and the page a client is reading came from somewhere else.",
             "type": "boolean"
           },
+          "max_upload_bytes": {
+            "description": "The largest file, in bytes, this server's storages take in one upload. It is core.api.max_upload_size, so a page can refuse a larger file before sending it.",
+            "format": "int64",
+            "readOnly": true,
+            "type": "integer"
+          },
           "modules": {
             "description": "Whether this server installs modules and runs the ones it installed. False where the operator set core.modules_enabled to false, and in safe mode, where safe_mode says so; then the app shows no catalogue, no marketplace and no install.",
             "readOnly": true,
@@ -519,6 +525,7 @@
           "dashboards",
           "modules",
           "upgrades",
+          "max_upload_bytes",
           "diagnostics"
         ],
         "type": "object"
@@ -1520,6 +1527,77 @@
         ],
         "type": "object"
       },
+      "CollectedCredentialBody": {
+        "additionalProperties": false,
+        "properties": {
+          "access_token": {
+            "description": "The same credential in the shape of a JWT whose third segment is the token. Its payload names sub, iat, exp, iss and jti, and it is not signed. Present it as Authorization: Bearer \u003caccess_token\u003e. This server checks it as it checks the token.",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When it was minted.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When this server stops accepting it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The public half of the token, which is what a revocation names.",
+            "type": "string"
+          },
+          "last_used_at": {
+            "description": "Absent: a credential that has just been minted has not been presented.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The app name the person approved.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Always app_pairing.",
+            "enum": [
+              "app_pairing"
+            ],
+            "type": "string"
+          },
+          "scopes": {
+            "description": "The scopes the person approved.",
+            "items": {
+              "enum": [
+                "read",
+                "operate",
+                "administer"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "description": "The person who approved, in tuple spelling. The credential speaks for them.",
+            "type": "string"
+          },
+          "token": {
+            "description": "The credential, shown once. Present it as Authorization: Bearer \u003ctoken\u003e. This server keeps only a hash and cannot show it again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "subject",
+          "created_at",
+          "expires_at",
+          "scopes",
+          "origin",
+          "token",
+          "access_token"
+        ],
+        "type": "object"
+      },
       "Command": {
         "additionalProperties": false,
         "properties": {
@@ -1718,7 +1796,7 @@
         "additionalProperties": false,
         "properties": {
           "address": {
-            "description": "What the connector dials. The dialect decides what it means: a host and port, a URL, or a serial device path.",
+            "description": "What the connector dials. The dialect decides what it means: a host and port, a URL, or a serial device path. An address carries no user name or password.",
             "maxLength": 253,
             "minLength": 1,
             "type": "string"
@@ -1762,7 +1840,7 @@
         "additionalProperties": false,
         "properties": {
           "address": {
-            "description": "What the connector dials. The dialect decides what it means: a host and port, a URL, or a serial device path.",
+            "description": "What the connector dials. The dialect decides what it means: a host and port, a URL, or a serial device path. An address carries no user name or password.",
             "maxLength": 253,
             "minLength": 1,
             "type": "string"
@@ -2047,7 +2125,7 @@
         "additionalProperties": false,
         "properties": {
           "expires_at": {
-            "description": "When this server stops accepting it. Empty takes ninety days. The latest allowed is 365 days away.",
+            "description": "When this server stops accepting it. Empty takes ninety days. At most 365 days away. Up to five minutes past is taken as 365 days.",
             "format": "date-time",
             "type": "string"
           },
@@ -2893,9 +2971,23 @@
             "description": "The name written for a person, absent when the printer reports only one name.",
             "type": "string"
           },
+          "estimated_seconds": {
+            "description": "The print time the slicer estimated, in whole seconds, as the printer read it out of the file. It is present only on the directory of an answer about one print file, and absent for a printer or a file that names none.",
+            "format": "int64",
+            "type": "integer"
+          },
           "folder": {
             "description": "Whether the entry holds other entries.",
             "type": "boolean"
+          },
+          "layer_height_mm": {
+            "description": "The layer height the file was sliced with, in millimetres. Present only on the directory of an answer about one print file that names it.",
+            "format": "double",
+            "type": "number"
+          },
+          "material": {
+            "description": "The material the file was sliced for, one for each tool joined by a semicolon, such as PLA;PETG. Present only on the directory of an answer about one print file that names it.",
+            "type": "string"
           },
           "modified": {
             "description": "When the entry last changed, as an RFC 3339 string. The printer reports whole seconds, so this value has no fraction of a second. It is absent for a board that reported no timestamp.",
@@ -2906,8 +2998,23 @@
             "description": "What the printer addresses the entry by. On a FAT storage that is the short name, which is not what a person reads.",
             "type": "string"
           },
+          "objects": {
+            "description": "The objects the slicer labelled, in the order of its objects_info, with the outline of each on the bed. A printer cancels an object by its id. Present only on the directory of an answer about one print file that labels any.",
+            "items": {
+              "$ref": "#/components/schemas/PrintObject"
+            },
+            "maxItems": 4096,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "path": {
             "description": "The storage-prefixed path, such as usb/models/part.bgcode. It is what the files endpoint takes.",
+            "type": "string"
+          },
+          "printer_model": {
+            "description": "The printer the file was sliced for, such as XL2IS. Present only on the directory of an answer about one print file that names it.",
             "type": "string"
           },
           "read_only": {
@@ -3637,6 +3744,10 @@
       "DevicePrint": {
         "additionalProperties": false,
         "properties": {
+          "keep_both": {
+            "description": "With a storage, send under a free name when the printer holds another file at path, such as usb/part[1].bgcode, keep the printer's file and print the one sent. The answer's path names the file that was started. Refused together with replace.",
+            "type": "boolean"
+          },
           "path": {
             "description": "The file on the printer, storage-prefixed and relative, such as usb/bracket.bgcode. With a storage it is where the file lands; without one it is the file that is printed.",
             "maxLength": 1024,
@@ -3722,7 +3833,8 @@
               "model",
               "state",
               "last_seen",
-              "id"
+              "id",
+              "camera"
             ],
             "type": "string"
           }
@@ -4158,6 +4270,10 @@
       "DeviceUpload": {
         "additionalProperties": false,
         "properties": {
+          "keep_both": {
+            "description": "Send under a free name when the printer already holds a file at path, such as usb/part[1].bgcode, and keep the printer's file. The transfer names the path the file lands at. Refused together with replace.",
+            "type": "boolean"
+          },
           "path": {
             "description": "Where the file lands on the printer: storage-prefixed and relative, such as usb/part.bgcode.",
             "maxLength": 1024,
@@ -7039,10 +7155,30 @@
             "description": "Whether the release runs a process of its own. False for a UI-only module, which has no memory budget.",
             "type": "boolean"
           },
+          "public_routes": {
+            "description": "The routes the release's manifest asks to answer without a signed-in caller, each a method and a path under its mount.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "records_mib": {
             "description": "The room the release's manifest asks for its records, in MiB. Absent is the default room.",
             "format": "int64",
             "type": "integer"
+          },
+          "request_headers": {
+            "description": "The request headers the release's manifest asks the server to pass to its routes, each with the reason it gives.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleRequestHeader"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "requests_known": {
             "description": "Whether permissions, events, check_absent_people, list_people and records_mib are every request of the release. True for a marketplace row, and for a local row whose index entry states them or whose source is a release directory on this server. When false, install without approve first, read requests in the answer, then approve with those as expect.",
@@ -7065,6 +7201,16 @@
           "source": {
             "description": "Where that release's bytes are, which an install passes back as from.",
             "type": "string"
+          },
+          "staged_routes": {
+            "description": "The routes whose request body the release's manifest asks the server to write into its data directory, each with the largest body it asks for.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleStagedRoute"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "suggests": {
             "description": "The modules the release works better with, each with the reason. A suggestion installs nothing.",
@@ -7397,10 +7543,30 @@
             "description": "Whether the release runs a process of its own. False for a UI-only module, which has no memory budget.",
             "type": "boolean"
           },
+          "public_routes": {
+            "description": "The routes the release's manifest asks to answer without a signed-in caller, each a method and a path under its mount.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "records_mib": {
             "description": "The room the release's manifest asks for its records, in MiB. Absent is the default room.",
             "format": "int64",
             "type": "integer"
+          },
+          "request_headers": {
+            "description": "The request headers the release's manifest asks the server to pass to its routes, each with the reason it gives.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleRequestHeader"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "requests_known": {
             "description": "Whether permissions, events, check_absent_people, list_people and records_mib are every request of the release. True for a marketplace row, and for a local row whose index entry states them or whose source is a release directory on this server. When false, install without approve first, read requests in the answer, then approve with those as expect.",
@@ -7433,6 +7599,16 @@
           "source": {
             "description": "Where that release's bytes are, which an install passes back as from.",
             "type": "string"
+          },
+          "staged_routes": {
+            "description": "The routes whose request body the release's manifest asks the server to write into its data directory, each with the largest body it asks for.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleStagedRoute"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "suggests": {
             "description": "The modules the release works better with, each with the reason. A suggestion installs nothing.",
@@ -7688,6 +7864,36 @@
         ],
         "type": "object"
       },
+      "ModuleRequestHeader": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The name of the header.",
+            "examples": [
+              "Print-After-Upload"
+            ],
+            "maxLength": 64,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the module reads it, as its manifest says.",
+            "examples": [
+              "PrusaSlicer 2 says whether to print the file it uploads"
+            ],
+            "maxLength": 200,
+            "type": "string"
+          },
+          "required": {
+            "description": "Whether the module cannot work without the header. An install that would not grant it is refused, and the instance does not start without it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "type": "object"
+      },
       "ModuleRequests": {
         "additionalProperties": false,
         "properties": {
@@ -7769,14 +7975,84 @@
               "null"
             ]
           },
+          "public_routes": {
+            "description": "The routes the module answers without a signed-in caller, each a method and a path under its mount, such as POST /hooks/announce/.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "records_mib": {
             "description": "The room the module asks for its records, in MiB. Zero is the default room.",
             "format": "int64",
             "maximum": 1024,
             "minimum": 0,
             "type": "integer"
+          },
+          "request_headers": {
+            "description": "The request headers the server passes to the module's routes beside the ones every module gets, each with the reason the module gives.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleRequestHeader"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "staged_routes": {
+            "description": "The routes whose request body the server writes into the module's data directory, each with the largest body the module asks for.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleStagedRoute"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
+        "type": "object"
+      },
+      "ModuleStagedRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "max_mib": {
+            "description": "The largest request body on the route, in MiB. A larger body is refused with BODY_TOO_LARGE.",
+            "examples": [
+              1024
+            ],
+            "format": "int64",
+            "maximum": 4096,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "method": {
+            "description": "The HTTP method of the route.",
+            "examples": [
+              "PUT"
+            ],
+            "type": "string"
+          },
+          "path": {
+            "description": "The path of the route under the module's mount, where a segment written {name} matches any one segment.",
+            "examples": [
+              "/files/{name}"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "What the module says the route takes, in words, such as Upload from PrusaSlicer 2.6 and later. Only what a module asks carries it.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "max_mib"
+        ],
         "type": "object"
       },
       "ModuleStateBody": {
@@ -7928,6 +8204,72 @@
           "tls",
           "services",
           "url"
+        ],
+        "type": "object"
+      },
+      "OpenPageSessionOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "cookie": {
+            "$ref": "#/components/schemas/PageSessionCookieBody",
+            "description": "The cookie Set-Cookie sets, for an app that stores it into its web view itself."
+          },
+          "expires_at": {
+            "description": "When the page session ends. It is at most an hour away, and never after the app's credential expires.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_at",
+          "cookie"
+        ],
+        "type": "object"
+      },
+      "PageSessionCookieBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expires": {
+            "description": "When the cookie and the page session end.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "http_only": {
+            "description": "Always true: no script on the page may read the cookie.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The cookie's name, the session cookie of this server.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The cookie's path.",
+            "type": "string"
+          },
+          "same_site": {
+            "description": "Always Strict.",
+            "enum": [
+              "Strict"
+            ],
+            "type": "string"
+          },
+          "secure": {
+            "description": "True unless this server is reached over plain HTTP.",
+            "type": "boolean"
+          },
+          "value": {
+            "description": "The page session. Store it only in the cookie, never where a page script reads it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "path",
+          "expires",
+          "http_only",
+          "same_site",
+          "secure"
         ],
         "type": "object"
       },
@@ -8977,6 +9319,10 @@
             "description": "The model the device reported, in its own spelling.",
             "type": "string"
           },
+          "replaces": {
+            "description": "The id of the device this machine is already here as. It is absent for a machine this server has not met. Approving such a registration takes away the access that device has now, so check that the code is the one on the machine's screen.",
+            "type": "string"
+          },
           "serial": {
             "description": "The serial number the device reported, in its own spelling.",
             "type": "string"
@@ -9307,6 +9653,16 @@
       "ResourceContributes": {
         "additionalProperties": false,
         "properties": {
+          "camera_overlay": {
+            "description": "The controls of a camera of a type the module offers, drawn over its picture wherever the picture is drawn.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "camera_section": {
             "description": "A section under each camera in a printer's Cameras tab. A module draws nothing for a camera it does not know.",
             "items": {
@@ -9357,6 +9713,46 @@
               "null"
             ]
           },
+          "device_file_action": {
+            "description": "An item in the action menu of each file on a printer's Files tab. A folder has none.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAction"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "device_header": {
+            "description": "A place under a printer's header and telemetry, above its tabs, with no frame or heading of the host's.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "device_info_section": {
+            "description": "A card with its title on a printer's Printer tab, under its Connection card and above Issues.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "device_row": {
+            "description": "A small control at the end of each printer in every view of the listing, with no frame of the host's.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "device_section": {
             "description": "A section at the foot of a printer's Status tab, after the core's own.",
             "items": {
@@ -9371,6 +9767,16 @@
             "description": "A tab of the module's own on a printer's page, after the core's tabs.",
             "items": {
               "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "device_upload_action": {
+            "description": "A choice in the question a file dropped on a printer's page asks. The action runs once the copy is on its way.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAction"
             },
             "type": [
               "array",
@@ -9399,6 +9805,26 @@
           },
           "file_view": {
             "description": "What the file holds, drawn in place of the core's part, in the Contents tab of the file's page.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "job_column": {
+            "description": "A column of the module's own in the Jobs listing, after the core's. The title is its heading.",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "job_section": {
+            "description": "A section on a print's page, under the core's details.",
             "items": {
               "$ref": "#/components/schemas/ResourceSection"
             },
@@ -9532,7 +9958,7 @@
             "type": "integer"
           },
           "hidden_contributions": {
-            "description": "UI contributions of a module hidden for every viewer, each as slot key and identity joined by one /: pages/\u003cpath\u003e, or settings, device_card, device_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. Dashboard cards cannot be hidden. At most 64, each at most 200 characters, no duplicates. This hides a menu entry or a block and grants or removes no access: a hidden page still answers a direct link. An entry the module does not declare is kept and has no effect. Omitted or empty hides nothing.",
+            "description": "UI contributions of a module hidden for every viewer, each as slot key and identity joined by one /: pages/\u003cpath\u003e, or device_card, device_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. Dashboard cards, a module's settings tabs and its Printer tab cards cannot be hidden. At most 64, each at most 200 characters, no duplicates. This hides a menu entry or a block and grants or removes no access: a hidden page still answers a direct link. An entry the module does not declare is kept and has no effect. Omitted or empty hides nothing.",
             "examples": [
               [
                 "device_card/fleet-stats"
@@ -9604,6 +10030,17 @@
               "overlay"
             ],
             "type": "string"
+          },
+          "staged_routes": {
+            "description": "For a service module, each route whose request body the server writes into the module's data directory, with the largest body it takes, from 1 to 4096 MiB. The operator approves each route at install, and a write may change only the limit of a route listed here: a route it does not list keeps its limit, and a route the install did not approve is refused. Changing a limit restarts the module.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleStagedRoute"
+            },
+            "maxItems": 32,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/ResourceStatus",
@@ -9899,7 +10336,7 @@
           },
           "asked": {
             "$ref": "#/components/schemas/ModuleRequests",
-            "description": "What the install granted: the permissions, events and records room the release asked for when an operator approved it. Absent for an install without approval, which leaves the module switched off; switching such a module on starts it with nothing granted."
+            "description": "What the install granted: the permissions, events and records room the release asked for when an operator approved it. Absent for an install without approval, which leaves the module switched off; switching such a module on starts it with nothing granted, and takes the admin role on the organization."
           },
           "author": {
             "description": "Who answers for this module, from its manifest's codeowner key.",
@@ -10090,6 +10527,13 @@
             ],
             "type": "string"
           },
+          "header": {
+            "description": "A request header the module marked required. The instance does not start while its service block does not grant it.",
+            "examples": [
+              "Print-After-Upload"
+            ],
+            "type": "string"
+          },
           "installed": {
             "description": "The release this server has of that module. Absent when it is not installed, or when the caller may not see it.",
             "examples": [
@@ -10169,6 +10613,10 @@
       "ResourceSection": {
         "additionalProperties": false,
         "properties": {
+          "cross_origin_isolated": {
+            "description": "On a printer tab, true when the module's manifest asks for the tab's page to be cross-origin isolated. The server then sends that page with both isolation headers unless the tab is hidden, and a client opens and leaves the tab with a full page load. Absent otherwise.",
+            "type": "boolean"
+          },
           "devices": {
             "$ref": "#/components/schemas/ResourceDeviceSelector",
             "description": "On a device slot, the devices the entry is drawn for. Absent for every device."
@@ -10235,7 +10683,7 @@
             "type": "integer"
           },
           "hidden_contributions": {
-            "description": "UI contributions of a module hidden for every viewer, each as slot key and identity joined by one /: pages/\u003cpath\u003e, or settings, device_card, device_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. Dashboard cards cannot be hidden. At most 64, each at most 200 characters, no duplicates. This hides a menu entry or a block and grants or removes no access: a hidden page still answers a direct link. An entry the module does not declare is kept and has no effect. Omitted or empty hides nothing.",
+            "description": "UI contributions of a module hidden for every viewer, each as slot key and identity joined by one /: pages/\u003cpath\u003e, or device_card, device_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. Dashboard cards, a module's settings tabs and its Printer tab cards cannot be hidden. At most 64, each at most 200 characters, no duplicates. This hides a menu entry or a block and grants or removes no access: a hidden page still answers a direct link. An entry the module does not declare is kept and has no effect. Omitted or empty hides nothing.",
             "examples": [
               [
                 "device_card/fleet-stats"
@@ -10297,6 +10745,17 @@
           "source": {
             "description": "Read-only. Accepted so a read can be sent back, and ignored.",
             "type": "string"
+          },
+          "staged_routes": {
+            "description": "For a service module, each route whose request body the server writes into the module's data directory, with the largest body it takes, from 1 to 4096 MiB. The operator approves each route at install, and a write may change only the limit of a route listed here: a route it does not list keeps its limit, and a route the install did not approve is refused. Changing a limit restarts the module.",
+            "items": {
+              "$ref": "#/components/schemas/ModuleStagedRoute"
+            },
+            "maxItems": 32,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/ResourceStatus",
@@ -10505,7 +10964,7 @@
             "type": "array"
           },
           "hidden": {
-            "description": "The entries of its own interface the running module hides now, each as slot key and identity joined by one /, in the form hidden_contributions takes: pages/\u003cpath\u003e, or settings, device_card, device_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. The module states it while it runs, such as when a feature of its own is switched off, and it is empty after each start until the module states it again. A client hides an entry that is here or in hidden_contributions. Like those, a hidden page still answers a direct link. Omitted or empty hides nothing.",
+            "description": "The entries of its own interface the running module hides now, each as slot key and identity joined by one /: pages/\u003cpath\u003e, or settings, device_card, device_section, device_info_section, device_tab, device_action, file_action or print_section followed by /\u003cid\u003e. The module states it while it runs, such as when a feature of its own is switched off, and it is empty after each start until the module states it again. A client hides an entry that is here or in hidden_contributions. Like those, a hidden page still answers a direct link. Omitted or empty hides nothing.",
             "examples": [
               [
                 "pages/customers"
@@ -10859,6 +11318,14 @@
           "postgres_backup_ack_required": {
             "description": "Whether applying an update needs postgres_backup_ack, because a PostgreSQL database is outside the backup the update takes.",
             "type": "boolean"
+          },
+          "update_portal": {
+            "description": "Whether a pairing with the Beta Portal moves online updates to the portal. False when core.upgrade.release_repository names a repository.",
+            "type": "boolean"
+          },
+          "update_repository": {
+            "description": "The GitHub owner and repository this server takes online updates from while it is not paired with the Beta Portal. Empty while updates are off.",
+            "type": "string"
           },
           "version": {
             "description": "The semantic version reported by this core binary.",
@@ -13300,9 +13767,91 @@
         ]
       }
     },
+    "/api/v1/auth/app-pairings/session": {
+      "post": {
+        "description": "An app, such as PrusaSlicer, sends the credential it collected through the app pairing as Authorization: Bearer, bare or in its JWT shape, before it shows a page of this server. The answer sets the session cookie to a page session: an api credential that speaks for the same person with the same scopes, lives at most an hour, and ends when the app's credential is revoked or expires. The cookie is HttpOnly, so no script on the page reads it, and SameSite=Strict. The body carries the same cookie, so an app can put it into its web view itself. The page never holds the credential. Only the header is read: a request that carries the credential in a cookie is refused, so another site cannot open a page session. One credential keeps at most four live page sessions, and opens thirty from one address in ten minutes.",
+        "operationId": "open-page-session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "cookie": {
+                    "expires": "2026-08-26T10:14:05Z",
+                    "http_only": true,
+                    "name": "pcl_session",
+                    "path": "/",
+                    "same_site": "Strict",
+                    "secure": true,
+                    "value": "pcl_7Kp2mQ9xLw4nRt8vBc3zYe_0000000000000000000000000000000000000000000_000000"
+                  },
+                  "expires_at": "2026-08-26T10:14:05Z"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/OpenPageSessionOutputBody"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "description": "The page session, HttpOnly and SameSite=Strict, and Secure unless this server is reached over plain HTTP.",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Trade an app's credential for a page session cookie",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/app-pairings/token": {
       "post": {
-        "description": "One poll of the device access token request of RFC 8628. It takes no credential. Until a person decides it answers APP_PAIRING_PENDING, and a poll sooner than the interval answers APP_PAIRING_SLOW_DOWN and adds five seconds to it. After an approval the next poll answers the credential, once: its token, the scopes the person approved and the person it speaks for. A denial is answered once with APP_PAIRING_DENIED. After that, and after the credential is collected, the code is unknown.",
+        "description": "One poll of the device access token request of RFC 8628. It takes no credential. Until a person decides it answers APP_PAIRING_PENDING, and a poll sooner than the interval answers APP_PAIRING_SLOW_DOWN and adds five seconds to it. After an approval the next poll answers the credential, once: its token, the scopes the person approved and the person it speaks for, and the same token in the shape of a JWT as access_token. A denial is answered once with APP_PAIRING_DENIED. After that, and after the credential is collected, the code is unknown.",
         "operationId": "collect-app-pairing",
         "requestBody": {
           "content": {
@@ -13322,6 +13871,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "access_token": "eyJhbGciOiJub25lIiwia2lkIjoicGNsIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ1c2VyOmFsaWNlIiwiaWF0IjoxNzg3NzM1NjQ1LCJleHAiOjE3OTU1MTE2NDUsImlzcyI6InBydXNhLWNvbm5lY3QiLCJqdGkiOiI3S3AybVE5eEx3NG5SdDh2QmMzelllIn0.pcl_7Kp2mQ9xLw4nRt8vBc3zYe_0000000000000000000000000000000000000000000_000000",
                   "created_at": "2026-08-26T09:14:05Z",
                   "expires_at": "2026-11-24T09:14:05Z",
                   "id": "7Kp2mQ9xLw4nRt8vBc3zYe",
@@ -13334,7 +13884,7 @@
                   "token": "pcl_7Kp2mQ9xLw4nRt8vBc3zYe_0000000000000000000000000000000000000000000_000000"
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedCredentialBody"
+                  "$ref": "#/components/schemas/CollectedCredentialBody"
                 }
               }
             },
@@ -13894,7 +14444,7 @@
         ]
       },
       "post": {
-        "description": "Mints a bearer token and returns it once; this server keeps only a hash of it. It is accepted wherever a session is on the HTTP surface and resolves to the same principal, with the same grants. A mint takes a sign-in, which is a session or a Prusa Account token that a pairing names a person with. An api credential cannot mint another one, and neither can a token paired to a service account. The expiry is at most 365 days away. Your own takes no grant beyond being signed in. One for another person or for a service account takes configure_resource on the auth resource kind, which is what administering this server's identity means in the graph. The scopes limit what the credential may use of the principal's grants: read observes, operate also acts on printers and writes files, administer allows every grant the principal holds. A credential never reaches more than its principal does. Empty scopes take read.",
+        "description": "Mints a bearer token and returns it once; this server keeps only a hash of it. It is accepted wherever a session is on the HTTP surface and resolves to the same principal, with the same grants. A mint takes a sign-in, which is a session or a Prusa Account token that a pairing names a person with. An api credential cannot mint another one, and neither can a token paired to a service account. The expiry is at most 365 days away, and one up to five minutes past that is taken as 365 days. Your own takes no grant beyond being signed in. One for another person or for a service account takes configure_resource on the auth resource kind, which is what administering this server's identity means in the graph. The scopes limit what the credential may use of the principal's grants: read observes, operate also acts on printers and writes files, administer allows every grant the principal holds. A credential never reaches more than its principal does. Empty scopes take read.",
         "operationId": "create-credential",
         "requestBody": {
           "content": {
@@ -17300,19 +17850,20 @@
             }
           },
           {
-            "description": "Order the answer by this field. Omitted is urgency: errors first, then printers waiting for a person, then silent ones, then the rest; ties are broken by device id. The order is applied before the page is cut, so paging through a sorted fleet walks it once.",
+            "description": "Order the answer by this field. Omitted is urgency: errors first, then printers waiting for a person, then silent ones, then the rest; ties are broken by device id. camera puts first the printers that have a camera the caller may see, and orders each group by name and then by device id. With desc the printers without a camera come first, and the names stay in ascending order. The order is applied before the page is cut, so paging through a sorted fleet walks it once.",
             "explode": false,
             "in": "query",
             "name": "sort",
             "schema": {
-              "description": "Order the answer by this field. Omitted is urgency: errors first, then printers waiting for a person, then silent ones, then the rest; ties are broken by device id. The order is applied before the page is cut, so paging through a sorted fleet walks it once.",
+              "description": "Order the answer by this field. Omitted is urgency: errors first, then printers waiting for a person, then silent ones, then the rest; ties are broken by device id. camera puts first the printers that have a camera the caller may see, and orders each group by name and then by device id. With desc the printers without a camera come first, and the names stay in ascending order. The order is applied before the page is cut, so paging through a sorted fleet walks it once.",
               "enum": [
                 "urgency",
                 "name",
                 "model",
                 "state",
                 "last_seen",
-                "id"
+                "id",
+                "camera"
               ],
               "examples": [
                 "name"
@@ -17921,6 +18472,10 @@
                     {
                       "default_order": "asc",
                       "field": "id"
+                    },
+                    {
+                      "default_order": "asc",
+                      "field": "camera"
                     }
                   ],
                   "total": 12
@@ -25327,7 +25882,7 @@
     },
     "/api/v1/modules": {
       "post": {
-        "description": "Stages a release, reads its manifest, holds the version to the range that was asked for, checks this core is one the module runs on, verifies the digests and writes the declaration into the machine-owned overlay. It is the `module add` command over HTTP, through the same functions and with the same refusals, so a page can install without shell access.\n\nNothing is written until every check has passed, so a refusal leaves the deployment exactly as it was. Without `approve` the module is installed and switched off, and the answer lists the permissions and the events the manifest asks for: read them, then install again with `approve` or switch the instance on with put-resource. A module the operator declared in their own configuration file is refused, because this server never writes that file.\n\nThe install takes effect at once. This server reads the declaration it has just written and converges on it: a module that was switched on starts here, its routes and its bundle are served, and list-resources carries the new instance with its `ui` object, so a page that reads the listing again draws the module's sidebar entry without anybody restarting anything. The answer waits a few seconds for the module to start. `state` says what it reached: `ready` when it is serving, `failed` with the cause in `reason` when it did not start, and `starting` when the start was still going when the wait ended. A module whose settings are missing or refused is `failed`, and the install itself still succeeded: write the settings with put-resource, which starts the module again. `running` is true only when the module is serving, and `restart` is true only when this server still has to be restarted to pick the declaration up.\n\nWith no `from`, the release is the one the configured marketplace offers for `module` at exactly `version`, and its digest is the marketplace's. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the stated digest, before anything is unpacked. A `from` URL takes `sha256`. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.\n\nWith `approve`, the manifest is held to what the operator was shown: what the marketplace lists for the release, and `expect` when the request carries it. A manifest asking for anything beyond either is refused with MODULE_REQUESTS_CHANGED. A release whose name another module already holds is refused with MODULE_NAME_TAKEN.\n\nWhile the operator's core.modules_enabled is false, every install and every update is refused with MODULES_DISABLED, and in safe mode SAFE_MODE, before anything is read or downloaded.\n\nWith `approve`, the install writes the module's grants into the authorization graph, the same grants `module add -approve` writes. A module that asks for observe gets the viewer role on the organization, so it reads every printer. The grants are written as the caller, so the caller needs the admin role on the organization, and an install the graph would refuse writes nothing. The same role is needed whenever `approve` records what the module may do as itself, even a permission no grant answers, `check_absent_people` and `list_people`. `approved` lists what was written and `withheld` what was not.\n\nA reinstall takes back each grant the old declaration justified and the new manifest no longer asks for, and it is refused before anything is written when the caller could not take one back. The graph does not record who wrote a grant, so a grant an administrator wrote by hand that is the same as one of those is taken back too. Installs and removals of modules run one at a time.\n\nInstalling over an installed module is the update: the running process is stopped before its files are replaced. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.\n\nAn update is kept only when the new release starts. The release it replaces is kept aside until then, and the answer waits up to a minute, because a module may migrate a database of its own before it reports ready. A new release that fails to start, such as one whose migration failed or one older than its database allows, is taken back: the old files, declaration and grants return, the old release runs again, and the answer is MODULE_UPDATE_ROLLED_BACK with the cause in reason. A migration that fails is undone whole, so the database is as it was. `schema_version` and `migrations` say what a start that succeeded did to the module's own database.\n\nIt takes configure_resource on the resource kind the manifest declares, which is the permission to administer that part of this server's configuration.",
+        "description": "Stages a release, reads its manifest, holds the version to the range that was asked for, checks this core is one the module runs on, verifies the digests and writes the declaration into the machine-owned overlay. It is the `module add` command over HTTP, through the same functions and with the same refusals, so a page can install without shell access.\n\nNothing is written until every check has passed, so a refusal leaves the deployment exactly as it was. Without `approve` the module is installed and switched off, and the answer lists the permissions and the events the manifest asks for: read them, then install again with `approve` or switch the instance on with put-resource. A module the operator declared in their own configuration file is refused, because this server never writes that file.\n\nThe install takes effect at once. This server reads the declaration it has just written and converges on it: a module that was switched on starts here, its routes and its bundle are served, and list-resources carries the new instance with its `ui` object, so a page that reads the listing again draws the module's sidebar entry without anybody restarting anything. The answer waits a few seconds for the module to start. `state` says what it reached: `ready` when it is serving, `failed` with the cause in `reason` when it did not start, and `starting` when the start was still going when the wait ended. A module whose settings are missing or refused is `failed`, and the install itself still succeeded: write the settings with put-resource, which starts the module again. `running` is true only when the module is serving, and `restart` is true only when this server still has to be restarted to pick the declaration up.\n\nWith no `from`, the release is the one the configured marketplace offers for `module` at exactly `version`, and its digest is the marketplace's. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the stated digest, before anything is unpacked. A `from` URL takes `sha256`. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.\n\nWith `approve`, the manifest is held to what the operator was shown: what the marketplace lists for the release, and `expect` when the request carries it. A manifest asking for anything beyond either is refused with MODULE_REQUESTS_CHANGED. A release whose name another module already holds is refused with MODULE_NAME_TAKEN.\n\nWhile the operator's core.modules_enabled is false, every install and every update is refused with MODULES_DISABLED, and in safe mode SAFE_MODE, before anything is read or downloaded.\n\nWith `approve`, the install writes the module's grants into the authorization graph, the same grants `module add -approve` writes. A module that asks for observe gets the viewer role on the organization, so it reads every printer. The grants are written as the caller, so the caller needs the admin role on the organization, and an install the graph would refuse writes nothing. The same role is needed whenever `approve` records what the module may do as itself, even a permission no grant answers, `check_absent_people` and `list_people`. `approved` lists what was written and `withheld` what was not.\n\nA reinstall takes back each grant the old declaration justified and the new manifest no longer asks for, and it is refused before anything is written when the caller could not take one back. The graph does not record who wrote a grant, so a grant an administrator wrote by hand that is the same as one of those is taken back too. Installs and removals of modules run one at a time.\n\nInstalling over an installed module is the update: the running process is stopped before its files are replaced. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.\n\nAn update is kept only when the new release starts. The release it replaces is kept aside until then, and the answer waits up to a minute, because a module may migrate a database of its own before it reports ready. A new release that fails to start, such as one whose migration failed or one older than its database allows, is taken back: the old files, declaration and grants return, the old release runs again, and the answer is MODULE_UPDATE_ROLLED_BACK with the cause in reason. A migration that fails is undone whole, so the database is as it was. `schema_version` and `migrations` say what a start that succeeded did to the module's own database.\n\nIt takes the admin role on this server's organization, because a module is code this server runs as itself, and configure_resource on the resource kind the manifest declares.",
         "operationId": "install-module",
         "requestBody": {
           "content": {
@@ -26202,7 +26757,7 @@
     },
     "/api/v1/modules/plan": {
       "post": {
-        "description": "Resolves one release against the modules installed here and the index, and answers the modules it requires that this server does not have, with the release chosen for each and every request each one makes. For each missing module the resolver takes the newest release in the range of every module that names it, the new one and every installed one, and the release the lock names when it is in range. Nothing is written. Send the answer back as `dependencies` on install-module, which adds exactly these with the same approve.\n\nA release no set of modules fits answers MODULE_DEPENDENCY_CONFLICT, which names who needs what. A module no index offers answers MODULE_DEPENDENCY_NOT_OFFERED. An installed module outside a range answers MODULE_DEPENDENCY_CONFLICT and names it, because an install never updates another module. It takes configure_resource, as install-module does.",
+        "description": "Resolves one release against the modules installed here and the index, and answers the modules it requires that this server does not have, with the release chosen for each and every request each one makes. For each missing module the resolver takes the newest release in the range of every module that names it, the new one and every installed one, and the release the lock names when it is in range. Nothing is written. Send the answer back as `dependencies` on install-module, which adds exactly these with the same approve.\n\nA release no set of modules fits answers MODULE_DEPENDENCY_CONFLICT, which names who needs what. A module no index offers answers MODULE_DEPENDENCY_NOT_OFFERED. An installed module outside a range answers MODULE_DEPENDENCY_CONFLICT and names it, because an install never updates another module. It takes the admin role on this server's organization and configure_resource on a resource kind, as install-module does.",
         "operationId": "plan-module-install",
         "requestBody": {
           "content": {
@@ -28419,7 +28974,7 @@
         ]
       },
       "put": {
-        "description": "Writes the declaration into the machine-owned overlay and reconciles. The spec is validated first: a rejected one leaves the files untouched. An If-Match tag list or If-None-Match: * is required, because a person editing the configuration by hand is the other writer and neither of those can be sent without having read this instance or asked that it not exist. A write that creates answers 201 with a Location; one that replaces answers 200. type is fixed at creation, and an instance whose source is the operator's file is refused. A read never carries a credential, so `xxxxx` under a key the type declared as one means keep the value that is stored. Write the credential itself to change it. The marker sent for a credential this instance has none stored for is refused, because there would be nothing to keep and the instance would hold the marker as its password. The answer is redacted the way a read is. While the operator's core.modules_enabled is false, a write that switches a module this server installed from off to on answers 409 core.resource/MODULES_DISABLED. A write that leaves it as it is, or switches it off, is accepted. In safe mode the same write answers 409 core.resource/SAFE_MODE, for a module declared in the configuration file as well.",
+        "description": "Writes the declaration into the machine-owned overlay and reconciles. The spec is validated first: a rejected one leaves the files untouched. An If-Match tag list or If-None-Match: * is required, because a person editing the configuration by hand is the other writer and neither of those can be sent without having read this instance or asked that it not exist. A write that creates answers 201 with a Location; one that replaces answers 200. type is fixed at creation, and an instance whose source is the operator's file is refused. A read never carries a credential, so `xxxxx` under a key the type declared as one means keep the value that is stored. Write the credential itself to change it. The marker sent for a credential this instance has none stored for is refused, because there would be nothing to keep and the instance would hold the marker as its password. The answer is redacted the way a read is. While the operator's core.modules_enabled is false, a write that switches a module this server installed from off to on answers 409 core.resource/MODULES_DISABLED. A write that leaves it as it is, or switches it off, is accepted. In safe mode the same write answers 409 core.resource/SAFE_MODE, for a module declared in the configuration file as well. Switching on a module installed without approval takes the admin role on the organization.",
         "operationId": "put-resource",
         "parameters": [
           {
@@ -31577,7 +32132,7 @@
     },
     "/api/v1/storages/{storage}/content": {
       "get": {
-        "description": "Serves the file's bytes, with a length and a modification time, and answers a Range request so an interrupted download resumes. A storage whose download_url is true serves the file itself: the answer is a 307 redirect to a URL that storage handed out, and a client follows it to read the bytes. It takes read_storage.",
+        "description": "Serves the file's bytes, with a length and a modification time, and answers a Range request so an interrupted download resumes. A storage whose download_url is true serves the file itself: the answer is a 307 redirect to a URL that storage handed out, and a client follows it to read the bytes. A file this server serves itself is always an attachment, typed from its name and never sniffed. It carries `X-Content-Type-Options: nosniff` and a Content-Security-Policy that lets the browser load and run nothing, so an uploaded page cannot run on this origin. It takes read_storage.",
         "operationId": "download-storage-object",
         "parameters": [
           {
@@ -33257,6 +33812,7 @@
                   "default_language": "en",
                   "diagnostics": true,
                   "enabled": true,
+                  "max_upload_bytes": 209715200,
                   "modules": true,
                   "printer_admission": "approval",
                   "printer_custom_ca": false,
@@ -33311,7 +33867,7 @@
                       "path": "/api/v1/vocabularies/event-types",
                       "reference": "/docs/event-types/",
                       "summary": "The core event types this build publishes, and the class each one is carried under.",
-                      "version": "3.8.0"
+                      "version": "3.9.0"
                     }
                   ]
                 },
@@ -33945,7 +34501,7 @@
                     }
                   ],
                   "namespace": "com.prusa.connect.",
-                  "version": "3.8.0",
+                  "version": "3.9.0",
                   "vocabulary": "event-types"
                 },
                 "schema": {

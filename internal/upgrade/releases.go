@@ -9,12 +9,19 @@ import (
 	"net/http"
 	"net/url"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/prusa3d/prusa-connect/sdk/manifest"
 )
 
+// DefaultReleaseRepository is the GitHub repository a ReleaseClient reads
+// when it names none: the public releases.
+const DefaultReleaseRepository = "prusa3d/prusa-connect"
+
 const (
-	defaultReleaseRepository  = "prusa3d/prusa-connect"
 	releaseResponseMaxBytes   = 4 << 20
 	defaultReleaseHTTPTimeout = 30 * time.Second
 )
@@ -49,7 +56,7 @@ type Asset struct {
 func (c ReleaseClient) List(ctx context.Context, current string) ([]Release, error) {
 	repository := c.Repository
 	if repository == "" {
-		repository = defaultReleaseRepository
+		repository = DefaultReleaseRepository
 	}
 	if strings.Count(repository, "/") != 1 || strings.Contains(repository, "..") {
 		return nil, fmt.Errorf("%w: repository %q is not owner/name", ErrRelease, repository)
@@ -74,6 +81,9 @@ func (c ReleaseClient) List(ctx context.Context, current string) ([]Release, err
 	}
 	defer func() { _ = response.Body.Close() }()
 
+	if limited := githubLimited(response, time.Now()); limited != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRelease, limited)
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: GitHub answered %s", ErrRelease, response.Status)
 	}
@@ -89,7 +99,17 @@ func (c ReleaseClient) List(ctx context.Context, current string) ([]Release, err
 		binaryName = ReleaseBinaryName("normal", "full")
 	}
 
-	return compatibleReleases(payload, current, binaryName), nil
+	releases := compatibleReleases(payload, current, binaryName)
+	// GitHub lists by publication date, so a patch of an older line can come
+	// first. The highest version leads, as in the Beta Portal catalogue.
+	slices.SortStableFunc(releases, func(a, b Release) int {
+		left, _ := manifest.ParseVersion(a.Version)
+		right, _ := manifest.ParseVersion(b.Version)
+
+		return right.Compare(left)
+	})
+
+	return releases, nil
 }
 
 func compatibleReleases(
@@ -98,14 +118,17 @@ func compatibleReleases(
 	binaryName string,
 ) []Release {
 	var releases []Release
+	// A server on a stable version is offered stable versions only. One on a
+	// prerelease follows every release, so 1.2.0-beta.3 is offered 1.2.0 too.
+	stableOnly := !isPrerelease(current)
 
 	for _, item := range payload {
-		if item.Draft || !strings.HasPrefix(item.TagName, "v") {
+		if item.Draft || !strings.HasPrefix(item.TagName, "v") || item.Prerelease && stableOnly {
 			continue
 		}
 
 		version := strings.TrimPrefix(item.TagName, "v")
-		if PermitVersion(current, version) != nil {
+		if !newerVersion(current, version) {
 			continue
 		}
 
@@ -131,6 +154,49 @@ func compatibleReleases(
 	}
 
 	return releases
+}
+
+// githubLimited turns GitHub's rate-limit answer into a LimitedError. GitHub
+// answers 429, or 403 with no requests left or with Retry-After. The wait is
+// Retry-After, or the time until X-RateLimit-Reset, which is in Unix seconds.
+func githubLimited(response *http.Response, now time.Time) error {
+	header := response.Header
+	exhausted := header.Get("X-Ratelimit-Remaining") == "0" || header.Get("Retry-After") != ""
+	if response.StatusCode != http.StatusTooManyRequests &&
+		(response.StatusCode != http.StatusForbidden || !exhausted) {
+		return nil
+	}
+
+	if header.Get("Retry-After") == "" {
+		if reset, err := strconv.ParseInt(header.Get("X-Ratelimit-Reset"), 10, 64); err == nil {
+			if wait := time.Unix(reset, 0).Sub(now); wait > 0 {
+				return &LimitedError{RetryAfter: wait.Round(time.Second)}
+			}
+		}
+	}
+
+	return &LimitedError{RetryAfter: retryAfter(header.Get("Retry-After"), now)}
+}
+
+// newerVersion reports whether candidate is a later version than current.
+// The version a server already runs is not an update, so it is not offered.
+func newerVersion(current, candidate string) bool {
+	held, err := manifest.ParseVersion(current)
+	if err != nil {
+		return false
+	}
+
+	next, err := manifest.ParseVersion(candidate)
+
+	return err == nil && next.Compare(held) > 0
+}
+
+// isPrerelease reports whether a semantic version carries a prerelease part,
+// the hyphen before any build metadata.
+func isPrerelease(version string) bool {
+	core, _, _ := strings.Cut(version, "+")
+
+	return strings.Contains(core, "-")
 }
 
 func (c ReleaseClient) Download(ctx context.Context, asset Asset, destination io.Writer) error {

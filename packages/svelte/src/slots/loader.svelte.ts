@@ -534,6 +534,9 @@ export class ModuleLoader {
           namespace,
           self,
           pageHref: (path) => modulePageHref(namespace, path),
+          describeSetting: (key, hint) => {
+            if (!stale()) this.registry.describeSetting(namespace, key, hint);
+          },
           uploadToPrinter: (deviceId, files, action) => {
             if (!stale()) {
               this.registry.requestUpload({

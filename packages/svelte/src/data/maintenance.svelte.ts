@@ -107,6 +107,9 @@ export class Maintenance {
         ? undefined
         : new PortalPairing(this.#delivery, {
             onPaired: () => void this.#reloadReleases(),
+            // An unpaired server reads GitHub, so the list the portal gave
+            // is no longer what the server offers.
+            onUnpaired: () => void this.#reloadReleases(),
           });
   }
 

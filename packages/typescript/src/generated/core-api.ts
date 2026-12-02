@@ -8001,6 +8001,10 @@ export interface components {
             managed_reason?: string;
             /** @description Whether applying an update needs postgres_backup_ack, because a PostgreSQL database is outside the backup the update takes. */
             postgres_backup_ack_required?: boolean;
+            /** @description Whether a pairing with the Beta Portal moves online updates to the portal. False when core.upgrade.release_repository names a repository. */
+            update_portal?: boolean;
+            /** @description The GitHub owner and repository this server takes online updates from while it is not paired with the Beta Portal. Empty while updates are off. */
+            update_repository?: string;
             /** @description The semantic version reported by this core binary. */
             version: string;
         };

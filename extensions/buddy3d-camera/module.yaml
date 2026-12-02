@@ -13,7 +13,7 @@ codeowner: Prusa Research
 # The kind the one instance is declared under. It offers the service runtime,
 # which a module with a process half needs.
 kind: sink
-version: 0.9.0
+version: 0.10.0
 license: OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1
 # The major version of the protocol between this process and the host.
 contract_major: 1
@@ -61,11 +61,11 @@ options:
   - key: address
     type: string
     default: ""
-    summary: The address a camera dials and the certificate names. Empty is this machine's first IPv4 address.
+    summary: The address of this server that cameras connect to. Empty uses this machine's own address, shown in the field. Change it only when cameras reach this server at another address, then pair each camera again.
   - key: snapshot_interval
     type: int
     default: "30"
-    summary: How often a camera sends a picture, in seconds, from 10 to 254.
+    summary: How often a camera sends a picture, in seconds, from 10 to 254. A camera can have its own interval, set over its picture.
 
 platforms:
   - linux_amd64
@@ -81,6 +81,10 @@ ui:
   library: ">=0.0.1 <1.0.0"
   contributes:
     settings:
+      # What a camera needs and each step of setting it up, first, so a new
+      # person reads it before the camera list.
+      - id: how-to
+        title: How to
       - id: cameras
         title: Buddy3D cameras
     # The camera's readings and controls over the picture of a Buddy3D

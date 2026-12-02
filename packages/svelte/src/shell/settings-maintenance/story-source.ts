@@ -2,21 +2,26 @@ import { pairingSource } from '../portal-pairing/story-source';
 import type { ExtensionReview, UpgradeJournal } from '../../data';
 import type { MaintenanceSource } from './types';
 
+/** The build the stories run as: a server that reads GitHub until paired. */
+export const storyVersion = {
+  build_profile: 'server',
+  build_variant: 'full',
+  capabilities: [],
+  contract: '1.0.0',
+  goarch: 'arm64',
+  goos: 'linux',
+  host_schema_compat: 10,
+  host_schema_version: 12,
+  managed_externally: false,
+  update_portal: true,
+  update_repository: 'prusa3d/prusa-connect',
+  version: '1.2.0',
+};
+
 export const maintenanceSource = (
   over: Partial<MaintenanceSource> = {},
 ): MaintenanceSource => ({
-  version: {
-    build_profile: 'server',
-    build_variant: 'full',
-    capabilities: [],
-    contract: '1.0.0',
-    goarch: 'arm64',
-    goos: 'linux',
-    host_schema_compat: 10,
-    host_schema_version: 12,
-    managed_externally: false,
-    version: '1.2.0',
-  },
+  version: storyVersion,
   upgrade: undefined,
   releases: [],
   releaseError: undefined,

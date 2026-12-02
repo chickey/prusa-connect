@@ -131,6 +131,7 @@ export {
   type ExtensionObserved,
   ModuleSettingsForm,
   type ModuleSettingsFormProps,
+  type SettingFieldHint,
 } from './extension-detail';
 export {
   type CameraSource,

@@ -57,10 +57,17 @@ export const VERIFY_MS = 60_000;
 export interface PortalPairingOptions {
   /** Called when a pending pairing on this page becomes paired. */
   readonly onPaired?: () => void;
+  /** Runs when a pairing this store saw as paired is no longer paired. */
+  readonly onUnpaired?: () => void;
   /** Timers, replaceable in a test. */
   readonly setTimer?: (run: () => void, ms: number) => unknown;
   readonly clearTimer?: (timer: unknown) => void;
 }
+
+/** Whether the Beta Portal serves releases to a server in this state. */
+export const servedByPortal = (
+  status: PortalPairingStatus | undefined,
+): boolean => status?.state === 'paired' && status.access_suspended !== true;
 
 /**
  * The Beta Portal pairing of this server. The server polls the portal; this
@@ -72,6 +79,7 @@ export interface PortalPairingOptions {
 export class PortalPairing {
   readonly #service: PortalPairingService;
   readonly #onPaired: (() => void) | undefined;
+  readonly #onUnpaired: (() => void) | undefined;
   readonly #setTimer: (run: () => void, ms: number) => unknown;
   readonly #clearTimer: (timer: unknown) => void;
 
@@ -122,6 +130,7 @@ export class PortalPairing {
   ) {
     this.#service = service;
     this.#onPaired = options.onPaired;
+    this.#onUnpaired = options.onUnpaired;
     this.#setTimer =
       options.setTimer ?? ((run, ms) => globalThis.setTimeout(run, ms));
     this.#clearTimer =
@@ -238,6 +247,7 @@ export class PortalPairing {
         // refusal the store asks the server what it holds.
         if (fault.code === REVOCATION_INCOMPLETE_FAULT) {
           this.#status = { state: 'unpaired' };
+          this.#onUnpaired?.();
         } else {
           void this.load();
         }
@@ -285,12 +295,20 @@ export class PortalPairing {
     // existing pairing has read everything it needs already.
     const finished =
       answer.state === 'paired' && this.#status?.state === 'pending';
+    // A server reads the portal's releases only while it is paired and its
+    // access is not suspended. Leaving that, by a disconnect, a refusal or a
+    // suspension, moves it to another source, and so does getting back to it.
+    const before = servedByPortal(this.#status);
+    const after = servedByPortal(answer);
+    const ended = before && !after;
+    const restored = !before && after && this.#status?.state === 'paired';
     if (answer.state !== 'pending') this.#opened = false;
     this.#status = answer;
     this.#error = undefined;
     this.#failures = 0;
     this.#loaded = true;
-    if (finished) this.#onPaired?.();
+    if (finished || restored) this.#onPaired?.();
+    if (ended) this.#onUnpaired?.();
   }
 
   // One action the person pressed. An answer that arrives after a reset is

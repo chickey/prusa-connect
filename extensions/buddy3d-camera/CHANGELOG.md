@@ -4,6 +4,13 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.10.0 - 2026-12-02
+
+### Added
+
+- A How to tab on the extension's page under Settings, Extensions. It lists what a camera needs, shows the address and port the camera connects to, and walks through each step from adding the camera to its first picture. It also says what to check when a camera does not connect.
+- The Settings tab names the two settings Camera connection address and Picture interval, and says plainly what each does. On a core that supports it, the address field shows the address cameras connect to now.
+
 ## 0.9.0 - 2026-11-26
 
 ### Added

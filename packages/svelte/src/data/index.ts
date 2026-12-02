@@ -139,6 +139,7 @@ export {
   PORTAL_UNAVAILABLE_FAULT,
   REVOCATION_INCOMPLETE_FAULT,
   PortalPairing,
+  servedByPortal,
   VERIFY_MS,
   type PortalPairingAction,
   type PortalPairingOptions,

@@ -4,4 +4,5 @@ export type {
   ExtensionDetailScreenProps,
   ExtensionObserved,
   ModuleSettingsFormProps,
+  SettingFieldHint,
 } from './types';

@@ -320,6 +320,26 @@ describe('SlotRegistry', () => {
     expect(registry.sections('settings')).toHaveLength(0);
     expect(registry.refusals()).toHaveLength(1);
   });
+
+  it('keeps the latest hint for a setting and drops hints with the module', () => {
+    const registry = registryFor();
+    registry.describeSetting('spools', 'shelf', { title: 'Shelf' });
+    registry.describeSetting('spools', 'shelf', { title: 'Shelf address' });
+    registry.describeSetting('spools', 'label', { title: 'Label' });
+    registry.describeSetting('queue', 'size', { title: 'Size' });
+
+    expect(registry.settingHints('spools')).toEqual({
+      shelf: { title: 'Shelf address' },
+      label: { title: 'Label' },
+    });
+
+    registry.forget('spools');
+    expect(registry.settingHints('spools')).toEqual({});
+    expect(registry.settingHints('queue')).toEqual({ size: { title: 'Size' } });
+
+    registry.clear();
+    expect(registry.settingHints('queue')).toEqual({});
+  });
 });
 
 describe('files a module asks to send to a printer', () => {

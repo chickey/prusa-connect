@@ -25,6 +25,15 @@ afterEach(() => {
 });
 
 describe('CopyField', () => {
+  it('draws the copy button as tall as the field', async () => {
+    await field();
+
+    const input = page.getByLabelText('API token').element();
+    expect(button().element().getBoundingClientRect().height).toBe(
+      input.getBoundingClientRect().height,
+    );
+  });
+
   it('says the value cannot be typed into, and names it', async () => {
     await field();
 

@@ -249,7 +249,7 @@ var Keys = map[string]Key{
 		See:     "upgrade-back-up-and-uninstall/",
 	},
 	"core.upgrade.server": {
-		Doc:     "The Beta Portal base URL used for device pairing, online release discovery and downloads.",
+		Doc:     "The Beta Portal base URL used for device pairing, and for release discovery and downloads while paired.",
 		Default: "`https://beta.prusa3d.com`",
 	},
 	"core.upgrade.allow_unsigned": {
@@ -274,7 +274,8 @@ var Keys = map[string]Key{
 		Default: "`1m`",
 	},
 	"core.upgrade.release_repository": {
-		Doc: "A legacy GitHub owner and repository used instead of core.upgrade.server when explicitly configured.",
+		Doc: "A GitHub owner and repository this server takes releases from, even while paired with the Beta Portal. " +
+			"Empty: a paired server reads core.upgrade.server and any other server reads prusa3d/prusa-connect.",
 	},
 	"core.principal": {
 		Doc: "The first administrator, and the user every request runs as while nobody signs in. " +

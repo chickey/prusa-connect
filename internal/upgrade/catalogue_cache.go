@@ -75,10 +75,7 @@ type cachedCatalogue struct {
 }
 
 func (c *CachedSource) List(ctx context.Context, current string) ([]Release, error) {
-	key := current
-	if c.Scope != nil {
-		key += "\x00" + c.Scope()
-	}
+	key := c.key(current)
 	now := c.now()
 
 	c.mu.Lock()
@@ -91,6 +88,12 @@ func (c *CachedSource) List(ctx context.Context, current string) ([]Release, err
 	releases, err := c.Source.List(ctx, current)
 	if err != nil {
 		return nil, err
+	}
+	// The read itself can change the scope: a portal that suspends the access
+	// makes the source answer from GitHub. That answer belongs to neither
+	// scope for certain, so it is returned and not kept.
+	if c.key(current) != key {
+		return releases, nil
 	}
 	ttl := c.TTL
 	if ttl <= 0 {
@@ -110,6 +113,14 @@ func (c *CachedSource) List(ctx context.Context, current string) ([]Release, err
 	c.entries[key] = cachedCatalogue{releases: slices.Clone(releases), expires: now.Add(ttl)}
 
 	return releases, nil
+}
+
+func (c *CachedSource) key(current string) string {
+	if c.Scope == nil {
+		return current
+	}
+
+	return current + "\x00" + c.Scope()
 }
 
 func (c *CachedSource) Download(ctx context.Context, asset Asset, destination io.Writer) error {

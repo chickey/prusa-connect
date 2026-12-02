@@ -28,6 +28,7 @@ import type {
 } from './card-types';
 import { CORE_CARD_NAMESPACE } from './card-types';
 import type { DeviceSelector } from './device-selector';
+import type { SettingHint } from './host';
 import type {
   ActionRuns,
   ActionSlot,
@@ -270,6 +271,10 @@ export class SlotRegistry {
   #declared = $state<Record<string, ModuleContributes>>({});
   // `<slot key>/<identity>` entries an operator hid, per namespace.
   #hidden = $state<Record<string, readonly string[]>>({});
+  // What each module added to its settings, by namespace and key.
+  #settingHints = $state.raw<
+    Record<string, Readonly<Record<string, SettingHint>>>
+  >({});
 
   /**
    * Says the page of a printer is open, and answers how to say it closed.
@@ -540,8 +545,24 @@ export class SlotRegistry {
     });
   }
 
+  /** Holds what a module adds to one of its settings, replacing an earlier hint for the key. */
+  describeSetting(namespace: string, key: string, hint: SettingHint): void {
+    this.#settingHints = {
+      ...this.#settingHints,
+      [namespace]: { ...this.#settingHints[namespace], [key]: hint },
+    };
+  }
+
+  /** What a module added to its settings, by key. */
+  settingHints(namespace: string): Readonly<Record<string, SettingHint>> {
+    return this.#settingHints[namespace] ?? {};
+  }
+
   /** Everything one module contributed, dropped together. */
   forget(namespace: string): void {
+    this.#settingHints = Object.fromEntries(
+      Object.entries(this.#settingHints).filter(([held]) => held !== namespace),
+    );
     this.#pages = this.#pages.filter((page) => page.namespace !== namespace);
     this.#sections = this.#sections.filter(
       (section) => section.namespace !== namespace,
@@ -570,6 +591,7 @@ export class SlotRegistry {
     this.#hidden = {};
     this.#components = [];
     this.#exports = {};
+    this.#settingHints = {};
   }
 
   /** Records a refusal the loader found, such as a range that does not hold. */

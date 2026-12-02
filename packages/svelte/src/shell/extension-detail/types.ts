@@ -35,8 +35,18 @@ export interface ExtensionDetailScreenProps {
   loading?: boolean | undefined;
 }
 
+/** What a module added to one of its settings, ready to draw. */
+export interface SettingFieldHint {
+  /** The label, in place of the one made from the key. */
+  title?: string | undefined;
+  /** The value in use while the field is empty. */
+  placeholder?: string | undefined;
+}
+
 export interface ModuleSettingsFormProps {
   options: readonly ResourceOption[];
+  /** What the module added to its settings, by key. */
+  hints?: Readonly<Record<string, SettingFieldHint>> | undefined;
   /** What the server holds; a stored secret arrives as the marker. */
   config: Readonly<Record<string, unknown>>;
   /** Why the settings cannot be changed, already worded. */

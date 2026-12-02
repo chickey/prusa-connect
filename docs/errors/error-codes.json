@@ -1669,6 +1669,15 @@
       ]
     },
     {
+      "code": "core.resource/RELEASE_SOURCE_UNAVAILABLE",
+      "status": 502,
+      "summary": "The server could not read the releases from GitHub",
+      "action": "Try again in a moment. If it keeps failing, check that this server can reach github.com and that core.upgrade.release_repository, when set, names a repository that exists.",
+      "retryable": true,
+      "redacted": false,
+      "params": []
+    },
+    {
       "code": "core.resource/SAFE_MODE",
       "status": 409,
       "summary": "This server runs in safe mode, so it runs no module",

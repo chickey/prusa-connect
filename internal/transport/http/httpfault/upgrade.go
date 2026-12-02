@@ -40,6 +40,23 @@ var upgradeRefused = fault.Register(
 		fault.ShowDetail,
 	))
 
+var releaseSourceUnavailable = fault.Register(
+	fault.DomainResource(), "RELEASE_SOURCE_UNAVAILABLE", http.StatusBadGateway, fault.Document(
+		"The server could not read the releases from GitHub",
+		"Try again in a moment. If it keeps failing, check that this server can reach github.com "+
+			"and that core.upgrade.release_repository, when set, names a repository that exists.",
+		fault.RetryAllowed,
+		fault.ShowDetail,
+	))
+
+// ReleaseSourceUnavailable reports a failed or invalid answer from GitHub.
+func ReleaseSourceUnavailable() *fault.Fault {
+	return releaseSourceUnavailable.New("the GitHub releases are unavailable")
+}
+
+// CodeReleaseSourceUnavailable names the failure for a caller that branches on it.
+func CodeReleaseSourceUnavailable() fault.Code { return releaseSourceUnavailable.Code() }
+
 // UpgradeConflict reports a step the update's current state does not allow.
 func UpgradeConflict(err error) *fault.Fault {
 	return upgradeConflict.New(err.Error()).Wrap(err)

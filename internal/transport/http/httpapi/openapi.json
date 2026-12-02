@@ -11319,6 +11319,14 @@
             "description": "Whether applying an update needs postgres_backup_ack, because a PostgreSQL database is outside the backup the update takes.",
             "type": "boolean"
           },
+          "update_portal": {
+            "description": "Whether a pairing with the Beta Portal moves online updates to the portal. False when core.upgrade.release_repository names a repository.",
+            "type": "boolean"
+          },
+          "update_repository": {
+            "description": "The GitHub owner and repository this server takes online updates from while it is not paired with the Beta Portal. Empty while updates are off.",
+            "type": "string"
+          },
           "version": {
             "description": "The semantic version reported by this core binary.",
             "type": "string"

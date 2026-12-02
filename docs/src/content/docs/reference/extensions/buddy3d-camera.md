@@ -31,7 +31,7 @@ Takes the pictures of a Buddy3D camera on your network, without Prusa's cloud, a
 
 | | |
 |---|---|
-| version | 0.9.0 |
+| version | 0.10.0 |
 | licence | OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1 |
 | module path | `github.com/prusa3d/buddy3d-camera` |
 | namespace | `com.github.aux.prusa3d.buddy3d-camera` |
@@ -42,6 +42,7 @@ Takes the pictures of a Buddy3D camera on your network, without Prusa's cloud, a
 
 ## What it adds {#what-it-adds}
 
+- **How to**: a tab on the module's page under Settings, Extensions
 - **Buddy3D cameras**: a tab on the module's page under Settings, Extensions
 - **Buddy3D camera**: the live view of a camera of a type it offers
 - **Buddy3D camera**: controls over the picture of a camera of a type it offers
@@ -60,8 +61,8 @@ An operator writes them under `config:` in the extension's entry of the configur
 
 | key | type | default | what it sets |
 |---|---|---|---|
-| `address` | string | none | The address a camera dials and the certificate names. Empty is this machine's first IPv4 address. |
-| `snapshot_interval` | int | `30` | How often a camera sends a picture, in seconds, from 10 to 254. |
+| `address` | string | none | The address of this server that cameras connect to. Empty uses this machine's own address, shown in the field. Change it only when cameras reach this server at another address, then pair each camera again. |
+| `snapshot_interval` | int | `30` | How often a camera sends a picture, in seconds, from 10 to 254. A camera can have its own interval, set over its picture. |
 
 ## Routes {#routes}
 

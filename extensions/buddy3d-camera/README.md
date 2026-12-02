@@ -58,8 +58,8 @@ it up again for a new one.
 
 | key | default | meaning |
 |---|---|---|
-| `address` | `""` | The address a camera dials and the certificate names. Empty is this machine's first IPv4 address. |
-| `snapshot_interval` | `30` | How often a camera sends a picture, in seconds, from 10 to 254, unless the camera has its own. |
+| `address` | `""` | The address cameras connect to. Empty uses this machine's address. After a change, pair each camera again. |
+| `snapshot_interval` | `30` | How often a camera sends a picture, in seconds, from 10 to 254. A camera can have its own. |
 
 ## The time server
 

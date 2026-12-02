@@ -290,6 +290,7 @@ describe('ModuleLoader', () => {
     expect(seen).toEqual([
       'client',
       'components',
+      'describeSetting',
       'fleet',
       'namespace',
       'pageHref',

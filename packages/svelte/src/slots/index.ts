@@ -42,6 +42,7 @@ export type {
   ModuleComponents,
   ModuleHost,
   ModuleSetup,
+  SettingHint,
 } from './host';
 export { ModuleComponent, type ModuleComponentProps } from './module-component';
 export { dynamicImport, type ModuleImport } from './import-module';

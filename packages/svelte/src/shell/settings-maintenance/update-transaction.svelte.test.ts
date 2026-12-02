@@ -217,3 +217,36 @@ test('cancels a scheduled update and dismisses a committed one', async () => {
 
   expect(cancel).toHaveBeenCalledOnce();
 });
+
+test('scrolls to and focuses a transaction staged after the page opened', async () => {
+  const screen = await render(UpdateTransaction, {
+    props: { source: maintenanceSource() },
+  });
+
+  await screen.rerender({
+    source: maintenanceSource({ upgrade: preparedUpgrade() }),
+  });
+
+  await expect
+    .element(page.getByRole('heading', { name: 'Current update' }))
+    .toBeVisible();
+  await vi.waitFor(() => {
+    expect(document.activeElement?.getAttribute('data-part')).toBe(
+      'update-transaction',
+    );
+  });
+});
+
+test('leaves focus alone for a transaction under way when the page opens', async () => {
+  await render(UpdateTransaction, {
+    props: { source: maintenanceSource({ upgrade: preparedUpgrade() }) },
+  });
+
+  await expect
+    .element(page.getByRole('heading', { name: 'Current update' }))
+    .toBeVisible();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(document.activeElement?.getAttribute('data-part')).not.toBe(
+    'update-transaction',
+  );
+});

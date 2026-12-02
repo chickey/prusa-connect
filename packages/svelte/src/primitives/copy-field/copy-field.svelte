@@ -55,6 +55,7 @@
     />
     <CopyButton
       {value}
+      size="icon-lg"
       onStatusChange={(next: CopyStatus) => {
         status = next;
       }}

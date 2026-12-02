@@ -107,8 +107,9 @@ func TestAnUploadAnswers202AndImports(t *testing.T) {
 		t.Fatalf("the upload answered %d %v", status, answer)
 	}
 
-	// An upload has nothing to download: it starts at reading the ZIP.
-	if step := answer["import"].(map[string]any)["step"]; step != "read" {
+	// An upload has nothing to download: it starts at reading the ZIP, and
+	// may be storing already when the answer is written.
+	if step := answer["import"].(map[string]any)["step"]; step != "read" && step != "store" {
 		t.Errorf("the upload's answer names the step %v", step)
 	}
 

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +62,11 @@ type maintenance struct {
 	// off is set when the holder was built with core.upgrade.enabled off. The
 	// holder then has no service, store, backups or release source.
 	off bool
+	// repository is the GitHub repository read while unpaired, and portal
+	// whether a pairing moves the updates to the Beta Portal. The Updates page
+	// names the source from them and the live pairing state.
+	repository string
+	portal     bool
 }
 
 const (
@@ -125,19 +131,26 @@ func newMaintenance(
 		return nil, fmt.Errorf("build upgrade event origin: %w", err)
 	}
 
-	var releases upgrade.ReleaseSource = upgrade.MachineClient{
-		BaseURL:   core.Upgrade.Server,
-		Authorize: entitlement.Authorize,
-		Rejected:  entitlement.Rejected,
-		AssetName: upgrade.ReleaseBinaryName(buildprofile.Name, buildprofile.Variant),
+	assetName := upgrade.ReleaseBinaryName(buildprofile.Name, buildprofile.Variant)
+	// A server paired with the Beta Portal reads its catalogue at
+	// core.upgrade.server, so testers get its builds. Any other server reads
+	// the public GitHub releases. release_repository names a GitHub
+	// repository that is read even while paired.
+	var releases upgrade.ReleaseSource = upgrade.PairedSource{
+		Portal: upgrade.MachineClient{
+			BaseURL:   core.Upgrade.Server,
+			Authorize: entitlement.Authorize,
+			Rejected:  entitlement.Rejected,
+			AssetName: assetName,
+		},
+		Public:    upgrade.ReleaseClient{AssetName: assetName},
+		PortalURL: core.Upgrade.Server,
+		Paired:    func() bool { return entitlement != nil && portalServes(entitlement.Status()) },
 	}
-	// release_repository is the legacy, explicitly configured GitHub source.
-	// An absent key uses the machine update API at core.upgrade.server.
+	holder.repository, holder.portal = upgrade.DefaultReleaseRepository, true
 	if core.Upgrade.ReleaseRepository != "" {
-		releases = upgrade.ReleaseClient{
-			Repository: core.Upgrade.ReleaseRepository,
-			AssetName:  upgrade.ReleaseBinaryName(buildprofile.Name, buildprofile.Variant),
-		}
+		releases = upgrade.ReleaseClient{Repository: core.Upgrade.ReleaseRepository, AssetName: assetName}
+		holder.repository, holder.portal = core.Upgrade.ReleaseRepository, false
 	}
 
 	// The catalogue is read once per pairing for a few minutes:
@@ -199,6 +212,22 @@ func (m *maintenance) upgradesOff() bool {
 	return m.off
 }
 
+// portalServes reports whether the Beta Portal serves releases to a server
+// with this pairing. A tester whose access is suspended stays paired, but the
+// portal serves that server nothing, so it reads the public releases until
+// the access is restored.
+func portalServes(status betaportal.Status) bool {
+	return status.State == betaportal.StatePaired && !status.AccessSuspended
+}
+
+// scopeOf names a pairing for the catalogue cache. Whatever changes the
+// source or the credential a catalogue is read with changes the name.
+func scopeOf(status betaportal.Status) string {
+	identity, _ := json.Marshal(status.Identity) //nolint:errchkjson // a plain struct always encodes
+
+	return string(status.State) + "\x00" + strconv.FormatBool(status.AccessSuspended) + "\x00" + string(identity)
+}
+
 // pairingScope names the Beta Portal pairing the catalogue is read with, so a
 // new or cleared pairing reads the catalogue again.
 func pairingScope(entitlement *betaportal.Store) func() string {
@@ -206,10 +235,8 @@ func pairingScope(entitlement *betaportal.Store) func() string {
 		if entitlement == nil {
 			return ""
 		}
-		status := entitlement.Status()
-		identity, _ := json.Marshal(status.Identity) //nolint:errchkjson // a plain struct always encodes
 
-		return string(status.State) + "\x00" + string(identity)
+		return scopeOf(entitlement.Status())
 	}
 }
 
@@ -234,6 +261,7 @@ func (m *maintenance) ServerVersion(context.Context) (httpapi.ServerVersion, err
 		HostSchemaVersion: schemaVersion, HostSchemaCompat: schema.Compat,
 		ManagedExternally: m.external, ManagedReason: m.reason,
 		PostgresAckRequired: unprotected,
+		UpdateRepository:    m.repository, UpdatePortal: m.portal,
 	}, nil
 }
 
@@ -305,6 +333,12 @@ func (m *maintenance) stageDownload(
 
 	downloaded, err := upgrade.DownloadRelease(ctx, m.releases, release, dir, 0)
 	if err != nil {
+		// A file of the wrong size names no source. One that GitHub sent is
+		// GitHub's failure, so the answer does not blame the Beta Portal.
+		if errors.Is(err, upgrade.ErrDownloadSize) && !upgrade.SameOrigin(m.core.Upgrade.Server, release.Binary.URL) {
+			err = fmt.Errorf("%w: %w", upgrade.ErrRelease, err)
+		}
+
 		return upgrade.Journal{}, err
 	}
 	binary, err := os.Open(downloaded.Binary)

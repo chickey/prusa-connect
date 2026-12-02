@@ -2,11 +2,15 @@ package upgrade
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -255,5 +259,120 @@ func TestMachineClientNamesARefusedPairing(t *testing.T) {
 		if !errors.Is(err, ErrMachineRefused) || !errors.Is(err, ErrMachineRelease) {
 			t.Fatalf("status %d: err is %v", status, err)
 		}
+	}
+}
+
+type namedSource string
+
+func (s namedSource) List(context.Context, string) ([]Release, error) {
+	return []Release{{Version: string(s)}}, nil
+}
+
+func (s namedSource) Download(_ context.Context, _ Asset, destination io.Writer) error {
+	_, err := io.WriteString(destination, string(s))
+
+	return err
+}
+
+func TestPairedSourceListsByPairingAndDownloadsByOrigin(t *testing.T) {
+	t.Parallel()
+
+	paired := false
+	source := PairedSource{
+		Portal:    namedSource("portal"),
+		Public:    namedSource("github"),
+		Paired:    func() bool { return paired },
+		PortalURL: "https://beta.example",
+	}
+
+	for _, want := range []string{"github", "portal", "github"} {
+		paired = want == "portal"
+		listed, err := source.List(t.Context(), "1.0.0")
+		if err != nil || listed[0].Version != want {
+			t.Fatalf("paired %v listed %v, %v; want %s", paired, listed, err, want)
+		}
+	}
+
+	// The pairing ends between the files of one release: each file still
+	// comes from the source that listed it.
+	for _, test := range []struct{ url, want string }{
+		{"https://beta.example/api/artifacts/core", "portal"},
+		{"https://github.com/prusa3d/prusa-connect/releases/download/v1/core", "github"},
+		{"https://beta.example.evil.test/core", "github"},
+	} {
+		for _, state := range []bool{true, false} {
+			paired = state
+			var downloaded strings.Builder
+			err := source.Download(t.Context(), Asset{URL: test.url}, &downloaded)
+			if err != nil || downloaded.String() != test.want {
+				t.Fatalf(
+					"paired %v: %s came from %q, %v; want %s",
+					state,
+					test.url,
+					downloaded.String(),
+					err,
+					test.want,
+				)
+			}
+		}
+	}
+}
+
+func TestCompatibleMachineReleasesLeaveOutTheRunningVersion(t *testing.T) {
+	t.Parallel()
+
+	base, err := url.Parse("https://beta.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := func(version string) Release {
+		return Release{
+			Version: version,
+			Binary:  Asset{Name: "core", URL: "/a/core"}, Sums: Asset{Name: "SHA256SUMS", URL: "/a/sums"},
+			Signature: Asset{Name: "SHA256SUMS.sig", URL: "/a/sig"},
+		}
+	}
+
+	offered := compatibleMachineReleases(
+		base,
+		[]Release{entry("1.2.0"), entry("1.1.0"), entry("1.0.0")},
+		"1.1.0",
+		"core",
+	)
+	if len(offered) != 1 || offered[0].Version != "1.2.0" {
+		t.Fatalf("offered %#v, want only 1.2.0", offered)
+	}
+}
+
+type refusingSource struct{ refuse func() }
+
+func (s refusingSource) List(context.Context, string) ([]Release, error) {
+	s.refuse()
+
+	return nil, ErrMachineRefused
+}
+
+func (refusingSource) Download(context.Context, Asset, io.Writer) error { return ErrMachineRefused }
+
+func TestPairedSourceReadsThePublicReleasesWhenARefusalEndsThePairing(t *testing.T) {
+	t.Parallel()
+
+	paired := true
+	source := PairedSource{
+		Portal: refusingSource{refuse: func() { paired = false }},
+		Public: namedSource("github"),
+		Paired: func() bool { return paired },
+	}
+
+	listed, err := source.List(t.Context(), "1.0.0")
+	if err != nil || len(listed) != 1 || listed[0].Version != "github" {
+		t.Fatalf("listed %v, %v; want the public releases", listed, err)
+	}
+
+	// A refusal that leaves the pairing in place stays the answer.
+	paired = true
+	source.Portal = refusingSource{refuse: func() {}}
+	if _, err = source.List(t.Context(), "1.0.0"); !errors.Is(err, ErrMachineRefused) {
+		t.Fatalf("error is %v, want the portal's refusal", err)
 	}
 }

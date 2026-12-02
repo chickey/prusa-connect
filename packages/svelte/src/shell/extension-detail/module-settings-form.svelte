@@ -30,6 +30,7 @@
 
   let {
     options,
+    hints = {},
     config,
     locked,
     saving,
@@ -86,11 +87,17 @@
     }
   };
 
-  // A manifest names a key, not a title: `event_wakeups` reads "Event wakeups".
+  // A manifest names a key, not a title: `event_wakeups` reads "Event wakeups",
+  // unless the module's bundle gave the setting a title.
   const titleOf = (key: string): string => {
+    const title = hints[key]?.title;
+    if (title !== undefined && title !== '') return title;
     const words = key.replaceAll(/[_-]+/gu, ' ').trim();
     return words.charAt(0).toUpperCase() + words.slice(1);
   };
+
+  const placeholderOf = (option: ResourceOption): string =>
+    hints[option.key]?.placeholder ?? option.default ?? '';
 
   const labelOf = (option: ResourceOption, stored: boolean): string =>
     option.required === true && option.default === undefined && !stored
@@ -151,7 +158,7 @@
             control={Textarea}
             controlProps={{
               value: String(draft[option.key] ?? ''),
-              placeholder: option.default ?? '',
+              placeholder: placeholderOf(option),
               readonly: locked !== undefined,
               oninput: (e: Event) => {
                 edit(
@@ -178,7 +185,7 @@
               // A number input reports '' for text that is not a number, which would hide the error.
               inputmode: control === 'number' ? 'decimal' : undefined,
               value: String(draft[option.key] ?? ''),
-              placeholder: option.default ?? '',
+              placeholder: placeholderOf(option),
               readonly: locked !== undefined,
               autocomplete: control === 'secret' ? 'new-password' : undefined,
               oninput: (e: Event) => {

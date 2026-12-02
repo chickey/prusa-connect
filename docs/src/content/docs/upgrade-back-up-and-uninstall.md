@@ -19,8 +19,14 @@ lists the underlying files.
 
 ## Online updates and the Beta Portal
 
-Online updates come from the Beta Portal, Prusa's beta programme for new
-features and experimental builds. The server pairs with it first. On Settings →
+Online updates come from the public releases of
+[prusa3d/prusa-connect](https://github.com/prusa3d/prusa-connect/releases) on
+GitHub. A server on a stable version is offered stable releases only. A server
+on a prerelease, such as `1.2.0-beta.3`, is offered every newer release.
+
+A server paired with the Beta Portal takes its updates from the portal
+instead. The Beta Portal is Prusa's beta programme for new features and
+experimental builds. On Settings →
 Server → **Updates**, start the pairing and open the portal with the code.
 Confirm the code with your tester account, and the pairing finishes. The server
 then holds a token bound to its own key, and the browser never sees either. Both
@@ -36,8 +42,9 @@ all use the same file.
 While the page is open, the server asks the portal once a minute whether the
 pairing still works. A pairing removed in the portal shows as revoked, and
 you pair again. When the team suspends your access to the product, the
-pairing stays and the page says so. Updates work again once the team
-restores the access.
+pairing stays and the page says so. Until the team restores the access, the
+server takes its updates from the public GitHub releases, as a server that
+is not paired does.
 
 | what | a folder install | the systemd service |
 |---|---|---|

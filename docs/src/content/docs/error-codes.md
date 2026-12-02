@@ -1468,6 +1468,16 @@ The new release did not start, so the release it replaced runs again.
 - **parameters** `name`, `version`, `declared`, `reason`
 - **what to do** Nothing of the update was kept: the files, the declaration and the grants are those of the release named declared, and a database of the module's own is as it was before, because a migration that fails is undone whole. reason says why the new release did not start, such as a migration that failed or a database a newer release migrated. Install a release that fixes it.
 
+### `core.resource/RELEASE_SOURCE_UNAVAILABLE` {#core-resource-release-source-unavailable}
+
+The server could not read the releases from GitHub.
+
+- **status** `502`
+- **retryable** yes
+- **occurrence detail** shown
+- **parameters** none
+- **what to do** Try again in a moment. If it keeps failing, check that this server can reach github.com and that core.upgrade.release_repository, when set, names a repository that exists.
+
 ### `core.resource/SAFE_MODE` {#core-resource-safe-mode}
 
 This server runs in safe mode, so it runs no module.
