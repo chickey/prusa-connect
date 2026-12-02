@@ -102,8 +102,7 @@ func dialect() connectorapi.Dialect {
 		Brands: []string{"Prusa Research"},
 		Needs:  connectorapi.NeedsAddress,
 		Models: []connectorapi.DeviceModel{
-			{Model: "MK3S", DisplayName: "Prusa MK3S", Vendor: defaultVendor},
-			{Model: "MK3S+", DisplayName: "Prusa MK3S+", Vendor: defaultVendor},
+			{Model: "MK3S", DisplayName: "Prusa MK3S / MK3S+", Vendor: defaultVendor},
 			{Model: "MK2.5S", DisplayName: "Prusa MK2.5S", Vendor: defaultVendor},
 			{Model: "PrusaLink", DisplayName: "PrusaLink Printer", Vendor: defaultVendor},
 		},
@@ -354,8 +353,6 @@ func normalizeModel(name string) string {
 	upper := strings.ToUpper(strings.TrimSpace(name))
 
 	switch {
-	case strings.Contains(upper, "MK3S+") || strings.Contains(upper, "MK3S PLUS"):
-		return "MK3S+"
 	case strings.Contains(upper, "MK3S"):
 		return "MK3S"
 	case strings.Contains(upper, "MK2.5S"):
