@@ -62,6 +62,15 @@ type octoFile struct {
 	Size     int64      `json:"size"`
 	Date     int64      `json:"date"`
 	Children []octoFile `json:"children"`
+	Refs     octoRefs   `json:"refs"`
+}
+
+// octoRefs holds optional URL references in an OctoPrint-compatible file
+// response. Thumbnail is a server-relative path to the embedded preview image.
+type octoRefs struct {
+	Thumbnail string `json:"thumbnail"`
+	Icon      string `json:"icon"`
+	Download  string `json:"download"`
 }
 
 // octoFilesResponse is what GET /api/files and GET /api/files/{location} answer.
