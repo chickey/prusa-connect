@@ -6,6 +6,8 @@
   navigates into that folder. Resets when the storage changes.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
   import FolderIcon from '@lucide/svelte/icons/folder';
@@ -112,16 +114,23 @@
   };
 
   // Reset the tree whenever the storage changes and kick off a root load.
+  // loadChildren reads nodes (via getNode) and writes nodes (via setNode).
+  // Wrapping in untrack prevents the effect from subscribing to nodes and
+  // re-running every time loadChildren sets node.loading = true, which would
+  // reset the guard and cause hundreds of concurrent fetches.
   $effect(() => {
     const storage = storageName;
     activeStorage = storage;
     nodes = new Map();
-    void loadChildren(storage, '');
+    untrack(() => void loadChildren(storage, ''));
   });
 
   // When the open directory changes, auto-expand its ancestors.
+  // expandAncestors reads and writes nodes; untrack prevents a reactive loop.
   $effect(() => {
-    expandAncestors(storageName, directory);
+    const storage = storageName;
+    const dir = directory;
+    untrack(() => expandAncestors(storage, dir));
   });
 
   const toggleNode = async (path: string): Promise<void> => {
