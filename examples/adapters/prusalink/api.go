@@ -16,9 +16,14 @@ type infoResponse struct {
 }
 
 // versionResponse is what GET /api/version answers.
+//
+// Marlin-based PrusaLink (MK3S/MK2.5S) reports the software version in
+// "server" rather than "version". Both fields are decoded so identify() can
+// use whichever is non-empty.
 type versionResponse struct {
 	API     string `json:"api"`
 	Version string `json:"version"`
+	Server  string `json:"server"`
 	Text    string `json:"text"`
 }
 

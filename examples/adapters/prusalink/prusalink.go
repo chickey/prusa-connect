@@ -374,10 +374,17 @@ func (d *Driver) identify(
 		unitUID = "prusalink:serial:" + info.Serial
 	}
 
+	// Marlin-based PrusaLink reports the firmware version in "server"; fall
+	// back to it when the "version" field is empty.
+	fw := version.Version
+	if fw == "" {
+		fw = version.Server
+	}
+
 	return connectorapi.Identity{
 		Vendor:   vendor,
 		Model:    model,
-		Firmware: connectorapi.NewFirmwareLabel(version.Version),
+		Firmware: connectorapi.NewFirmwareLabel(fw),
 		Serial:   info.Serial,
 		UnitUID:  unitUID,
 	}, nil

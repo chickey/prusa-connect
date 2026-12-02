@@ -9,6 +9,14 @@ import (
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
 
+// errNotFound reports whether err came from a 404 response.
+func errNotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(err.Error(), "404 Not Found")
+}
+
 // PrusaLink file API wire types. Field names follow the PrusaLink v1 REST API
 // exactly.
 
@@ -58,6 +66,11 @@ var (
 func (s *Session) Storages(ctx context.Context) ([]connectorapi.Storage, error) {
 	resp, err := getJSON[storageListResponse](ctx, s.client, s.timeout, s.base+"/api/v1/files")
 	if err != nil {
+		// Older PrusaLink firmware does not have this endpoint; treat it as
+		// no storages rather than propagating an UNEXPECTED error.
+		if errNotFound(err) {
+			return nil, nil
+		}
 		return nil, err
 	}
 
