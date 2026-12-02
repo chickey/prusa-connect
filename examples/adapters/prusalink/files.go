@@ -104,6 +104,7 @@ func (s *Session) Storages(ctx context.Context) ([]connectorapi.Storage, error) 
 	}
 
 	out := make([]connectorapi.Storage, 0, len(resp.StorageList))
+	seen := map[string]bool{}
 	for _, item := range resp.StorageList {
 		if item.Available != nil && !*item.Available {
 			continue
@@ -125,6 +126,18 @@ func (s *Session) Storages(ctx context.Context) ([]connectorapi.Storage, error) 
 			storage.FreeSpace, storage.FreeSpaceKnown = *item.FreeSpace, true
 		}
 		out = append(out, storage)
+		seen[mount] = true
+	}
+
+	// Marlin-based firmware (MK3S/MK2.5S) only lists the local USB storage in
+	// /api/v1/storage; the SD card is only discoverable via the OctoPrint
+	// /api/files endpoint. Merge in any storages that the v1 list missed.
+	if extra, err := s.storagesViaOctoAPI(ctx); err == nil {
+		for _, st := range extra {
+			if !seen[st.Mountpoint] {
+				out = append(out, st)
+			}
+		}
 	}
 
 	return out, nil
