@@ -408,6 +408,31 @@ func unreachable(address, message string) *fault.Fault {
 	return DeviceUnreachable.New(message).With(fault.StringParam("address", address))
 }
 
+// getRaw fetches one endpoint and returns its body as raw bytes. A non-200
+// response is an error. It is used for binary responses such as thumbnails.
+func getRaw(ctx context.Context, client *http.Client, timeout time.Duration, url string) ([]byte, error) {
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(callCtx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("prusalink: build request for %s: %w", url, err)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("prusalink: GET %s: %w", url, err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("prusalink: GET %s: %s", url, resp.Status)
+	}
+
+	return io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+}
+
 // getJSON fetches one endpoint, decodes its JSON response body into T, and
 // returns the value. It is the common path for the two identity calls and the
 // polling calls.

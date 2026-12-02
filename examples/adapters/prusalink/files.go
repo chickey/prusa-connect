@@ -127,6 +127,10 @@ func (s *Session) listRoot(ctx context.Context) (connectorapi.Listing, error) {
 
 // listPath lists one directory or file on the printer. path is
 // storage-prefixed (e.g. "usb" or "usb/models/part.gcode").
+//
+// When path names a file, the medium thumbnail is fetched from
+// /api/v1/files/{path}?thumbnail=m and stored in Listing.Directory.Preview.
+// A missing or unreadable thumbnail is silently ignored.
 func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listing, error) {
 	resp, err := getJSON[folderResponse](ctx, s.client, s.timeout, s.base+"/api/v1/files/"+path)
 	if err != nil {
@@ -155,16 +159,27 @@ func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listi
 		entries = append(entries, entry)
 	}
 
+	dir := connectorapi.File{
+		Path:     path,
+		Name:     resp.Name,
+		Folder:   isFolder,
+		ReadOnly: resp.ReadOnly,
+		Size:     resp.Size,
+		Modified: resp.Modified,
+	}
+
+	// Fetch the thumbnail when the caller asked about a specific file. The
+	// host calls List(filePath) in readThumbnail and reads Directory.Preview.
+	if !isFolder {
+		thumbURL := s.base + "/api/v1/files/" + path + "?thumbnail=m"
+		if thumb, fetchErr := getRaw(ctx, s.client, s.timeout, thumbURL); fetchErr == nil {
+			dir.Preview = thumb
+		}
+	}
+
 	return connectorapi.Listing{
-		Directory: connectorapi.File{
-			Path:     path,
-			Name:     resp.Name,
-			Folder:   isFolder,
-			ReadOnly: resp.ReadOnly,
-			Size:     resp.Size,
-			Modified: resp.Modified,
-		},
-		Entries: entries,
+		Directory: dir,
+		Entries:   entries,
 	}, nil
 }
 
