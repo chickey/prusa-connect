@@ -61,6 +61,11 @@ const (
 	// DefaultTimeout bounds one HTTP request to the printer.
 	DefaultTimeout = 10 * time.Second
 
+	// listingTimeout bounds a directory-listing request. SD cards with many files
+	// can take 15 s or more for the printer to enumerate, so we give it more room
+	// than a plain API call.
+	listingTimeout = 30 * time.Second
+
 	// DefaultPollInterval is how often the driver fetches the printer's state
 	// when no interval is set in config.
 	DefaultPollInterval = 2 * time.Second

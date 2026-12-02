@@ -176,12 +176,19 @@ func (s *Session) listRoot(ctx context.Context) (connectorapi.Listing, error) {
 
 	entries := make([]connectorapi.File, 0, len(storages))
 	for _, st := range storages {
-		entries = append(entries, connectorapi.File{
-			Path:     st.Name,
+		// Use the mountpoint (without leading /) as the path identifier so that
+		// subsequent List calls produce the right /api/v1/files/{path} URL.
+		storagePath := strings.TrimPrefix(st.Mountpoint, "/")
+		entry := connectorapi.File{
+			Path:     storagePath,
 			Name:     st.Name,
 			Folder:   true,
 			ReadOnly: st.ReadOnly,
-		})
+		}
+		if st.Name != storagePath {
+			entry.DisplayName = st.Name
+		}
+		entries = append(entries, entry)
 	}
 
 	return connectorapi.Listing{
@@ -196,7 +203,7 @@ func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listi
 		return s.listPathViaOctoAPI(ctx, path)
 	}
 
-	resp, err := getJSON[folderResponse](ctx, s.client, s.timeout, s.base+filesPath(path))
+	resp, err := getJSON[folderResponse](ctx, s.client, listingTimeout, s.base+filesPath(path))
 	if err != nil {
 		if errNotFound(err) {
 			s.octoFilesAPI.Store(true)
@@ -264,7 +271,7 @@ func (s *Session) listPathViaOctoAPI(ctx context.Context, path string) (connecto
 // listStorageRootViaOctoAPI handles GET /api/files/{origin}, which returns
 // {"files": [...], "free": N} rather than a single item.
 func (s *Session) listStorageRootViaOctoAPI(ctx context.Context, origin string) (connectorapi.Listing, error) {
-	resp, err := getJSON[octoFilesResponse](ctx, s.client, s.timeout, s.base+"/api/files/"+origin)
+	resp, err := getJSON[octoFilesResponse](ctx, s.client, listingTimeout, s.base+"/api/files/"+origin)
 	if err != nil {
 		return connectorapi.Listing{}, fmt.Errorf("list %q: %w", origin, err)
 	}
