@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "model": "MK3S",
+      "firmware": {
+        "from": "0.0.1-0"
+      },
+      "capabilities": {
+        "core.command.pause_print": {
+          "flag": true
+        },
+        "core.command.resume_print": {
+          "flag": true
+        },
+        "core.command.send_state_info": {
+          "flag": true
+        },
+        "core.command.stop_print": {
+          "flag": true
+        }
+      }
+    },
+    {
+      "model": "MK2.5S",
+      "firmware": {
+        "from": "0.0.1-0"
+      },
+      "capabilities": {
+        "core.command.pause_print": {
+          "flag": true
+        },
+        "core.command.resume_print": {
+          "flag": true
+        },
+        "core.command.send_state_info": {
+          "flag": true
+        },
+        "core.command.stop_print": {
+          "flag": true
+        }
+      }
+    },
+    {
+      "model": "PrusaLink",
+      "firmware": {
+        "from": "0.0.1-0"
+      },
+      "capabilities": {
+        "core.command.pause_print": {
+          "flag": true
+        },
+        "core.command.resume_print": {
+          "flag": true
+        },
+        "core.command.send_state_info": {
+          "flag": true
+        },
+        "core.command.stop_print": {
+          "flag": true
+        }
+      }
+    }
+  ]
+}

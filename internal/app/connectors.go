@@ -703,17 +703,40 @@ func printerAdmission(tables []admissionTable) string {
 // Each resolver keeps its own per-unit epoch table. A device belongs to the
 // driver that admitted it, so no unit is counted by two of them.
 func resolverFor(driver connectorapi.Driver, log *slog.Logger) (*capability.Resolver, error) {
-	shipped, carries := driver.(profiled)
-	if !carries {
-		return capability.NewResolver(profile.Registry{}, log), nil
+	// A driver inside the core module can implement the profiled interface
+	// to supply a profile.Registry directly. It takes precedence.
+	if shipped, carries := driver.(profiled); carries {
+		profiles, err := shipped.Profiles()
+		if err != nil {
+			return nil, err
+		}
+
+		return capability.NewResolver(profiles, log), nil
 	}
 
-	profiles, err := shipped.Profiles()
-	if err != nil {
-		return nil, err
+	// A driver in its own module cannot import internal/printer/profile, so
+	// it implements connectorapi.Profiler to supply raw JSON bytes instead.
+	// The host loads them here with profile.Load. An error or an invalid file
+	// is logged and falls back to an empty registry (baseline-only resolution).
+	if raw, carries := driver.(connectorapi.Profiler); carries {
+		data, err := raw.ProfileData()
+		if err != nil {
+			log.Error("driver returned an error reading its profile data; falling back to baseline",
+				slog.String("error", err.Error()))
+			return capability.NewResolver(profile.Registry{}, log), nil
+		}
+
+		profiles, err := profile.Load(data)
+		if err != nil {
+			log.Error("driver profile data did not parse; falling back to baseline",
+				slog.String("error", err.Error()))
+			return capability.NewResolver(profile.Registry{}, log), nil
+		}
+
+		return capability.NewResolver(profiles, log), nil
 	}
 
-	return capability.NewResolver(profiles, log), nil
+	return capability.NewResolver(profile.Registry{}, log), nil
 }
 
 // mountsFor is where one driver's routes go on this origin.
