@@ -64,15 +64,6 @@
   /** The split, at the one tier where both columns fit side by side. */
   let thumbnailSize = $state(0);
 
-  const SPLIT_ROW =
-    'flex flex-col @4xl/storage:flex-row @4xl/storage:items-stretch';
-
-  const SPLIT_LEADING =
-    'flex flex-col gap-0 border-b border-border pb-6 @4xl/storage:order-first @4xl/storage:w-(--file-upload-pane-width) @4xl/storage:min-w-0 @4xl/storage:max-w-2/5 @4xl/storage:border-b-0 @4xl/storage:pb-0 @4xl/storage:pe-panel-padding';
-
-  const SPLIT_TRAILING =
-    'border-border pt-6 @4xl/storage:border-s @4xl/storage:pt-0 @4xl/storage:ps-panel-padding';
-
   let {
     storage,
     address,
@@ -605,47 +596,44 @@
 
     <Card density="panel">
       <CardContent
-        class={[SPLIT_ROW, 'pt-section-block pb-panel-padding-mobile']}
+        class="flex flex-col gap-6 pt-section-block pb-panel-padding-mobile"
       >
-        <div class={SPLIT_LEADING}>
-          {#if storage.storage !== ''}
-            <div class="mb-6 flex flex-col gap-2">
-              <h2 class="text-sm font-medium">{t('storage.tree.heading')}</h2>
-              <div class="max-h-72 overflow-y-auto">
-                <StorageFolderTree
-                  storageName={storage.storage}
-                  rootName={root}
-                  directory={storage.directory}
-                  readFolders={(s, p) => storage.readFolders(s, p)}
-                  onOpen={openFolder}
-                />
-              </div>
-            </div>
-          {/if}
-
-          {#if writable}
-            <h2 class="mb-3 text-sm font-medium">
+        {#if writable}
+          <div class="flex flex-col gap-2">
+            <h2 class="text-sm font-medium">
               {t('storage.upload.heading', {
                 name: chosen?.display_name ?? storage.storage,
               })}
             </h2>
             <FileDropzone {accept} page onFiles={receive} />
-          {/if}
+          </div>
+        {/if}
 
-          <StorageUploads
-            uploads={storage.uploads}
-            onClear={() => {
-              storage.clearUploads();
-            }}
-            onCancel={cancelUpload}
-          />
-        </div>
+        <StorageUploads
+          uploads={storage.uploads}
+          onClear={() => {
+            storage.clearUploads();
+          }}
+          onCancel={cancelUpload}
+        />
+
+        {#if storage.storage !== ''}
+          <div class="flex flex-col gap-2">
+            <h2 class="text-sm font-medium">{t('storage.tree.heading')}</h2>
+            <div class="max-h-40 overflow-y-auto">
+              <StorageFolderTree
+                storageName={storage.storage}
+                rootName={root}
+                directory={storage.directory}
+                readFolders={(s, p) => storage.readFolders(s, p)}
+                onOpen={openFolder}
+              />
+            </div>
+          </div>
+        {/if}
 
         <div
-          class={[
-            SPLIT_TRAILING,
-            '@container/storage-files flex min-w-0 flex-1 flex-col gap-section-inline',
-          ]}
+          class="@container/storage-files flex min-w-0 flex-1 flex-col gap-section-inline"
         >
           <BulkBar
             count={pickedRows.length}
