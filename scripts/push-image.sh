@@ -16,6 +16,9 @@ set -euo pipefail
 
 REGISTRY="ghcr.io/chickey/prusa-connect"
 TAG="${1:-latest}"
+
+git pull
+
 BUILD_VERSION="$(git rev-parse HEAD)"
 
 echo "Building $REGISTRY:$TAG (commit $BUILD_VERSION)"
