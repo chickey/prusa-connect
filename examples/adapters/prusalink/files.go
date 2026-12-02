@@ -48,6 +48,14 @@ type folderResponse struct {
 	Modified    int64          `json:"m_timestamp"`
 	Children    []fileEntry    `json:"children"`
 	Meta        map[string]any `json:"meta"`
+	Refs        fileRefs       `json:"refs"`
+}
+
+// fileRefs holds the optional URL references PrusaLink includes in a file
+// response. Thumbnail is a server-relative path to the embedded preview image.
+type fileRefs struct {
+	Thumbnail string `json:"thumbnail"`
+	Icon      string `json:"icon"`
 }
 
 type fileEntry struct {
@@ -177,6 +185,9 @@ func (s *Session) List(ctx context.Context, path string) (connectorapi.Listing, 
 	if path == "" {
 		return s.listRoot(ctx)
 	}
+	if err := connectorapi.RefusePathEscape(path); err != nil {
+		return connectorapi.Listing{}, err
+	}
 	return s.listPath(ctx, path)
 }
 
@@ -264,9 +275,11 @@ func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listi
 		dir.Material = metaText(resp.Meta, "filament_type")
 		dir.PrinterModel = metaText(resp.Meta, "printer_model")
 
-		thumbURL := s.base + filesPath(path) + "?thumbnail=m"
-		if thumb, fetchErr := getRaw(ctx, s.client, s.timeout, thumbURL); fetchErr == nil {
-			dir.Preview = thumb
+		if resp.Refs.Thumbnail != "" {
+			thumbURL := s.base + resp.Refs.Thumbnail
+			if thumb, fetchErr := getRaw(ctx, s.client, s.timeout, thumbURL); fetchErr == nil {
+				dir.Preview = thumb
+			}
 		}
 	}
 
@@ -341,13 +354,8 @@ func (s *Session) listFolderViaOctoAPI(ctx context.Context, path string) (connec
 		Size:   resp.Size,
 	}
 
-	// When asked for one file (not a folder), try to fetch its thumbnail via
-	// the v1 files API. This is important when octoFilesAPI is set: an SD card
-	// 404 flipped the flag for the whole session, but the USB storage still
-	// supports v1 thumbnails, so we try and silently ignore failures (SD card
-	// paths will 404 here too, which is correct).
-	if !isFolder {
-		thumbURL := s.base + filesPath(path) + "?thumbnail=m"
+	if !isFolder && resp.Refs.Thumbnail != "" {
+		thumbURL := s.base + resp.Refs.Thumbnail
 		if thumb, fetchErr := getRaw(ctx, s.client, s.timeout, thumbURL); fetchErr == nil {
 			dir.Preview = thumb
 		}
