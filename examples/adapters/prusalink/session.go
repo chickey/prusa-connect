@@ -36,6 +36,11 @@ type Session struct {
 
 	// cancel ends the poll loop. Calling it more than once is safe.
 	cancel context.CancelFunc
+
+	// octoFilesAPI is set once we learn that /api/v1/files returns 404,
+	// meaning this firmware only speaks the OctoPrint-compatible /api/files
+	// endpoint. The transition is false→true and never reverses.
+	octoFilesAPI atomic.Bool
 }
 
 var _ connectorapi.Session = (*Session)(nil)

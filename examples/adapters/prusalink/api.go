@@ -51,6 +51,25 @@ type jobInStatus struct {
 	TimePrinting  int     `json:"time_printing"`
 }
 
+// octoFile is a file or folder entry from the OctoPrint-compatible file API
+// (/api/files). Older PrusaLink firmware on Marlin-based printers (MK3S,
+// MK2.5S) exposes this API instead of /api/v1/files.
+type octoFile struct {
+	Name     string     `json:"name"`
+	Path     string     `json:"path"`
+	Type     string     `json:"type"`     // "folder", "machinecode", etc.
+	Origin   string     `json:"origin"`   // "sdcard", "local", etc.
+	Size     int64      `json:"size"`
+	Date     int64      `json:"date"`
+	Children []octoFile `json:"children"`
+}
+
+// octoFilesResponse is what GET /api/files and GET /api/files/{location} answer.
+type octoFilesResponse struct {
+	Files []octoFile `json:"files"`
+	Free  int64      `json:"free"`
+}
+
 // jobResponse is what GET /api/v1/job answers when a print is on the bed.
 type jobResponse struct {
 	ID    int     `json:"id"`

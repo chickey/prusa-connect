@@ -17,6 +17,18 @@ func errNotFound(err error) bool {
 	return strings.Contains(err.Error(), "404 Not Found")
 }
 
+// octoOriginName maps the raw origin strings PrusaLink reports to something
+// readable. Unknown origins are returned as-is.
+func octoOriginName(origin string) string {
+	switch strings.ToLower(origin) {
+	case "sdcard":
+		return "SD Card"
+	case "local":
+		return "Local"
+	}
+	return origin
+}
+
 // PrusaLink file API wire types. Field names follow the PrusaLink v1 REST API
 // exactly.
 
@@ -64,12 +76,17 @@ var (
 // from /api/v1/files and returns only the storages the printer reports as
 // available.
 func (s *Session) Storages(ctx context.Context) ([]connectorapi.Storage, error) {
+	if s.octoFilesAPI.Load() {
+		return s.storagesViaOctoAPI(ctx)
+	}
+
 	resp, err := getJSON[storageListResponse](ctx, s.client, s.timeout, s.base+"/api/v1/files")
 	if err != nil {
-		// Older PrusaLink firmware does not have this endpoint; treat it as
-		// no storages rather than propagating an UNEXPECTED error.
 		if errNotFound(err) {
-			return nil, nil
+			// Firmware predates /api/v1/files; fall back to the OctoPrint
+			// API for the rest of this session.
+			s.octoFilesAPI.Store(true)
+			return s.storagesViaOctoAPI(ctx)
 		}
 		return nil, err
 	}
@@ -100,6 +117,33 @@ func (s *Session) Storages(ctx context.Context) ([]connectorapi.Storage, error) 
 		})
 	}
 
+	return storages, nil
+}
+
+// storagesViaOctoAPI fetches storage locations via the OctoPrint-compatible
+// /api/files endpoint and returns one Storage per distinct origin.
+func (s *Session) storagesViaOctoAPI(ctx context.Context) ([]connectorapi.Storage, error) {
+	resp, err := getJSON[octoFilesResponse](ctx, s.client, s.timeout, s.base+"/api/files")
+	if err != nil {
+		return nil, nil
+	}
+
+	seen := map[string]bool{}
+	var storages []connectorapi.Storage
+	for _, f := range resp.Files {
+		origin := strings.ToLower(f.Origin)
+		if origin == "" || seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		storages = append(storages, connectorapi.Storage{
+			Mountpoint:     "/" + origin,
+			Name:           octoOriginName(origin),
+			Type:           origin,
+			FreeSpaceKnown: resp.Free > 0,
+			FreeSpace:      resp.Free,
+		})
+	}
 	return storages, nil
 }
 
@@ -139,14 +183,22 @@ func (s *Session) listRoot(ctx context.Context) (connectorapi.Listing, error) {
 }
 
 // listPath lists one directory or file on the printer. path is
-// storage-prefixed (e.g. "usb" or "usb/models/part.gcode").
+// storage-prefixed (e.g. "sdcard" or "sdcard/models/part.gcode").
 //
 // When path names a file, the medium thumbnail is fetched from
 // /api/v1/files/{path}?thumbnail=m and stored in Listing.Directory.Preview.
 // A missing or unreadable thumbnail is silently ignored.
 func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listing, error) {
+	if s.octoFilesAPI.Load() {
+		return s.listPathViaOctoAPI(ctx, path)
+	}
+
 	resp, err := getJSON[folderResponse](ctx, s.client, s.timeout, s.base+"/api/v1/files/"+path)
 	if err != nil {
+		if errNotFound(err) {
+			s.octoFilesAPI.Store(true)
+			return s.listPathViaOctoAPI(ctx, path)
+		}
 		return connectorapi.Listing{}, fmt.Errorf("list %q: %w", path, err)
 	}
 
@@ -196,6 +248,80 @@ func (s *Session) listPath(ctx context.Context, path string) (connectorapi.Listi
 	}, nil
 }
 
+// listPathViaOctoAPI lists a path using the OctoPrint-compatible /api/files
+// endpoint. The path format is the same (storage-prefixed), but the API URL
+// and response shape differ between listing a storage root and a subfolder.
+func (s *Session) listPathViaOctoAPI(ctx context.Context, path string) (connectorapi.Listing, error) {
+	if !strings.Contains(path, "/") {
+		return s.listStorageRootViaOctoAPI(ctx, path)
+	}
+	return s.listFolderViaOctoAPI(ctx, path)
+}
+
+// listStorageRootViaOctoAPI handles GET /api/files/{origin} which returns
+// {"files": [...], "free": N} rather than a single item.
+func (s *Session) listStorageRootViaOctoAPI(ctx context.Context, origin string) (connectorapi.Listing, error) {
+	resp, err := getJSON[octoFilesResponse](ctx, s.client, s.timeout, s.base+"/api/files/"+origin)
+	if err != nil {
+		return connectorapi.Listing{}, fmt.Errorf("list %q: %w", origin, err)
+	}
+
+	entries := make([]connectorapi.File, 0, len(resp.Files))
+	for _, f := range resp.Files {
+		isFolder := strings.ToLower(f.Type) == "folder"
+		entry := connectorapi.File{
+			Path:   origin + "/" + f.Name,
+			Name:   f.Name,
+			Folder: isFolder,
+		}
+		if !isFolder {
+			entry.Size = f.Size
+			entry.Modified = f.Date
+		}
+		entries = append(entries, entry)
+	}
+
+	return connectorapi.Listing{
+		Directory: connectorapi.File{Path: origin, Name: octoOriginName(origin), Folder: true},
+		Entries:   entries,
+	}, nil
+}
+
+// listFolderViaOctoAPI handles GET /api/files/{origin}/{path} which returns
+// a single item with a "children" array.
+func (s *Session) listFolderViaOctoAPI(ctx context.Context, path string) (connectorapi.Listing, error) {
+	resp, err := getJSON[octoFile](ctx, s.client, s.timeout, s.base+"/api/files/"+path)
+	if err != nil {
+		return connectorapi.Listing{}, fmt.Errorf("list %q: %w", path, err)
+	}
+
+	entries := make([]connectorapi.File, 0, len(resp.Children))
+	for _, child := range resp.Children {
+		isFolder := strings.ToLower(child.Type) == "folder"
+		entry := connectorapi.File{
+			Path:   path + "/" + child.Name,
+			Name:   child.Name,
+			Folder: isFolder,
+		}
+		if !isFolder {
+			entry.Size = child.Size
+			entry.Modified = child.Date
+		}
+		entries = append(entries, entry)
+	}
+
+	isFolder := strings.ToLower(resp.Type) == "folder"
+	return connectorapi.Listing{
+		Directory: connectorapi.File{
+			Path:   path,
+			Name:   resp.Name,
+			Folder: isFolder,
+			Size:   resp.Size,
+		},
+		Entries: entries,
+	}, nil
+}
+
 // DeleteFile implements connectorapi.FileManager. It removes one file from
 // the printer's storage via DELETE /api/v1/files/{path}.
 func (s *Session) DeleteFile(ctx context.Context, path string) error {
@@ -206,8 +332,13 @@ func (s *Session) DeleteFile(ctx context.Context, path string) error {
 	callCtx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 
+	apiBase := "/api/v1/files/"
+	if s.octoFilesAPI.Load() {
+		apiBase = "/api/files/"
+	}
+
 	req, err := http.NewRequestWithContext(callCtx, http.MethodDelete,
-		s.base+"/api/v1/files/"+path, nil)
+		s.base+apiBase+path, nil)
 	if err != nil {
 		return fmt.Errorf("prusalink: build delete request for %s: %w", path, err)
 	}
