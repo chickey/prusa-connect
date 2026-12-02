@@ -277,30 +277,30 @@ func (d *Driver) Baseline() connectorapi.Set {
 		VerbDeleteFolder:    {Flag: true},
 		VerbStartPrint:      {Flag: true},
 		connectorapi.ArgumentKey(VerbStartPrint, startPrintArgument): {
-			Kind: connectorapi.KindString, Required: true, HasLimit: true, Limit: 1024,
+			Flag: true, Kind: connectorapi.KindString, Required: true, HasLimit: true, Limit: 1024,
 		},
 
 		ak(VerbSetNozzleTemp, "nozzle_temperature"): {
-			Kind: connectorapi.KindInteger, Required: true,
+			Flag: true, Kind: connectorapi.KindInteger, Required: true,
 			HasMin: true, Min: 0, HasLimit: true, Limit: 300,
 			Unit: connectorapi.UnitCelsius,
 		},
 		ak(VerbSetBedTemp, "bed_temperature"): {
-			Kind: connectorapi.KindInteger, Required: true,
+			Flag: true, Kind: connectorapi.KindInteger, Required: true,
 			HasMin: true, Min: 0, HasLimit: true, Limit: 120,
 			Unit: connectorapi.UnitCelsius,
 		},
 		ak(VerbHome, "axis"): {
-			Kind:      connectorapi.KindString,
+			Flag: true, Kind: connectorapi.KindString,
 			Supported: []string{"X", "Y", "Z"},
 		},
 		ak(VerbSetSpeed, "speed"): {
-			Kind: connectorapi.KindInteger, Required: true,
+			Flag: true, Kind: connectorapi.KindInteger, Required: true,
 			HasMin: true, Min: 20, HasLimit: true, Limit: 999,
 			Unit: connectorapi.UnitPercent,
 		},
 		ak(VerbSetFlow, "flow"): {
-			Kind: connectorapi.KindInteger, Required: true,
+			Flag: true, Kind: connectorapi.KindInteger, Required: true,
 			HasMin: true, Min: 20, HasLimit: true, Limit: 999,
 			Unit: connectorapi.UnitPercent,
 		},
