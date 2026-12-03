@@ -30,6 +30,13 @@ type Session struct {
 	// request, because the state poll already holds the current value.
 	lastJobID atomic.Int64
 
+	// seenJobID is the job id from the previous poll tick. The poll goroutine
+	// is its only reader and writer; no synchronisation is needed. A job is
+	// reported to the host only after it has been observed for two consecutive
+	// ticks, which eliminates one-tick boot-cycle artefacts that appear when
+	// the printer is power-cycled while PrusaLink is running.
+	seenJobID int64
+
 	// patches is what the host ranges over. poll is its only writer and
 	// therefore its only closer, so Close cannot race a send.
 	patches chan connectorapi.StatePatch
@@ -269,14 +276,22 @@ func (s *Session) fetchAndReport(ctx context.Context) error {
 		return err
 	}
 
-	// Remember the job id for commands that need it.
-	if status.Job != nil && status.Job.ID != 0 {
-		s.lastJobID.Store(int64(status.Job.ID))
-	} else {
-		s.lastJobID.Store(0)
+	var currentJobID int64
+	if status.Job != nil {
+		currentJobID = int64(status.Job.ID)
 	}
 
-	for _, p := range patchesFromStatus(status) {
+	// Remember the job id for commands that need it (always, even before
+	// the debounce clears it for reporting).
+	s.lastJobID.Store(currentJobID)
+
+	// Only report job info once we have seen the same job id twice in a row.
+	// A single-tick id is a boot-cycle artefact (the printer flashes a job
+	// during its startup sequence); a real print persists across ticks.
+	reportJob := currentJobID != 0 && currentJobID == s.seenJobID
+	s.seenJobID = currentJobID
+
+	for _, p := range patchesFromStatus(status, reportJob) {
 		s.report(p)
 	}
 
@@ -284,8 +299,9 @@ func (s *Session) fetchAndReport(ctx context.Context) error {
 }
 
 // patchesFromStatus converts a status response into the state tree patches
-// the host expects.
-func patchesFromStatus(status statusResponse) []connectorapi.StatePatch {
+// the host expects. reportJob gates whether job fields are included; pass
+// false to suppress job info until it has been confirmed across two ticks.
+func patchesFromStatus(status statusResponse, reportJob bool) []connectorapi.StatePatch {
 	var patches []connectorapi.StatePatch
 
 	p := status.Printer
@@ -298,7 +314,7 @@ func patchesFromStatus(status statusResponse) []connectorapi.StatePatch {
 		patch("/temperature/bed_target", p.TargetBed),
 	)
 
-	if status.Job != nil && status.Job.ID != 0 {
+	if reportJob && status.Job != nil && status.Job.ID != 0 {
 		j := status.Job
 		patches = append(patches,
 			patch(connectorapi.JobIDPath, strconv.Itoa(j.ID)),
