@@ -64,11 +64,14 @@
     telemetry,
     device,
     commands,
+    labeled = false,
   }: {
     telemetry: TelemetrySource;
     device: Device;
     /** Absent, every chip is a reading and nothing here can be set. */
     commands?: CommandPort | undefined;
+    /** Show readable labels above each chip instead of screen-reader-only ones. */
+    labeled?: boolean;
   } = $props();
 
   // What a chip adds to `Badge`'s outline.
@@ -314,8 +317,8 @@
 {/snippet}
 
 {#snippet heaterChip(chip: HeaterChip, icon: Snippet, isNozzle: boolean)}
-  <div>
-    <dt class="sr-only">{chip.name}</dt>
+  <div class={labeled ? 'flex flex-col gap-1' : undefined}>
+    <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{chip.name}</dt>
     <dd>
       {#if chip.settable && isNozzle}
         <NozzleEditor
@@ -365,12 +368,12 @@
   {/snippet}
 {/snippet}
 
-<dl class="flex flex-wrap items-center gap-2">
+<dl class={labeled ? 'flex flex-wrap items-start gap-6' : 'flex flex-wrap items-center gap-2'}>
   {@render heaterChip(nozzle, nozzleIcon, true)}
 
   {#if activeTool !== undefined}
-    <div>
-      <dt class="sr-only">{t('printerDetail.chip.tool')}</dt>
+    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
+      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.tool')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           {toolLabel(activeTool)}
@@ -384,11 +387,12 @@
   {/if}
 
   <div
-    class={load.kind === 'absent' && unload.kind === 'absent'
-      ? 'hidden'
-      : undefined}
+    class={[
+      load.kind === 'absent' && unload.kind === 'absent' ? 'hidden' : undefined,
+      labeled ? 'flex flex-col gap-1' : undefined,
+    ]}
   >
-    <dt class="sr-only">{t('printerDetail.chip.material')}</dt>
+    <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.material')}</dt>
     <dd>
       {#if load.kind === 'absent' && unload.kind === 'absent'}
         <Badge variant="outline" size="md" numeric>
@@ -471,8 +475,8 @@
   </div>
 
   {#if speed !== undefined}
-    <div>
-      <dt class="sr-only">{t('printerDetail.chip.speed')}</dt>
+    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
+      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.speed')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           <SpeedIcon aria-hidden="true" />
@@ -483,8 +487,8 @@
   {/if}
 
   {#if flow !== undefined}
-    <div>
-      <dt class="sr-only">{t('printerDetail.chip.flow')}</dt>
+    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
+      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.flow')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           <NozzleIcon aria-hidden="true" />
@@ -495,8 +499,8 @@
   {/if}
 
   {#if axisZ !== undefined}
-    <div>
-      <dt class="sr-only">{t('printerDetail.chip.axisZ')}</dt>
+    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
+      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.axisZ')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           {formatUnit(axisZ, 'mm', { maximumFractionDigits: 2 })}

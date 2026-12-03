@@ -9,6 +9,7 @@
   import LayersIcon from '@lucide/svelte/icons/layers';
   import ListIcon from '@lucide/svelte/icons/list';
   import PuzzleIcon from '@lucide/svelte/icons/puzzle';
+  import RocketIcon from '@lucide/svelte/icons/rocket';
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import VideoIcon from '@lucide/svelte/icons/video';
 
@@ -22,6 +23,7 @@
   import { describeFault, t } from '../../i18n';
   import {
     Badge,
+    Button,
     Card,
     CardContent,
     DetailHeader,
@@ -34,6 +36,7 @@
     Spinner,
     type DetailTab,
   } from '../../primitives';
+  import { blocked as commandBlocked, resolverFor, textOf, VERBS } from './controls/machine-controls';
   import {
     printerArtworkOf,
     retiredReasonOf,
@@ -161,6 +164,17 @@
       : undefined,
   );
 
+  const resolve = $derived(
+    device === undefined || !device.connected
+      ? () => ({ kind: 'absent' as const })
+      : resolverFor(device, commands, textOf(telemetry, device, STATE_PATH)),
+  );
+  const busy = $derived(commands.sending === true);
+  const readyProjection = $derived(resolve(VERBS.setPrinterReady));
+  const readyShown = $derived(
+    retired === undefined && readyProjection.kind !== 'absent',
+  );
+
 </script>
 
 <div class="printer-detail mx-auto flex w-full max-w-7xl flex-col gap-6">
@@ -182,16 +196,77 @@
       linkLabel={t('printerDetail.printers')}
       href={printersHref}
     />
-  {:else}
-    <DetailHeader
-      title={name}
-      loading={waiting}
-      {media}
-      {titleAside}
-      {meta}
-      actions={retired ? undefined : actions}
-    />
+  {:else if waiting}
+    <DetailHeader title={name} loading={true} />
+  {:else if device}
+    <div class="flex items-stretch gap-0 overflow-hidden rounded-lg border border-border bg-muted">
+      <!-- Printer image with orange background -->
+      <div
+        class="flex shrink-0 items-center justify-center p-4"
+        style="background-color: var(--color-logo)"
+      >
+        <PrinterIcon
+          model={printerArtworkOf(device)}
+          reported={device.model}
+          class="size-24"
+        />
+      </div>
 
+      <!-- Name, status, controls -->
+      <div class="flex min-w-0 flex-1 flex-col justify-center gap-3 px-5 py-4">
+        <div class="flex items-center gap-3">
+          <h1 class="min-w-0 truncate text-2xl font-bold">{name}</h1>
+          <Badge mono size="lg" variant={retired ? 'secondary' : stateBadgeVariant(state)}>
+            {retired ? t('printers.retired') : t(PRINTER_STATE_LABEL_KEY[state])}
+          </Badge>
+          {#if commands.readingDrive && !retired}
+            <Badge variant="secondary" size="md">
+              <Spinner />
+              {t('printerDetail.readingDrive')}
+            </Badge>
+          {/if}
+          {#if admin}
+            <PrinterRename name={device.name} administration={admin} trigger="icon" />
+          {/if}
+        </div>
+
+        {#if !retired}
+          <TelemetryChips {telemetry} {device} {commands} labeled />
+          {#key device.id}
+            {@const shown = device}
+            {#snippet defaultPositions()}
+              <FilamentPositions device={shown} {telemetry} />
+            {/snippet}
+            {#if filamentPositions}
+              {@render filamentPositions(defaultPositions)}
+            {:else}
+              {@render defaultPositions()}
+            {/if}
+          {/key}
+        {/if}
+      </div>
+
+      <!-- Set ready + other actions -->
+      {#if !retired}
+        <div class="flex shrink-0 items-center gap-2 px-4">
+          {#if readyShown}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={commandBlocked(readyProjection, busy)}
+              onclick={() => { void commands.onCommand(VERBS.setPrinterReady); }}
+            >
+              <RocketIcon aria-hidden="true" />
+              {t('printerDetail.commands.verb.setPrinterReady')}
+            </Button>
+          {/if}
+          {#if actions}{@render actions()}{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if !missing && !waiting}
     {#if retired}
       <p class="text-sm text-muted-foreground">
         {retiredReasonOf(retired.reason)}
