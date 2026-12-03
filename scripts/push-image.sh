@@ -26,6 +26,7 @@ echo "Building $REGISTRY:$TAG (commit $BUILD_VERSION)"
 
 docker buildx build \
   --platform linux/amd64 \
+  --no-cache-filter packages-builder \
   --push \
   --tag "$REGISTRY:$TAG" \
   --build-arg "BUILD_VERSION=$BUILD_VERSION" \
