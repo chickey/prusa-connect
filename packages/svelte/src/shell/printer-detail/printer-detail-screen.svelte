@@ -230,7 +230,7 @@
         </div>
 
         {#if !retired}
-          <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
             <TelemetryChips {telemetry} {device} {commands} labeled />
             {#key device.id}
               {@const shown = device}
