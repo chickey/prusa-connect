@@ -297,6 +297,15 @@ func patchesFromStatus(status statusResponse) []connectorapi.StatePatch {
 		patch("/temperature/bed", p.TempBed),
 		patch("/temperature/bed_target", p.TargetBed),
 	)
+	if p.AxisZ != nil {
+		patches = append(patches, patch("/axis/z", *p.AxisZ))
+	}
+	if p.Speed != nil {
+		patches = append(patches, patch("/speed", *p.Speed))
+	}
+	if p.Flow != nil {
+		patches = append(patches, patch("/flow", *p.Flow))
+	}
 
 	// Only report job info once the printer has actually been printing for at
 	// least one second (time_printing > 0). Boot-cycle artefacts — the

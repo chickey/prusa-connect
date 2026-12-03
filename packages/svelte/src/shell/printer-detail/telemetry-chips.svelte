@@ -40,6 +40,7 @@
     SpoolIcon,
     TemperatureReading,
     ValueEditor,
+    ZAxisIcon,
     type ValueChoice,
     type ValuePreset,
   } from '../../primitives';
@@ -54,6 +55,9 @@
     refusalText,
     resolverFor,
     textOf,
+    TUNING_MAX_PERCENT,
+    TUNING_MIN_PERCENT,
+    TUNING_REFERENCE_PERCENT,
     VERBS,
   } from './controls/machine-controls';
   import { toolLabel } from '../printers/tool-label';
@@ -240,6 +244,13 @@
   // which is the plain editor.
   const perTool = $derived(declaresArgument(device, VERBS.nozzle, 'tool'));
 
+  // The labeled row draws each reading as a filled control, not a badge.
+  const CONTROL =
+    'relative inline-flex h-9 min-w-40 items-center justify-between gap-3 rounded-sm bg-accent px-3 text-sm text-foreground tabular-nums transition-colors outline-none [button&]:cursor-pointer [button&]:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0';
+
+  const speedCommand = $derived(resolve(VERBS.speed));
+  const SPEED_PRESETS = [50, 100, 150, 200];
+
   const send = (chip: HeaterChip, next: number): void => {
     void commands?.onCommand(chip.verb, {
       [chip.argument]: String(Math.round(scale.celsius(next))),
@@ -265,6 +276,22 @@
 
 {#snippet chamberIcon()}
   <ChamberIcon aria-hidden="true" class="size-3.5" />
+{/snippet}
+
+{#snippet speedReading()}
+  <span class="flex items-center gap-2">
+    <SpeedIcon aria-hidden="true" />
+    {speed === undefined ? '—' : formatUnit(speed, '%')}
+  </span>
+{/snippet}
+
+{#snippet speedTrigger({ props }: { props: Record<string, unknown> })}
+  <!-- eslint-disable-next-line svelte/no-restricted-html-elements -- the labeled header draws its controls as filled buttons -->
+  <button {...props} class={CONTROL} aria-label={undefined} type="button">
+    <span class="sr-only">{props['aria-label']},</span>
+    {@render speedReading()}
+    <ChevronDownIcon aria-hidden="true" />
+  </button>
 {/snippet}
 
 {#snippet toolRow(choice: ValueChoice)}
@@ -296,6 +323,19 @@
   icon: Snippet,
   props: Record<string, unknown>,
 )}
+  {#if labeled}
+    <!-- eslint-disable-next-line svelte/no-restricted-html-elements -- the labeled header draws its controls as filled buttons -->
+    <button {...props} class={CONTROL} aria-label={undefined} type="button">
+      <span class="sr-only">{props['aria-label']},</span>
+      <TemperatureReading
+        {icon}
+        current={chip.current}
+        target={chip.target}
+        chamber={chip.chamber}
+      />
+      <ChevronDownIcon aria-hidden="true" />
+    </button>
+  {:else}
   <Badge variant="outline" size="md" numeric>
     {#snippet child({ props: badge })}
       <!-- The badge's attributes come last. The editor's name is
@@ -314,6 +354,7 @@
       </button>
     {/snippet}
   </Badge>
+  {/if}
 {/snippet}
 
 {#snippet heaterChip(chip: HeaterChip, icon: Snippet, isNozzle: boolean)}
@@ -350,6 +391,15 @@
           }}
           {trigger}
         />
+      {:else if labeled}
+        <span class={CONTROL}>
+          <TemperatureReading
+            {icon}
+            current={chip.current}
+            target={chip.target}
+            chamber={chip.chamber}
+          />
+        </span>
       {:else}
         <Badge variant="outline" size="md" numeric>
           <TemperatureReading
@@ -368,7 +418,7 @@
   {/snippet}
 {/snippet}
 
-<dl class={labeled ? 'flex flex-wrap items-start gap-6' : 'flex flex-wrap items-center gap-2'}>
+<dl class={labeled ? 'flex flex-wrap items-start gap-x-4 gap-y-3' : 'flex flex-wrap items-center gap-2'}>
   {@render heaterChip(nozzle, nozzleIcon, true)}
 
   {#if activeTool !== undefined}
@@ -474,9 +524,62 @@
     </dd>
   </div>
 
-  {#if speed !== undefined}
-    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
-      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.speed')}</dt>
+  {#if labeled}
+    <div class="flex flex-col gap-1">
+      <dt class="text-xs text-muted-foreground">{t('printerDetail.chip.speed')}</dt>
+      <dd>
+        {#if speedCommand.kind !== 'absent'}
+          <ValueEditor
+            label={t('printerDetailControls.speed.label')}
+            currentLabel={speed === undefined
+              ? t('printerDetailControls.noReading')
+              : formatUnit(speed, '%')}
+            target={speed ?? TUNING_REFERENCE_PERCENT}
+            unit="%"
+            min={TUNING_MIN_PERCENT}
+            max={TUNING_MAX_PERCENT}
+            step={1}
+            presets={SPEED_PRESETS.map((value) => ({
+              label: formatUnit(value, '%'),
+              value,
+            }))}
+            disabled={blocked(speedCommand, busy)}
+            reason={speedCommand.kind === 'disabled'
+              ? refusalText(speedCommand.reason)
+              : undefined}
+            onCommit={(next: number) => {
+              void commands?.onCommand(VERBS.speed, {
+                speed: String(Math.round(next)),
+              });
+            }}
+            trigger={speedTrigger}
+          />
+        {:else}
+          <span class={CONTROL}>
+            {@render speedReading()}
+          </span>
+        {/if}
+      </dd>
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <dt class="text-xs text-muted-foreground">{t('printerDetail.chip.axisZ')}</dt>
+      <dd>
+        <span class={CONTROL}>
+          <span class="flex items-center gap-2">
+            <ZAxisIcon aria-hidden="true" />
+            {axisZ === undefined
+              ? '—'
+              : formatUnit(axisZ, 'mm', { maximumFractionDigits: 2 })}
+          </span>
+        </span>
+      </dd>
+    </div>
+  {/if}
+
+  {#if speed !== undefined && !labeled}
+    <div>
+      <dt class="sr-only">{t('printerDetail.chip.speed')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           <SpeedIcon aria-hidden="true" />
@@ -486,7 +589,7 @@
     </div>
   {/if}
 
-  {#if flow !== undefined}
+  {#if flow !== undefined && !labeled}
     <div class={labeled ? 'flex flex-col gap-1' : undefined}>
       <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.flow')}</dt>
       <dd>
@@ -498,9 +601,9 @@
     </div>
   {/if}
 
-  {#if axisZ !== undefined}
-    <div class={labeled ? 'flex flex-col gap-1' : undefined}>
-      <dt class={labeled ? 'text-xs text-muted-foreground' : 'sr-only'}>{t('printerDetail.chip.axisZ')}</dt>
+  {#if axisZ !== undefined && !labeled}
+    <div>
+      <dt class="sr-only">{t('printerDetail.chip.axisZ')}</dt>
       <dd>
         <Badge variant="outline" size="md" numeric>
           {formatUnit(axisZ, 'mm', { maximumFractionDigits: 2 })}

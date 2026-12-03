@@ -202,13 +202,13 @@
     <div class="flex items-stretch gap-0 overflow-hidden rounded-lg border border-border bg-muted">
       <!-- Printer image with orange background -->
       <div
-        class="flex shrink-0 items-center justify-center p-4"
+        class="flex w-36 shrink-0 items-center justify-center"
         style="background-color: var(--color-logo)"
       >
         <PrinterIcon
           model={printerArtworkOf(device)}
           reported={device.model}
-          class="size-24"
+          class="size-28"
         />
       </div>
 
@@ -216,7 +216,12 @@
       <div class="flex min-w-0 flex-1 flex-col justify-center gap-3 px-5 py-4">
         <div class="flex items-center gap-3">
           <h1 class="min-w-0 truncate text-2xl font-bold">{name}</h1>
-          <Badge mono size="lg" variant={retired ? 'secondary' : stateBadgeVariant(state)}>
+          <Badge
+            mono
+            size="lg"
+            class="min-w-36"
+            variant={retired ? 'secondary' : stateBadgeVariant(state)}
+          >
             {retired ? t('printers.retired') : t(PRINTER_STATE_LABEL_KEY[state])}
           </Badge>
           {#if commands.readingDrive && !retired}
@@ -231,18 +236,20 @@
         </div>
 
         {#if !retired}
-          <TelemetryChips {telemetry} {device} {commands} labeled />
-          {#key device.id}
-            {@const shown = device}
-            {#snippet defaultPositions()}
-              <FilamentPositions device={shown} {telemetry} />
-            {/snippet}
-            {#if filamentPositions}
-              {@render filamentPositions(defaultPositions)}
-            {:else}
-              {@render defaultPositions()}
-            {/if}
-          {/key}
+          <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <TelemetryChips {telemetry} {device} {commands} labeled />
+            {#key device.id}
+              {@const shown = device}
+              {#snippet defaultPositions()}
+                <FilamentPositions device={shown} {telemetry} />
+              {/snippet}
+              {#if filamentPositions}
+                {@render filamentPositions(defaultPositions)}
+              {:else}
+                {@render defaultPositions()}
+              {/if}
+            {/key}
+          </div>
         {/if}
       </div>
 

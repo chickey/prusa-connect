@@ -42,6 +42,10 @@ type printerStatus struct {
 	TempBed      float64 `json:"temp_bed"`
 	TargetBed    float64 `json:"target_bed"`
 	Filament     string  `json:"filament"`
+	// Pointers: a field the firmware leaves out is not a reading of zero.
+	AxisZ *float64 `json:"axis_z,omitempty"`
+	Speed *float64 `json:"speed,omitempty"`
+	Flow  *float64 `json:"flow,omitempty"`
 }
 
 type jobInStatus struct {
