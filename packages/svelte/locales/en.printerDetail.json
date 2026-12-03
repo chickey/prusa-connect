@@ -95,7 +95,7 @@
   "printerDetail.commands.verb.setHostname": "Set hostname",
   "printerDetail.commands.verb.setIdle": "Set idle",
   "printerDetail.commands.verb.setNozzleTemperature": "Set nozzle temperature",
-  "printerDetail.commands.verb.setPrinterReady": "Mark ready",
+  "printerDetail.commands.verb.setPrinterReady": "Set ready",
   "printerDetail.commands.verb.setSpeed": "Set speed",
   "printerDetail.commands.verb.setToken": "Set Connect token",
   "printerDetail.commands.verb.setToolHardened": "Set tool hardened",
