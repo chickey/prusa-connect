@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "materials",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "The routes materials serves. Every path is relative to the mount the host assigns, and the host serves this document rebased under it at <mount>/openapi.json. Every answer is JSON with snake_case fields and RFC 3339 times; a refusal is application/problem+json."
   },
   "paths": {
@@ -163,7 +163,7 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Text the name, brand, type or abbreviation contains.",
+            "description": "Words separated by spaces. A material matches when each word is in its name, brand, type or abbreviation. Only the first 10 distinct words are matched.",
             "schema": {
               "type": "string"
             }

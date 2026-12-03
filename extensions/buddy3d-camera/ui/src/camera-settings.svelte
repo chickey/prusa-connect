@@ -8,7 +8,6 @@
   import {
     CopyField,
     Label,
-    SliderField,
     Switch,
   } from '@prusa/connect-ui/primitives';
 
@@ -16,6 +15,7 @@
   import Choice from './choice.svelte';
   import { held } from './held';
   import { snapshotIntervals } from './snapshot-intervals';
+  import VolumeSlider from './volume-slider.svelte';
 
   let {
     paired,
@@ -146,20 +146,8 @@
   {/if}
 
   {#if (section === 'all' || section === 'sound') && has('SpeakerVolume')}
-    <section class="flex flex-col gap-3">
-      <h4 class="text-sm font-medium">{t('buddy3d.volume')}</h4>
-      <SliderField
-        class="max-w-md"
-        label={t('buddy3d.volume')}
-        value={paired.status?.volume ?? 50}
-        min={5}
-        max={100}
-        step={5}
-        unit="%"
-        disabled={!live}
-        onCommit={(volume: number) =>
-          void store.control(paired.name, { volume })}
-      />
+    <section class="max-w-md">
+      <VolumeSlider {paired} {controls} />
     </section>
   {/if}
 </div>

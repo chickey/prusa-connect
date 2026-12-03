@@ -1,14 +1,33 @@
 // The shell's own catalogues: which languages it ships, and that the rail
 // reads them.
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { FEATURES } from '@prusa/connect-ui/domain';
 import { locale, LOCALES, SOURCE_LOCALE } from '@prusa/connect-ui/i18n';
 
-import { APP_CATALOGUES, startLocale } from './i18n';
+import {
+  APP_CATALOGUES,
+  applyDefaultLocale,
+  chooseLocale,
+  chosenLocale,
+  followLocale,
+  pageLocale,
+  startLocale,
+} from './i18n';
 import { navGroups, routes, settingsRoute } from './routes';
 
+// Node has no local storage; a map stands in for it.
+beforeEach(() => {
+  const held = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => held.get(key) ?? null,
+    setItem: (key: string, value: string) => held.set(key, value),
+    removeItem: (key: string) => held.delete(key),
+  });
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   locale.set(SOURCE_LOCALE);
 });
 
@@ -63,4 +82,38 @@ test('the rail stays English for a browser that asks for no language the shell s
   expect(startLocale(['ja'])).toBe('en');
 
   expect(routes().map((item) => item.label)).toContain('Printers');
+});
+
+// The control under Settings, Appearance.
+test('a language the person chose wins over the browser on the next page', () => {
+  startLocale(['de']);
+  chooseLocale('cs');
+
+  expect(chosenLocale()).toBe('cs');
+  expect(startLocale(['de'])).toBe('cs');
+});
+
+test('automatic forgets the choice and takes the browser, else the server', () => {
+  startLocale(['ja']);
+  applyDefaultLocale('pl');
+  chooseLocale('cs');
+
+  expect(followLocale()).toBe('pl');
+  expect(chosenLocale()).toBeUndefined();
+
+  startLocale(['de-AT']);
+  chooseLocale('cs');
+
+  expect(followLocale()).toBe('de');
+});
+
+// PrusaSlicer names its language each time it opens the page.
+test('a language the slicer names wins on this page and is not kept for the next', () => {
+  startLocale(['ja']);
+  pageLocale('cs');
+  applyDefaultLocale('pl');
+
+  expect(locale.current).toBe('cs');
+  expect(chosenLocale()).toBeUndefined();
+  expect(startLocale(['ja'])).toBe('en');
 });

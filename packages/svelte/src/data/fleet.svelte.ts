@@ -74,6 +74,14 @@ export const CAMERA_FRAME_EVENT: EventType =
   'com.prusa.connect.camera.frame.received';
 
 /**
+ * The type that says the cameras a printer lists changed, such as one that
+ * started serving after its module paired it. The cameras store reads the
+ * listing again on it.
+ */
+export const CAMERAS_CHANGED_EVENT: EventType =
+  'com.prusa.connect.device.cameras.changed';
+
+/**
  * What a host subscribes to for the fleet: the rows, the prints on them, and
  * the files on their way to them.
  */
@@ -82,6 +90,7 @@ export const FLEET_STREAM_EVENTS: readonly EventType[] = [
   ...FLEET_JOB_EVENTS,
   ...FLEET_TRANSFER_EVENTS,
   CAMERA_FRAME_EVENT,
+  CAMERAS_CHANGED_EVENT,
 ];
 
 /**
@@ -504,8 +513,10 @@ export class Fleet implements ReadonlyFleet {
     if (DEVICE_FILES_EVENTS.includes(event.type)) return;
 
     // A frame names its camera in the device subject, not a printer, so it
-    // is left to the cameras store.
+    // is left to the cameras store. The printer's row holds no camera, so a
+    // change to its cameras is left there too.
     if (event.type === CAMERA_FRAME_EVENT) return;
+    if (event.type === CAMERAS_CHANGED_EVENT) return;
 
     const id = deviceIdOf(event);
     if (id === undefined) return;

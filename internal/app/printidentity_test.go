@@ -196,6 +196,87 @@ func TestTheListingNamesNoPrintTheFlushHasNotMatched(t *testing.T) {
 	require.Equal(t, old, book.idOf("p-alpha", idle), "the print that ended lost its id on the listing")
 }
 
+// TestAFlushBetweenTheNumberAndTheStateOpensOnePrint is a print started on a
+// machine that went idle after the print before. The new number and PRINTING
+// reach the tree as two patches, and a flush can read it between them: the new
+// number on an idle machine. That reading names no print, and the PRINTING
+// after it opens exactly one.
+func TestAFlushBetweenTheNumberAndTheStateOpensOnePrint(t *testing.T) {
+	t.Parallel()
+
+	const old = "11111111-1111-4111-8111-111111111111"
+
+	d := &devices{prints: newPrintBook()}
+	d.prints.put("p-alpha", latestPrint{id: old, number: "546", ended: true, quiet: true})
+
+	take := func(tree map[string]string) changedRecord {
+		facts := jobFactsOf(treeOf(tree))
+
+		return changedRecord{
+			record:   devicestore.DeviceRecord{DeviceID: "p-alpha", LastSeen: time.Now()},
+			job:      facts,
+			jobMoved: true,
+			quiet:    quietState(facts.printerState),
+		}
+	}
+
+	between := []changedRecord{take(map[string]string{"/state": `"IDLE"`, "/job/id": `547`})}
+	require.Empty(t, d.identifyPrints(between), "the half-written reading abandoned a print")
+	require.Empty(t, between[0].printID, "the half-written reading was matched to a print")
+
+	held, _ := d.prints.get("p-alpha")
+	require.Equal(t, old, held.id, "the half-written reading replaced the print the device began last")
+
+	started := []changedRecord{take(map[string]string{"/state": `"PRINTING"`, "/job/id": `547`})}
+	require.Empty(t, d.identifyPrints(started), "the new print abandoned a print")
+	require.NotEmpty(t, started[0].printID)
+	require.NotEqual(t, old, started[0].printID)
+	require.Equal(t, started[0].printID, started[0].record.CurrentJobID, "the new print is not the running one")
+
+	held, _ = d.prints.get("p-alpha")
+	require.Equal(t, "547", held.number)
+	require.False(t, held.ended)
+}
+
+// TestAHalfWrittenReadingIsANewNumberOnAFreeBed is the rule that skips a
+// reading, one row per case.
+func TestAHalfWrittenReadingIsANewNumberOnAFreeBed(t *testing.T) {
+	t.Parallel()
+
+	ended := latestPrint{id: "old", number: "546", ended: true, quiet: true}
+
+	// known is whether the device printed before: its latest print is ended.
+	cases := []struct {
+		name   string
+		known  bool
+		state  string
+		number string
+		want   bool
+	}{
+		{name: "a new number on an idle machine", known: true, state: "IDLE", number: "547", want: true},
+		{name: "a new number on a ready machine", known: true, state: "READY", number: "547", want: true},
+		{name: "a number on an idle device that never printed", state: "IDLE", number: "547", want: true},
+		{name: "the 0 a machine reports between prints", known: true, state: "IDLE", number: "0", want: true},
+		{name: "the number of the print before on an idle machine", known: true, state: "IDLE", number: "546"},
+		{name: "a new number on a printing machine", known: true, state: "PRINTING", number: "547"},
+		{name: "a new number on a machine that finished", known: true, state: "FINISHED", number: "547"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			var latest latestPrint
+			if c.known {
+				latest = ended
+			}
+
+			facts := jobFacts{printerState: c.state, machineID: c.number}
+			require.Equal(t, c.want, halfWritten(latest, c.known, facts))
+		})
+	}
+}
+
 // TestAPrintWrittenAfterTheFactLeadsWithItsStart is the id of a print the demo
 // writes into the past: a version 7 UUID whose time is the print's start, so it
 // sorts among the prints recorded as they ran.

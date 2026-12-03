@@ -1,0 +1,20 @@
+{
+  "_meta.language": "Čeština",
+  "_meta.note": "Texty tohoto modulu v češtině. Klíč, který tu chybí, se vezme z en.json.",
+  "spools.add": "Přidat cívku",
+  "spools.colour": "Barva",
+  "spools.device": "Zařízení",
+  "spools.empty": "Na polici zatím není žádná cívka.",
+  "spools.grams": "Gramy",
+  "spools.material": "Materiál",
+  "spools.name": "Název",
+  "spools.on": "na {device}",
+  "spools.picker.label": "Cívky na polici",
+  "spools.principal": "Přihlášený uživatel: {who}. Police se čte z vlastní cesty tohoto modulu, s relací, kterou tato stránka už má.",
+  "spools.reading": "Načítám polici",
+  "spools.refresh": "Obnovit",
+  "spools.shelf": "Na polici",
+  "spools.submit": "Přidat cívku",
+  "spools.title": "Cívky",
+  "spools.weight": "{grams} g"
+}

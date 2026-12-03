@@ -509,6 +509,32 @@ func (p *process) instanceState(t *testing.T, path string) string {
 	return instance.Status.State
 }
 
+// instanceStarted reads which construction of an instance has started: the
+// generation its Started condition was written from. A restart builds the
+// instance again, so the number grows. The state alone cannot tell the two
+// constructions apart, because the restart route answers before the
+// supervision loop takes the signal, and the construction about to stop still
+// reads ready until then.
+func (p *process) instanceStarted(t *testing.T, path string) int64 {
+	t.Helper()
+
+	read := p.get(t, "/api/v1/resources/"+path)
+	if read.status != http.StatusOK {
+		return 0
+	}
+
+	var instance httpapi.ResourceInstance
+	require.NoError(t, json.Unmarshal([]byte(read.body), &instance))
+
+	for _, held := range instance.Status.Conditions {
+		if held.Type == condition.TypeStarted.String() && held.Status == condition.StatusTrue.String() {
+			return held.ObservedGeneration
+		}
+	}
+
+	return 0
+}
+
 func (p *process) call(t *testing.T, method, path, body string) answer {
 	t.Helper()
 

@@ -18,6 +18,10 @@ const (
 	// host gives each print a UUID, so an id the machine reuses after a reset
 	// is a print of its own. A driver that reports any other path here reports
 	// this one too. See JobIDRule.
+	//
+	// A host opens no print from a new id while /state is IDLE or READY. A
+	// driver reports a new id with a state that says the print is on the bed
+	// or has ended.
 	JobIDPath = "/job/id"
 	// JobPathPath is the file the machine is printing, on the machine's own
 	// storage. JobDisplayPath is the name the machine shows for it, which a

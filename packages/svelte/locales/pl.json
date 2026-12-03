@@ -24,7 +24,6 @@
   "printerDetailFiles.reading.elapsed": "Na razie {seconds}",
   "printerDetailFiles.reading.note": "Drukarka odczytuje ten folder. To może chwilę potrwać.",
   "printerDetailFiles.replace.confirm": "Zastąp",
-  "printerDetailFiles.replace.note": "Plik na drukarce zostanie usunięty, a w jego miejsce zostanie wysłany ten.",
   "printerDetailFiles.replace.title": "Plik o nazwie {name} jest już na tej drukarce. Co ma się stać?",
   "printerDetailFiles.refresh": "Odczytaj folder ponownie",
   "printerDetailFiles.retry": "Ponów",

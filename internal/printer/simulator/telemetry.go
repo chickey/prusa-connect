@@ -1,6 +1,7 @@
 package simulator
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -133,9 +134,14 @@ func (p *Printer) telemetryLoop(ctx context.Context) error {
 			return nil
 		}
 
-		payload, finished := p.nextTelemetry()
+		finished := p.advance()
 
-		if err := p.writeText(conn, payload); err != nil {
+		if err := p.announceState(conn); err != nil {
+			return err
+		}
+
+		// Built after the STATE_CHANGED, so the frame is never older than it.
+		if err := p.writeText(conn, p.telemetryFrame()); err != nil {
 			return fmt.Errorf("telemetry: %w", err)
 		}
 
@@ -149,10 +155,11 @@ func (p *Printer) telemetryLoop(ctx context.Context) error {
 	}
 }
 
-// nextTelemetry advances the print by one frame and encodes the result.
-// finished is true on the frame that completed the job.
-func (p *Printer) nextTelemetry() (payload []byte, finished bool) {
+// advance moves the print on by one frame, and reports true on the frame that
+// completed the job.
+func (p *Printer) advance() (finished bool) {
 	p.mu.Lock()
+	defer p.mu.Unlock()
 
 	p.endBusyLocked()
 
@@ -169,8 +176,13 @@ func (p *Printer) nextTelemetry() (payload []byte, finished bool) {
 		}
 	}
 
-	frame := p.telemetryFields()
+	return finished
+}
 
+// telemetryFrame encodes one telemetry frame of the state as it stands.
+func (p *Printer) telemetryFrame() []byte {
+	p.mu.Lock()
+	frame := p.telemetryFields()
 	p.mu.Unlock()
 
 	encoded, err := json.Marshal(frame)
@@ -180,7 +192,7 @@ func (p *Printer) nextTelemetry() (payload []byte, finished bool) {
 		encoded = []byte("{}")
 	}
 
-	return encoded, finished
+	return encoded
 }
 
 // telemetryFields builds one frame. The caller holds the lock.
@@ -414,6 +426,24 @@ func (p *Printer) progress() int {
 	return p.job.printed * fullProgress / p.job.frames
 }
 
+// announceState sends a STATE_CHANGED when the state moved since the last one,
+// before the telemetry frame that says the same. The firmware sends one on
+// every change of its state, whatever moved it, and the frame after it. It
+// counts a machine that has announced nothing yet as IDLE, so a machine that
+// starts idle sends none.
+func (p *Printer) announceState(conn *websocket.Conn) error {
+	p.mu.Lock()
+	p.endBusyLocked()
+	state, moved := p.state, p.state != cmp.Or(p.announced, stateIdle)
+	p.mu.Unlock()
+
+	if !moved {
+		return nil
+	}
+
+	return p.send(conn, event{Event: eventStateChanged, State: state})
+}
+
 // announceFinished reports the print that just completed, under the id of the
 // command that started it.
 //
@@ -638,9 +668,11 @@ func (p *Printer) jobDataLocked() map[string]any {
 	// to shorten, so a plainly named print reaches a host with a path and no
 	// display name. A simulator that filled the field in would hide the case
 	// the host has to handle.
+	//
+	// No "job_id" either. The firmware puts the number on the envelope, and
+	// only while the machine holds a print: see send.
 	return map[string]any{
-		"state":  state,
-		"path":   reported.path,
-		"job_id": reported.id,
+		"state": state,
+		"path":  reported.path,
 	}
 }

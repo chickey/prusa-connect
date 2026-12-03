@@ -9,7 +9,12 @@ import {
   streamUrl,
 } from './services/cameras';
 import { type DataFault, faultOf } from './fault';
-import { CAMERA_FRAME_EVENT, deviceIdOf, type Fleet } from './fleet.svelte';
+import {
+  CAMERA_FRAME_EVENT,
+  CAMERAS_CHANGED_EVENT,
+  deviceIdOf,
+  type Fleet,
+} from './fleet.svelte';
 import { systemTimers, type Timers } from './timers';
 
 /** How the store is built beyond its client. */
@@ -178,9 +183,20 @@ export class Cameras {
     return snapshotUrl(this.#client, camera, silent ? tick : -at);
   }
 
-  /** Takes each frame a camera announces. The returned function stops it. */
+  /**
+   * Takes each frame a camera announces, and reads the listing again when a
+   * printer's cameras change, so a camera that starts serving shows without
+   * a reload. The returned function stops it.
+   */
   follow(fleet: Pick<Fleet, 'subscribe'>): () => void {
     return fleet.subscribe((event) => {
+      if (event.type === CAMERAS_CHANGED_EVENT) {
+        const printer = deviceIdOf(event);
+        if (this.#deviceId === undefined || printer === this.#deviceId)
+          void this.#reread();
+
+        return;
+      }
       if (event.type !== CAMERA_FRAME_EVENT) return;
       const camera = deviceIdOf(event);
       if (camera === undefined) return;
@@ -221,6 +237,13 @@ export class Cameras {
     this.#flight = flight;
 
     return flight;
+  }
+
+  // A read already on its way may have started before the change, so the
+  // listing is read once more after it.
+  async #reread(): Promise<void> {
+    await this.#flight;
+    await this.load();
   }
 
   /**

@@ -24,7 +24,6 @@
   "printerDetailFiles.reading.elapsed": "{seconds} hasta ahora",
   "printerDetailFiles.reading.note": "La impresora está leyendo esta carpeta. Puede tardar un rato.",
   "printerDetailFiles.replace.confirm": "Reemplazar",
-  "printerDetailFiles.replace.note": "Se borra el archivo de la impresora y se envía este en su lugar.",
   "printerDetailFiles.replace.title": "Ya hay un archivo llamado {name} en esta impresora. ¿Qué debe ocurrir?",
   "printerDetailFiles.refresh": "Volver a leer la carpeta",
   "printerDetailFiles.retry": "Reintentar",

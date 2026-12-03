@@ -552,7 +552,7 @@ func serveOver(
 	// and started in listen, because the record names the port bind was
 	// granted. Nothing it carries comes from a configuration key the record
 	// does not name. The link is the one mDNS socket of the process.
-	link := discovery.NewLink(logger, metrics.counter("pcl_mdns_packets_dropped_total"))
+	link := discovery.NewLink(logger, metrics.counter("pcl_mdns_packets_dropped_total"), core.API.Addr)
 	announcer := discovery.New(discovery.Config{
 		Enabled:    core.Discovery.On(),
 		Services:   core.Discovery.Services,

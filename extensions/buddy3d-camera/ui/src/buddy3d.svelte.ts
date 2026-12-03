@@ -19,6 +19,12 @@ import {
 /** How often the list is read again while a view is open. */
 const REFRESH_MS = 10_000;
 
+/** How often the list is read while a camera restarts, to see it go and come back. */
+const RESTART_POLL_MS = 2000;
+
+/** How long a restarting camera has to connect again before the wait gives up. */
+const RESTART_MS = 3 * 60_000;
+
 export class Buddy3d {
   status = $state<Status | undefined>(undefined);
   cameras = $state<readonly PairedCamera[]>([]);
@@ -38,6 +44,7 @@ export class Buddy3d {
   #nextLoad = 0;
   #appliedLoad = 0;
   readonly #asked: string[] = [];
+  #restarting = $state<readonly string[]>([]);
   #timer: ReturnType<typeof setInterval> | undefined;
   #watchers = 0;
 
@@ -132,6 +139,40 @@ export class Buddy3d {
     );
   }
 
+  /** Whether the camera was sent a restart and has not connected again yet. */
+  restarting(camera: string): boolean {
+    return this.#restarting.includes(camera);
+  }
+
+  /**
+   * Restarts the camera and waits until it has dropped its session and
+   * connected again. Answers whether it came back, and undefined when the
+   * camera did not take the restart.
+   */
+  async restart(
+    camera: string,
+    onSent?: () => void,
+  ): Promise<boolean | undefined> {
+    if (!(await this.control(camera, { restart: true }))) return undefined;
+    onSent?.();
+    this.#restarting = [...this.#restarting, camera];
+    try {
+      let gone = false;
+      const until = Date.now() + RESTART_MS;
+      while (Date.now() < until && !this.#host.signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, RESTART_POLL_MS));
+        await this.load();
+        const connected = this.pairedAs(camera)?.connected === true;
+        if (!connected) gone = true;
+        else if (gone) return true;
+      }
+
+      return false;
+    } finally {
+      this.#restarting = this.#restarting.filter((name) => name !== camera);
+    }
+  }
+
   /** The address cameras connect to now, for the empty address setting. */
   async address(): Promise<string | undefined> {
     const status = await this.#api.routes.readStatus({});
@@ -183,11 +224,23 @@ export class Buddy3d {
   }
 
   /**
-   * Pairs a Buddy3D camera the core already declares under a new token. The core lets this module feed the camera by
-   * its type, so no grant is written here.
+   * Whether the module keeps a pairing for a camera the core no longer
+   * declares, such as one removed on its printer's page. The core tells the
+   * module nothing when it removes a camera, so the page offers to forget it.
    */
-  async setUp(camera: string): Promise<boolean> {
-    return this.#act(camera, async () => {
+  orphaned(camera: string): boolean {
+    return this.#settings.loaded && !this.declares(camera);
+  }
+
+  /**
+   * Pairs a Buddy3D camera the core already declares under a new token, and
+   * answers the token, or undefined when it failed. A pairing the module kept
+   * under the same name is replaced. The core lets this module feed the
+   * camera by its type, so no grant is written here.
+   */
+  async setUp(camera: string): Promise<string | undefined> {
+    let token: string | undefined;
+    const done = await this.#act(camera, async () => {
       await this.#settings.load();
       const declared = this.#settings.items.find(
         (item) => item.name === camera,
@@ -196,10 +249,12 @@ export class Buddy3d {
       if (printer === undefined)
         throw new Error('the camera watches no printer');
 
-      await this.#api.routes.pairCamera({
+      ({ token } = await this.#api.routes.pairCamera({
         body: { name: camera, printer },
-      });
+      }));
     });
+
+    return done ? token : undefined;
   }
 
   /** Forgets the pairing. The core camera stays, for its own card to remove. */

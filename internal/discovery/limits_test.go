@@ -623,7 +623,7 @@ func TestTheRealSocketIsNotJoinedTwice(t *testing.T) {
 	networktest.Require(t)
 
 	logged := &countingHandler{}
-	link := NewLink(slog.New(logged), nil)
+	link := NewLink(slog.New(logged), nil, "")
 
 	user, err := link.join()
 	if err != nil {

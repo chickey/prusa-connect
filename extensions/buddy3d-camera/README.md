@@ -50,9 +50,11 @@ the picture interval and the stream, and tells the camera each time it
 connects. The camera keeps the rest itself, so it changes only while the
 camera is connected. Each control shows only on a camera that says it has it.
 
-The first request the camera sends binds its fingerprint to the token. A token
-that no camera uses within 15 minutes stops working; forget the camera and set
-it up again for a new one.
+The first request the camera sends binds its fingerprint to the token. Each download
+of `local_cfg.tar` makes a new token. A token that no camera uses within 15
+minutes of the download stops working; download the file again for a new one.
+The core does not tell the module when a camera is removed, so the module's
+page marks a pairing whose camera is gone and offers to forget it.
 
 ## Settings
 

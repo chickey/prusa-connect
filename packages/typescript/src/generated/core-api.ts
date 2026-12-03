@@ -12539,7 +12539,7 @@ export interface operations {
                 tag?: string[] | null;
                 /** @description Deprecated. The tag filter spelled as labels, each key or key=value, comma separated. key=value finds the tag key: value, and a bare key finds the tag key or any tag that starts with key and a colon. A term that is not a valid label key or value is refused. Use tag instead. This parameter is removed in a later release. */
                 labels?: string[] | null;
-                /** @description Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, and the match ignores case. A device reporting none of them is left out. */
+                /** @description Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, plus OFFLINE, which matches every device that is not connected, and the match ignores case. A device that is not connected does not match the last state it reported. A device reporting none of them is left out. */
                 state?: string[] | null;
                 /** @description Return only the devices of one of these models, comma separated. The values are the machine's own spelling, as get-device-model-vocabulary lists them, and the match ignores case. */
                 model?: string[] | null;

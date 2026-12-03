@@ -92,11 +92,16 @@ func TestAModuleKeepsAValueAndReadsItBack(t *testing.T) {
 	// Restarting the module leaves the records where they were. It is a
 	// different process reading them, which is the whole reason they are on a
 	// disk and not in the module's memory.
+	before := running.instanceStarted(t, moduleInstance)
 	restarted := running.call(t, http.MethodPost, "/api/v1/resources/"+moduleInstance+"/restart", "")
 	require.Equal(t, http.StatusNoContent, restarted.status, restarted.body)
 
+	// The wait is for the next construction. Ready alone also holds for the
+	// one the restart is about to stop, and a read that reaches it while it
+	// stops fails.
 	require.Eventually(t, func() bool {
-		return running.instanceState(t, moduleInstance) == condition.StateReady().String()
+		return running.instanceStarted(t, moduleInstance) > before &&
+			running.instanceState(t, moduleInstance) == condition.StateReady().String()
 	}, settle, 20*time.Millisecond, "the module never came back")
 
 	survived := running.get(t, moduleGroup+"/records/spools/pla")

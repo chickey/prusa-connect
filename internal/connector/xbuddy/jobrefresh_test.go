@@ -363,6 +363,104 @@ func TestAnEventsOwnStateReachesTheTreeBeforeTelemetryRepeatsIt(t *testing.T) {
 		telemetryPaths["state"], printer.dialogValue(telemetryPaths["state"]))
 }
 
+// TestAnEventsJobNumberReachesTheTreeFirst is a print started on a machine
+// that went idle after the print before.
+//
+// The firmware starts the new print with an event that carries the new job
+// number on its envelope: a STATE_CHANGED that says PRINTING, or a JOB_INFO
+// that names the new file. The first telemetry frame with that number comes
+// later. A host that reads the tree between two patches must never see the
+// new print under the number of the print before: it reads that as the old
+// print started again, and opens a print the next frame abandons.
+func TestAnEventsJobNumberReachesTheTreeFirst(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		frame string
+		// path is the first thing the event says about the new print.
+		path string
+	}{
+		{
+			name:  "STATE_CHANGED",
+			frame: `{"event":"STATE_CHANGED","state":"PRINTING","job_id":547}`,
+			path:  telemetryPaths["state"],
+		},
+		{
+			name: "JOB_INFO",
+			frame: `{"event":"JOB_INFO","state":"PRINTING","job_id":547,` +
+				`"data":{"state":"PRINTING","path":"/usb/second.gcode"}}`,
+			path: jobPathPath,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			printer := standHostile(t)
+
+			printer.text(t, `{"state":"PRINTING","job_id":546}`)
+			printer.awaitDialogTree(t, map[string]string{telemetryPaths["job_id"]: "546"})
+
+			printer.text(t, `{"state":"IDLE","temp_nozzle":25}`)
+			printer.awaitDialogTree(t, map[string]string{telemetryPaths["state"]: `"IDLE"`})
+
+			printer.text(t, c.frame)
+
+			held := printer.jobIDWhenPatched(t, c.path)
+			if held != "547" {
+				t.Fatalf("%s moved while %s still read %s, want 547: the event named the new print "+
+					"and the tree held the print before", c.path, telemetryPaths["job_id"], held)
+			}
+		})
+	}
+}
+
+// TestAJobNumberThatIsNoNumberCostsOnlyItself is an event whose envelope names
+// the job in a form the firmware never sends. The event is still read, and the
+// number the tree holds stays.
+func TestAJobNumberThatIsNoNumberCostsOnlyItself(t *testing.T) {
+	t.Parallel()
+
+	printer := standHostile(t)
+
+	printer.text(t, `{"state":"IDLE","job_id":546}`)
+	printer.awaitDialogTree(t, map[string]string{telemetryPaths["job_id"]: "546"})
+
+	printer.text(t, `{"event":"STATE_CHANGED","state":"PRINTING","job_id":"547"}`)
+
+	if held := printer.jobIDWhenPatched(t, telemetryPaths["state"]); held != "546" {
+		t.Fatalf("%s reads %s after an event that named the job as text, want 546",
+			telemetryPaths["job_id"], held)
+	}
+}
+
+// jobIDWhenPatched reads the state channel until path is patched, and answers
+// what /job/id held at that moment.
+func (h *hostile) jobIDWhenPatched(t *testing.T, path string) string {
+	t.Helper()
+
+	deadline := time.After(hostileBudget)
+
+	for {
+		select {
+		case patch, open := <-h.session.State():
+			if !open {
+				t.Fatalf("the state channel closed before %s was patched", path)
+			}
+
+			h.dialog[patch.Path] = string(patch.Value)
+
+			if patch.Path == path {
+				return h.dialogValue(telemetryPaths["job_id"])
+			}
+		case <-deadline:
+			t.Fatalf("%s was never patched; the tree stands at %v", path, h.dialogTree())
+		}
+	}
+}
+
 // TestTheMachineStateWinsOverAStaleJobStateWhileThePrintRuns is BUG-013.
 //
 // The firmware renders JOB_INFO's `state` as PRINTING only while its own device

@@ -17,8 +17,8 @@ serves.
 The other keys set how the web app looks for everybody: the name, the
 language it falls back to, its theme and its style. The name is in the browser
 tab, at the top of the sidebar, and on the local network over mDNS. A person
-can still change the theme and the style for their own browser, and the
-language for their own session.
+can still change the theme, the style and the language for their own browser,
+under Settings, Appearance.
 
 `core.dashboards.enabled` serves the home page made of cards. Off, the home
 page is the list of printers, or the printer's own page when there is only

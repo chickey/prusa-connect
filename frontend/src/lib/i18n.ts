@@ -3,9 +3,9 @@
 // The order is the one `.agents/rules/frontend-i18n.md` rule 8 sets: the
 // setting the person chose, then what the browser asks for, then the language
 // this deployment configured, then English. The setting is kept in this
-// browser's session storage and nowhere else. It is a preference and not a
-// fact about the account, so it does not belong in a request, and a person on
-// a shared machine does not leave it behind.
+// browser's local storage, as the theme and the home page are, and nowhere
+// else. It is a preference and not a fact about the account, so it does not
+// belong in a request. Automatic, under Settings, Appearance, forgets it.
 //
 // `core.frontend.default_language` sits below the browser on purpose: a
 // person whose browser asks for a language this app ships reads it in that
@@ -47,19 +47,27 @@ const SETTING = 'prusa-connect.locale';
 /** What the person chose, when this browser remembers a choice. */
 const stored = (): string | undefined => {
   try {
-    return globalThis.sessionStorage.getItem(SETTING) ?? undefined;
+    return globalThis.localStorage.getItem(SETTING) ?? undefined;
   } catch {
     // A browser with storage switched off is a browser with no setting.
     return undefined;
   }
 };
 
-/** Keeps the choice for the next page in this tab. */
+/** Keeps the choice for the next page. */
 const remember = (tag: LocaleTag): void => {
   try {
-    globalThis.sessionStorage.setItem(SETTING, tag);
+    globalThis.localStorage.setItem(SETTING, tag);
   } catch {
     // Nothing to do: the language is still set for this page.
+  }
+};
+
+const forget = (): void => {
+  try {
+    globalThis.localStorage.removeItem(SETTING);
+  } catch {
+    // Nothing to do: a setting nothing could write is not there to forget.
   }
 };
 
@@ -81,6 +89,11 @@ const asked = (preferred: readonly string[]): LocaleTag | undefined => {
 // then not applied over it.
 let decided = false;
 
+// What the browser asked for, and the server's default as last read, for a
+// person who goes back to automatic.
+let browserAsks: readonly string[] = [];
+let serverDefault: string = SOURCE_LOCALE;
+
 /**
  * Reads the catalogue in, chooses the language, and answers the tag it chose.
  * `main.ts` calls it once before the application mounts.
@@ -92,6 +105,7 @@ export const startLocale = (
     registerCatalogue(APP_NAMESPACE, language, messages);
   }
 
+  browserAsks = preferred;
   const found = asked(preferred);
   decided = found !== undefined;
 
@@ -104,16 +118,43 @@ export const startLocale = (
  * that already asked for one.
  */
 export const applyDefaultLocale = (tag: string): LocaleTag => {
+  serverDefault = tag;
   if (decided) return locale.current;
+
+  return locale.set(tag);
+};
+
+/**
+ * What PrusaSlicer, or another app that shows the page, asks for. It wins on
+ * this page and is not kept, because the app names it again each time it
+ * opens the page. A slicer switched to another language is then followed.
+ */
+export const pageLocale = (tag: string): LocaleTag => {
+  decided = true;
 
   return locale.set(tag);
 };
 
 /** What the language control does: set it, and keep it for the next page. */
 export const chooseLocale = (tag: string): LocaleTag => {
-  const chosen = locale.set(tag);
-  decided = true;
+  const chosen = pageLocale(tag);
   remember(chosen);
 
   return chosen;
+};
+
+/** The language the person chose, or `undefined` where they chose none. */
+export const chosenLocale = (): LocaleTag | undefined =>
+  localeOf(stored() ?? '');
+
+/**
+ * What Automatic does: forget the choice, and take the browser's language,
+ * else the server's default.
+ */
+export const followLocale = (): LocaleTag => {
+  forget();
+  const found = asked(browserAsks);
+  decided = found !== undefined;
+
+  return locale.set(found ?? serverDefault);
 };

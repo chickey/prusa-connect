@@ -95,8 +95,8 @@
             row.progress === null ? null : row.progress * PERCENT}
           <li class="flex flex-col gap-1 text-xs">
             <div class="flex items-baseline justify-between gap-3">
-              <ClippedName name={row.name} class="min-w-0 font-mono" />
-              <span class="shrink-0 text-muted-foreground">
+              <ClippedName name={row.name} class="flex-1 font-mono" />
+              <span class="text-end text-muted-foreground">
                 {t(STEP[row.step])}
               </span>
             </div>

@@ -33,6 +33,22 @@ export const localeOf = (tag: string): LocaleTag | undefined => {
 };
 
 /**
+ * A language named in itself, such as `Čeština` for `cs`, which is how a
+ * person finds their own in a list they cannot read yet.
+ */
+export const localeName = (tag: LocaleTag): string => {
+  try {
+    const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag);
+
+    return name === undefined
+      ? tag
+      : name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
+  } catch {
+    return tag;
+  }
+};
+
+/**
  * The first language on the list this library has a catalogue for. The list
  * is in the order the person prefers, which is what `navigator.languages`
  * holds, and English is the answer when none of them matches.

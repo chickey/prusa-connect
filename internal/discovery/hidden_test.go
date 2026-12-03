@@ -220,7 +220,7 @@ func TestHidingAnAnnouncerSwitchedOffChangesNothingOnTheNetwork(t *testing.T) {
 	t.Parallel()
 
 	over := newFakeNetwork()
-	announcer := New(Config{Enabled: false}, quiet(), NewLink(quiet(), nil))
+	announcer := New(Config{Enabled: false}, quiet(), NewLink(quiet(), nil, ""))
 	announcer.open = over.open
 
 	announcer.Start(t.Context(), 8080)
@@ -272,7 +272,7 @@ func TestAnAnnouncerThatAnnouncesNothingDescribesNothing(t *testing.T) {
 	off := New(
 		Config{Enabled: false, Services: []string{linkService}, Instance: "Desk"},
 		quiet(),
-		NewLink(quiet(), nil),
+		NewLink(quiet(), nil, ""),
 	)
 	require.Equal(t, Description{}, off.Describe(), "a switched-off announcer named a host nobody hears")
 }

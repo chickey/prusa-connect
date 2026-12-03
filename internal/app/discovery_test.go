@@ -192,7 +192,7 @@ func TestAHiddenServerStillListsThePrintersItHears(t *testing.T) {
 		Services: []string{config.ServicePrusaConnect},
 		Instance: instance,
 		Version:  "test",
-	}, discard(), discovery.NewLink(discard(), nil))
+	}, discard(), discovery.NewLink(discard(), nil, ""))
 
 	other.Start(t.Context(), 18099)
 	t.Cleanup(func() { other.Stop(context.WithoutCancel(t.Context())) })
@@ -210,7 +210,7 @@ func TestAHiddenServerStillListsThePrintersItHears(t *testing.T) {
 func TestAHiddenServerListensWithoutAsking(t *testing.T) {
 	t.Parallel()
 
-	link := discovery.NewLink(discard(), nil)
+	link := discovery.NewLink(discard(), nil, "")
 	announcer := discovery.New(discovery.Config{}, discard(), link)
 	listener := discovery.NewListener(discovery.ListenerConfig{}, discard(), link)
 	store := &storedHidden{hidden: true, recorded: true}

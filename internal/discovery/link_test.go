@@ -107,7 +107,7 @@ func (f *fakeLinkSource) link() *Link {
 }
 
 func (f *fakeLinkSource) linkWith(logger *slog.Logger, dropped counter) *Link {
-	link := NewLink(logger, dropped)
+	link := NewLink(logger, dropped, "")
 	link.open = func() (sockets, error) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

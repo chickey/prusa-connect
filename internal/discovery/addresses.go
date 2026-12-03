@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -37,7 +38,7 @@ type announcedInterface struct {
 // announce writes the startup lines: one naming every address that went out,
 // and inside a container one more saying the address reaches nobody.
 func (a *Announcer) announce(ctx context.Context, port int) {
-	interfaces := announcedInterfaces()
+	interfaces := a.listed()
 
 	// host_records says who answers for the host name, so an operator reading
 	// why a client finds the service and not the address knows where to look.
@@ -139,6 +140,40 @@ func announcedInterfaces() []announcedInterface {
 	}
 
 	return out
+}
+
+// boundAddr is the address the API listener binds, read from its host:port.
+// It is invalid when the listener takes every address, which an empty host,
+// 0.0.0.0 and :: do, or when the host is a name rather than an address.
+func boundAddr(listen string) netip.Addr {
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return netip.Addr{}
+	}
+
+	addr, err := netip.ParseAddr(host)
+	if err != nil || addr.IsUnspecified() {
+		return netip.Addr{}
+	}
+
+	return addr.WithZone("").Unmap()
+}
+
+// boundTo is the interface that holds the bound address, carrying that address
+// alone, because a client sent to any other address finds no listener. An
+// invalid address, or one no interface holds, keeps every interface: a server
+// bound to loopback behind a reverse proxy still has to hear the printers.
+func boundTo(interfaces []announcedInterface, bound netip.Addr) []announcedInterface {
+	for _, one := range interfaces {
+		if at := slices.Index(one.addresses, bound); bound.IsValid() && at >= 0 {
+			one.addresses = []netip.Addr{bound}
+			one.prefixes = []netip.Prefix{one.prefixes[at]}
+
+			return []announcedInterface{one}
+		}
+	}
+
+	return interfaces
 }
 
 // hostAddress reports whether another machine can open this address. A

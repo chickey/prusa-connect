@@ -1526,7 +1526,7 @@ export interface operations {
     "list-materials": {
         parameters: {
             query?: {
-                /** @description Text the name, brand, type or abbreviation contains. */
+                /** @description Words separated by spaces. A material matches when each word is in its name, brand, type or abbreviation. Only the first 10 distinct words are matched. */
                 q?: string;
                 /** @description A brand slug from /catalogue/brands. */
                 brand?: string;

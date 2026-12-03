@@ -350,6 +350,21 @@
             {#if camera.problem}<p class="text-sm text-destructive">
                 {camera.problem}
               </p>{/if}
+            {#if store.orphaned(camera.name)}
+              <div
+                class="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-sm"
+                data-part="orphaned"
+              >
+                <p class="text-muted-foreground">{t('buddy3d.orphaned')}</p>
+                {#if store.mayConfigure}<Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={store.busy}
+                    onclick={() => void store.forget(camera.name)}
+                    >{t('buddy3d.forget')}</Button
+                  >{/if}
+              </div>
+            {/if}
           </div>
         </section>
       {/each}

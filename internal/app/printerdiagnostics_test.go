@@ -28,7 +28,7 @@ import (
 //
 // Go ignores tls.Config.CipherSuites under TLS 1.3, so a printer listener with
 // no ceiling negotiates 1.3 with a suite the firmware has never heard of, while
-// the startup line and the documentation both name one 1.2 suite.
+// the startup line and the documentation both name the two 1.2 suites.
 func TestAClientThatConstrainsNothingGetsTheProfileTheFirmwareSpeaks(t *testing.T) {
 	t.Parallel()
 
@@ -53,8 +53,8 @@ func TestAClientThatConstrainsNothingGetsTheProfileTheFirmwareSpeaks(t *testing.
 	require.Equal(t, uint16(tls.VersionTLS12), state.Version,
 		"a client that offered everything negotiated %s, so the printer listener has no ceiling and "+
 			"the profile it advertises is not the profile it serves", versionName(state.Version))
-	require.Equal(t, firmwareSuite, state.CipherSuite,
-		"a client that offered everything negotiated %s, not the one suite the firmware offers",
+	require.Contains(t, firmwareSuites(), state.CipherSuite,
+		"a client that offered everything negotiated %s, which no firmware offers",
 		tls.CipherSuiteName(state.CipherSuite))
 }
 

@@ -239,7 +239,7 @@ a client can tell a set it cached from the one in force.
 ## A printer sends something unreadable
 
 The frame goes and the connection stays. `Session.refuse`
-(`internal/connector/xbuddy/inbound.go:446`) counts it and logs it at warn.
+(`internal/connector/xbuddy/inbound.go:469`) counts it and logs it at warn.
 
 A printer runs firmware this build does not control, so an unreadable frame is
 a key or a shape nobody here has seen rather than an attack. Hanging up on it
@@ -252,17 +252,17 @@ does not carry.
 
 Only the first refusal on a connection is logged and the rest are counted, with
 the total written once as the connection ends
-(`summariseRefusals`, `internal/connector/xbuddy/inbound.go:467`). A firmware
+(`summariseRefusals`, `internal/connector/xbuddy/inbound.go:484`). A firmware
 speaking something else refuses every frame, and one record each is an
 operator's disk spent saying the same sentence.
 
-`Refused()` (`internal/connector/xbuddy/session.go:1081`) is the counter, and it
+`Refused()` (`internal/connector/xbuddy/session.go:1082`) is the counter, and it
 is what separates a deliberate drop from a silent one. A printer that is
 connected, is counting up there and is reporting no telemetry is one whose
 frames are all being refused, and no other observation separates that from a
 printer with nothing to say.
 
-`Dropped()` (`internal/connector/xbuddy/session.go:1061`) is the other counter:
+`Dropped()` (`internal/connector/xbuddy/session.go:1062`) is the other counter:
 state patches discarded because the host was not reading them. A dialog is never
 among them, because each dialog path holds a slot the backlog cannot evict, so
 this number counts the paths a later frame repeats and nothing else. Both are
@@ -333,7 +333,7 @@ silently left an allowlist unset is a permission the operator thinks they set.
 
 Two things are warned about rather than refused. A printer certificate carrying
 an IP address with no matching DNS name is only wrong for the printers
-configured by that address (`internal/connector/xbuddy/listener.go:338`). A
+configured by that address (`internal/connector/xbuddy/listener.go:414`). A
 `core.principal` that holds no grant is a graph written for somebody else, and
 saying so at startup is the difference between a server that looks broken and
 one that says which key to put back (`internal/app/app.go:412`).

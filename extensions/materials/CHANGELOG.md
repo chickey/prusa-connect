@@ -7,6 +7,12 @@ Write the entry in the same change as the code. One bullet per behaviour a
 person outside this repository can observe: a route, a setting, a screen, a
 refusal. Name the route and the setting key, never a function or a file.
 
+## 0.3.1 - 2026-12-03
+
+### Fixed
+
+- Material search now finds a material when your words match different fields, such as the brand and a word of the name. Each word of a search on the Materials page or in a material picker is matched on its own against the name, brand, type and abbreviation. Only the first 10 distinct words are matched.
+
 ## 0.3.0 - 2026-11-28
 
 ### Added

@@ -345,6 +345,10 @@ func awaitBlockRequest(t *testing.T, messages <-chan observed) map[string]any {
 			return message.payload
 		}
 
+		if volunteered(message.payload) {
+			continue
+		}
+
 		if event, ok := message.payload["event"]; ok {
 			t.Fatalf("waiting for a block request, got %v", event)
 		}

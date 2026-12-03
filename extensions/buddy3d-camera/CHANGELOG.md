@@ -4,6 +4,28 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.10.3 - 2026-12-03
+
+### Fixed
+
+- Each download of `local_cfg.tar` makes a new token, so the camera has 15 minutes from the download. Before, the file carried the token made when the camera was first paired. A token whose time had run out, or one kept from a camera removed under the same name, could not pair the camera. The only way out was a name never used before.
+- The extension's page marks a pairing whose camera was removed from its printer, and a person who may add cameras can forget it there. The core does not tell the module when it removes a camera, so the pairing stayed listed as assigned with no way to remove it.
+
+## 0.10.2 - 2026-12-03
+
+### Added
+
+- The camera overlay, the How to and Buddy3D cameras pages and the names of the two settings show in Czech when the page is in Czech. The tab names, the setting descriptions and the camera type come from `module.yaml` and stay in English.
+
+## 0.10.1 - 2026-12-02
+
+### Fixed
+
+- The speaker volume slider is blue in the speaker button's popover and in the Device tab of the settings. The Device tab drew it orange.
+- Take a picture says that the picture was asked for. The new picture comes a moment later, and before nothing showed that the click was taken.
+- Restart says that the camera is restarting, shows Restarting until it is connected again, and then says that it is back. If it is not back within three minutes, it says to check the camera's power and Wi-Fi.
+- A camera that is not paired yet says so over its picture, with a button that pairs it and opens its setup. A paired camera that has not connected yet says to put local_cfg.tar on its microSD card. Before, nothing over an empty picture led to the pairing.
+
 ## 0.10.0 - 2026-12-02
 
 ### Added

@@ -177,8 +177,11 @@ build writes. Replace it with the published image at the release you deploy, on 
 on the init container:
 
 ```yaml
-image: ghcr.io/prusa3d/prusa-connect:0.2.0
+image: ghcr.io/prusa3d/prusa-connect:<version>
 ```
+
+Put a version from the [releases page](https://github.com/prusa3d/prusa-connect/releases) in place
+of `<version>`: the release's tag without its leading `v`.
 
 The image is published for `linux/amd64` and `linux/arm64`, so a node of either kind pulls it with
 no credential. `GET /api/v1/health` on the pod names the version.
@@ -189,8 +192,8 @@ A cluster that cannot reach `ghcr.io` takes an image you build, as
 and name it in the Deployment. `registry.example.com` stands for yours:
 
 ```bash
-docker tag prusa-connect:0.2.0 registry.example.com/prusa-connect:0.2.0
-docker push registry.example.com/prusa-connect:0.2.0
+docker tag prusa-connect:<version> registry.example.com/prusa-connect:<version>
+docker push registry.example.com/prusa-connect:<version>
 ```
 
 ## Troubleshooting

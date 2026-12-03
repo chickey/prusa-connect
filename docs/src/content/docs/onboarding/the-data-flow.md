@@ -86,7 +86,7 @@ table is `internal/connector/xbuddy/inbound.go:49`. A key that table does not
 carry is not emitted, because inventing a path in a driver would put a second
 copy of the state vocabulary there. A frame the dialect cannot read at all is
 dropped and counted (`Session.refuse`,
-`internal/connector/xbuddy/inbound.go:446`) rather than hung up on.
+`internal/connector/xbuddy/inbound.go:469`) rather than hung up on.
 
 **[4]** is the one place backpressure is decided, and it decides by asking
 whether the printer will say the thing again. Telemetry is a repeating snapshot,

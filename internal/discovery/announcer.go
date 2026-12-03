@@ -136,6 +136,9 @@ type Announcer struct {
 	delay  func(least, most time.Duration) time.Duration
 	// muted says nothing the link sends leaves this machine. Nil reads as no.
 	muted func() bool
+	// listed is the interfaces the link announces on, read from the machine
+	// now, so the startup line and Describe name what the link joins.
+	listed func() []announcedInterface
 
 	mu       sync.Mutex
 	state    string
@@ -177,6 +180,7 @@ func New(config Config, logger *slog.Logger, link *Link) *Announcer {
 		filter:  newLinkFilter(interfacePrefixes),
 		delay:   randomDelay,
 		muted:   link.muted,
+		listed:  link.list,
 		state:   StateOff,
 		changed: make(chan struct{}),
 		poke:    make(chan struct{}, 1),
@@ -251,7 +255,7 @@ func (a *Announcer) Describe() Description {
 		return Description{}
 	}
 
-	interfaces := announcedInterfaces()
+	interfaces := a.listed()
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

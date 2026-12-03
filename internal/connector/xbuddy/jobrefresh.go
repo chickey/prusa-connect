@@ -386,11 +386,11 @@ func (s *Session) jobStateHoldsAnEnd() bool {
 // noteJobID records the job number the machine named, so that a later
 // SEND_JOB_INFO can name it too, and asks for a refresh when the number moved.
 //
-// A new job number is the strongest statement a telemetry frame makes about the
-// print: the machine has a different print on the bed from the one the state
-// tree describes. It also closes the window at the start of a print. The state
-// change to PRINTING arrives before the first frame that carries a job number,
-// so the refresh that change asks for has no print to name yet, and without
+// A new job number is the strongest statement a frame makes about the print:
+// the machine has a different print on the bed from the one the state tree
+// describes. It also closes the window at the start of a print on a machine
+// that names the number only in telemetry. There the state change to PRINTING
+// arrives first, the refresh it asks for has no print to name yet, and without
 // this the file would not reach the tree until the machine's state moved again.
 //
 // A number the machine has not used before also retires the word the previous

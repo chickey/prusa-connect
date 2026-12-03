@@ -3,9 +3,13 @@
 // and the first language, so a wrong fallback is a page a person watches
 // change under them.
 import { flushSync } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppSettings, UI_DEFAULTS } from './app-settings.svelte';
+import {
+  AppSettings,
+  READ_TIMEOUT_MS,
+  UI_DEFAULTS,
+} from './app-settings.svelte';
 import type { AppSettingsClient, UiSettings } from './services/app-settings';
 import { StubApiError } from './stubs';
 
@@ -193,6 +197,32 @@ describe('one flight', () => {
 });
 
 describe('a server that cannot answer', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // The first screen waits for the read, so a server that never answers
+  // would leave it blank.
+  it('gives up on a server that does not answer in time, and draws the defaults', async () => {
+    const deadline = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(AbortSignal.abort());
+    const settings = new AppSettings({
+      getUiSettings: (_params, signal) =>
+        new Promise((_resolve, reject) => {
+          if (signal?.aborted === true) reject(signal.reason as Error);
+        }),
+    });
+
+    await settings.read();
+    flushSync();
+
+    expect(deadline).toHaveBeenCalledWith(READ_TIMEOUT_MS);
+    expect(settings.asked).toBe(true);
+    expect(settings.error).toBeInstanceOf(Error);
+    expect(settings.defaultLanguage).toBe(UI_DEFAULTS.defaultLanguage);
+  });
+
   it('answers the question too, keeps the fault, and draws the defaults', async () => {
     const settings = new AppSettings(refusing());
 

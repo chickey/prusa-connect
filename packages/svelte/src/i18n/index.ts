@@ -28,6 +28,7 @@ export {
   CORE_NAMESPACE,
   locale,
   type LocaleTag,
+  localeName,
   LOCALES,
   localeOf,
   pickLocale,

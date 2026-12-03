@@ -155,6 +155,8 @@ of its own, so the run needs no network.
 - Search folds case for ASCII letters only on SQLite, whose `lower()` knows no
   more. `Prusament PLA` matches `prusament pla`, and `Šedá` matches `Šedá`,
   but `Ž` does not match `ž`. Postgres folds the whole alphabet.
+- A search matches its first 10 distinct words. A word past the tenth is left
+  out without an error, and a word said again counts once.
 - Every request and response body is at most 1 MiB. The exception is the
   body of `POST /catalogue/upload`, which the host writes to disk up to the
   limit the operator approved. A list answers at most

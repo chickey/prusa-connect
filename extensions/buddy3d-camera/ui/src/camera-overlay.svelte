@@ -26,6 +26,7 @@
     PopoverTrigger,
     PopoverContent,
     DetailTabs,
+    toast,
   } from '@prusa/connect-ui/primitives';
   import { onDestroy, tick } from 'svelte';
   import { CameraSettingsPanel, cameraTools } from '@prusa/connect-ui/shell';
@@ -102,14 +103,40 @@
   const controls = $derived(
     paired?.connected === true && store.mayOperate(camera),
   );
+  // The button stays while the camera restarts, disabled, so the person sees
+  // the restart where they asked for it.
   const restarts = $derived(
-    controls && paired?.features?.includes('CameraReboot') === true,
+    (controls || store.restarting(camera)) &&
+      paired?.features?.includes('CameraReboot') === true,
   );
 
   const offer = $derived(
     paired === undefined && store.mayConfigure && store.isMine(camera),
   );
   const problem = $derived(store.problemFor === camera ? store.problem : '');
+  // A camera added a moment ago is not paired, and a paired one waits for
+  // the file on its card. Both say so over the picture, with the way on.
+  const unpaired = $derived(
+    offer || (paired !== undefined && !paired.bound),
+  );
+
+  // The camera answers a picture with a frame later, so the person hears
+  // the request went out.
+  const takePicture = async (): Promise<void> => {
+    if (await store.snapshot(camera))
+      toast.success(t('buddy3d.snapshotRequested'));
+  };
+  const restart = async (): Promise<void> => {
+    const back = await store.restart(camera, () =>
+      toast.info(t('buddy3d.restartSent')),
+    );
+    if (back === true) toast.success(t('buddy3d.restartDone'));
+    else if (back === false) toast.warning(t('buddy3d.restartLost'));
+  };
+  const pair = async (): Promise<void> => {
+    if (offer && (await store.setUp(camera)) === undefined) return;
+    await openSettings('image');
+  };
 
   let setWifi = $state<boolean>(false);
   let ssid = $state('');
@@ -124,9 +151,13 @@
   // The camera reads everything from one local_cfg.tar on its SD card: where
   // to send, the certificate, the Wi-Fi and the token. The archive is made
   // here, so the Wi-Fi password never reaches the server. With no Wi-Fi or
-  // time server named, the camera keeps its own.
+  // time server named, the camera keeps its own. Each download pairs again
+  // under a new token, so the 15 minutes start now. The token shown may be
+  // one whose time ran out, or one kept from a camera removed under the
+  // same name.
   const saveLocalCfg = async (): Promise<void> => {
-    if (paired?.token === undefined) return;
+    const token = await store.setUp(camera);
+    if (token === undefined) return;
     const srvCfg = store.status?.srv_cfg ?? '';
     const archive = tar([
       {
@@ -139,8 +170,8 @@
       {
         name: 'sdcard_cfg.txt',
         text: setWifi
-          ? sdcardCfg(ssid.trim(), password, paired.token)
-          : sdcardCfg('', '', paired.token),
+          ? sdcardCfg(ssid.trim(), password, token)
+          : sdcardCfg('', '', token),
       },
     ]);
     saveFile('local_cfg.tar', archive, 'application/x-tar');
@@ -296,7 +327,7 @@
           class="min-h-touch-target min-w-touch-target camera-glass"
           label={t('buddy3d.snapshot')}
           disabled={store.busy || !paired.connected}
-          onclick={() => void store.snapshot(camera)}
+          onclick={() => void takePicture()}
           ><CameraIcon class="size-5" aria-hidden="true" /></Button
         >{/if}
     </span>{#snippet failed()}<span role="status" class="text-xs"
@@ -308,6 +339,14 @@
 <span class="contents" {@attach registerProblems}>
   {#if paired !== undefined || offer}
     {#if tools?.overview}
+      {#if unpaired}
+        <p
+          data-part="buddy3d-pairing"
+          class="absolute start-1/2 top-1/2 max-w-xs -translate-1/2 rounded-sm camera-glass px-3 py-2 text-center text-xs rtl:translate-x-1/2"
+        >
+          {t(offer ? 'buddy3d.notPairedShort' : 'buddy3d.notSetUpShort')}
+        </p>
+      {/if}
       {#if timelapseRunning}
         <div
           data-part="camera-overview-status"
@@ -552,6 +591,17 @@
             class="pointer-events-auto absolute start-3 end-3 top-16 bg-background/95"
             ><AlertDescription>{problem}</AlertDescription></Alert
           >{/if}
+        {#if unpaired && !settingsOpen}
+          <div
+            data-part="buddy3d-pairing"
+            class="pointer-events-auto absolute start-1/2 top-1/2 flex max-w-sm -translate-1/2 flex-col items-center gap-3 rounded-md camera-glass p-4 text-center rtl:translate-x-1/2"
+          >
+            <p>{t(offer ? 'buddy3d.notPaired' : 'buddy3d.notSetUp')}</p>
+            <Button size="md" disabled={store.busy} onclick={() => void pair()}
+              >{t(offer ? 'buddy3d.setUp' : 'buddy3d.finishSetUp')}</Button
+            >
+          </div>
+        {/if}
         <div
           class="camera-actions pointer-events-auto absolute start-2 bottom-3 flex items-center gap-2"
         >
@@ -608,11 +658,14 @@ ${t('buddy3d.lastFrame', { when: lastFrame })}`}
             <div
               class="flex flex-wrap items-center justify-between gap-2 text-sm"
             >
-              <Badge variant={paired.connected ? 'success' : 'secondary'}
-                >{paired.connected
-                  ? t('buddy3d.connected')
-                  : t('buddy3d.offline')}</Badge
-              >
+              {#if store.restarting(camera)}<Badge variant="secondary"
+                  >{t('buddy3d.restarting')}</Badge
+                >{:else}<Badge
+                  variant={paired.connected ? 'success' : 'secondary'}
+                  >{paired.connected
+                    ? t('buddy3d.connected')
+                    : t('buddy3d.offline')}</Badge
+                >{/if}
               <span
                 class="flex items-center gap-1 text-muted-foreground"
                 aria-label={sdLabel}
@@ -637,7 +690,7 @@ ${t('buddy3d.lastFrame', { when: lastFrame })}`}
                   <Button
                     size="md"
                     disabled={store.busy || !paired.connected}
-                    onclick={() => void store.snapshot(camera)}
+                    onclick={() => void takePicture()}
                     ><CameraIcon class="size-4" aria-hidden="true" />{t(
                       'buddy3d.snapshot',
                     )}</Button
@@ -680,15 +733,19 @@ ${t('buddy3d.lastFrame', { when: lastFrame })}`}
                           description={t('buddy3d.restartSaid')}
                           confirmLabel={t('buddy3d.restart')}
                           variant="confirm"
-                          onConfirm={() =>
-                            void store.control(camera, { restart: true })}
+                          onConfirm={() => void restart()}
                         >
                           {#snippet trigger({ props })}<Button
                               {...props}
                               variant="secondary"
                               size="md"
-                              disabled={store.busy}
-                              >{t('buddy3d.restart')}</Button
+                              disabled={store.busy ||
+                                store.restarting(camera)}
+                              >{t(
+                                store.restarting(camera)
+                                  ? 'buddy3d.restarting'
+                                  : 'buddy3d.restart',
+                              )}</Button
                             >{/snippet}
                         </ConfirmDialog>
                       {/if}
@@ -785,7 +842,8 @@ ${t('buddy3d.lastFrame', { when: lastFrame })}`}
                     size="sm"
                     disabled={(setWifi && ssid.trim() === '') ||
                       !store.status?.srv_cfg ||
-                      badTimeServer}
+                      badTimeServer ||
+                      store.busy}
                     onclick={() => void saveLocalCfg()}
                   >
                     {t('buddy3d.saveLocalCfg')}

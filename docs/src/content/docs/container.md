@@ -42,14 +42,20 @@ signature. Use either name.
 | `0.2` | the newest `0.2.x` release |
 | `0` | the newest `0.x.x` release |
 | `latest` | the newest release |
+| `beta` | the newest prerelease, such as `0.2.0-beta.1` or `0.2.0-rc.1` |
 
-A prerelease, such as `0.2.0-beta.1`, gets only its own tag. Name an exact version, so the server
-changes only when you change the version.
+A prerelease gets its own tag and moves `beta`, never `0.2`, `0` or `latest`. Those appear with the
+first stable release. A stable release leaves `beta` where it is, so `beta` can be older than
+`latest`. Name an exact version, so the server changes only when you change the version.
+
+The examples on this page write `<version>`. Put a version from the
+[releases page](https://github.com/prusa3d/prusa-connect/releases) in its place: the release's
+tag without its leading `v`, in the image tag and in the address of `config.yaml` alike.
 
 Download the image with the version of the release you install:
 
 ```bash
-docker pull ghcr.io/prusa3d/prusa-connect:0.2.0
+docker pull ghcr.io/prusa3d/prusa-connect:<version>
 ```
 
 ### Start it with Docker Compose
@@ -60,14 +66,14 @@ folder, download the release's `config.yaml` into it, and save the example below
 
 ```bash
 mkdir prusa-connect && cd prusa-connect
-curl -fLO https://github.com/prusa3d/prusa-connect/releases/download/v0.2.0/config.yaml
+curl -fLO https://github.com/prusa3d/prusa-connect/releases/download/v<version>/config.yaml
 ```
 
 ```yaml
 services:
   prusa-connect:
     # An exact version. Change it here to upgrade.
-    image: ghcr.io/prusa3d/prusa-connect:0.2.0
+    image: ghcr.io/prusa3d/prusa-connect:<version>
     container_name: prusa_connect
     restart: unless-stopped
     ports:
@@ -131,6 +137,32 @@ rest of this page and on
 [Upgrade, back up and uninstall](./upgrade-back-up-and-uninstall.md#upgrade-in-docker) work for
 both. A server you built before keeps its data when you move to the published image.
 
+### When config.yaml is not readable
+
+The container runs as uid `10001` and gid `10001` and reads `config.yaml` through the mount, so
+the file has to be readable by that user. A file readable only by its owner, as a NAS can save it,
+stops the server at start, and `docker compose logs` shows:
+
+```text
+prusa-connect core: config: invalid configuration: read config/config.yaml: open config/config.yaml: permission denied
+```
+
+Make the file readable to other users:
+
+```bash
+chmod 644 config.yaml
+```
+
+Once the file holds a password, such as the one in `persistence.postgres.dsn`, give it to the
+container's group instead. You can still edit it, and other accounts on the host cannot read it:
+
+```bash
+sudo chgrp 10001 config.yaml && chmod 640 config.yaml
+```
+
+Under rootless Docker the container's group is a different group on the host, so use `chmod 644`
+there, and keep other accounts out of the folder with `chmod 700` on it.
+
 ### Verify the image signature
 
 Every image is signed with [cosign](https://docs.sigstore.dev/), with no key of its own. The
@@ -139,7 +171,7 @@ is published from its tag. A release that was out before images were published, 
 `0.1.0-beta.1`, was published later from `main`. With cosign installed:
 
 ```bash
-cosign verify ghcr.io/prusa3d/prusa-connect:0.2.0 \
+cosign verify ghcr.io/prusa3d/prusa-connect:<version> \
   --certificate-identity-regexp '^https://github\.com/prusa3d/prusa-connect/\.github/workflows/container-image\.yml@refs/(tags/v.+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -363,12 +395,16 @@ that file's absolute path, such as `/config/config.d/accounts.json`.
 
 ### Credentials arrive as mounted files
 
-A key that needs a credential holds a path to it, never the credential. `core.api.tls.certificate`,
-`core.api.tls.key` and `core.authz.database` are all filenames, and the core has no key that holds
-a secret value.
+A certificate, a key and the account file are filenames: `core.api.tls.certificate`,
+`core.api.tls.key` and `core.authz.database` each hold a path, never the credential. A few keys
+carry a secret in the value instead: `core.auth.client_secret` and the Postgres connection strings
+`persistence.postgres.dsn`, `persistence.postgres.module_admin_dsn`, `core.upgrade.rehearsal_dsn`
+and a module's `service.database.dsn`. Keep a `config.yaml` that sets one of them away from other
+accounts on the host, as [When config.yaml is not readable](#when-configyaml-is-not-readable)
+shows.
 
-That is what makes a hosted tenant work. Mount a Kubernetes Secret as a volume and point the key at
-a file inside it:
+A key that holds a path is what makes a hosted tenant work. Mount a Kubernetes Secret as a volume
+and point the key at a file inside it:
 
 ```yaml
 volumes:
@@ -613,6 +649,7 @@ on a single-board host once a real workload has been measured.
 | `x509: certificate signed by unknown authority` in the marketplace or sign-in message | an image with no CA bundle. Copy in `/etc/ssl/certs/ca-certificates.crt`, as `docker/server/Dockerfile` does |
 | `listen tcp 0.0.0.0:80: bind: permission denied` | Runtime keeps the traditional privileged range; see [Port 80 without capabilities](#port-80-without-capabilities) |
 | `exec /prusa_connect: operation not permitted` | A file capability was added to the binary and falls outside the bounding set |
+| `read config/config.yaml: open config/config.yaml: permission denied` | `config.yaml` not readable by uid `10001`; see [When config.yaml is not readable](#when-configyaml-is-not-readable) |
 | `permission denied` opening a file under `/storage` | Bind mount not chowned to `10001:10001` |
 | `read-only file system` | A write path with no volume; add one |
 | Container stuck `starting` past 30s | Readiness is false. `curl /api/v1/readiness` and read `blocked` |

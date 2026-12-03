@@ -99,6 +99,18 @@ func matchPrint(latest latestPrint, known bool, facts jobFacts, quiet bool, mint
 	}
 }
 
+// halfWritten reports whether a reading names a number the device has not
+// printed under last while the machine says no print is on the bed.
+//
+// A number on an idle machine names no print of its own. It is either the 0
+// a machine may report between prints, or a print that starts: the new number
+// and PRINTING arrive as two patches, and a flush can read the tree between
+// them. Matched, that reading would open a print and end it at once, and the
+// PRINTING after it would open a second one.
+func halfWritten(latest latestPrint, known bool, facts jobFacts) bool {
+	return quietState(facts.printerState) && (!known || facts.machineID != latest.number)
+}
+
 // storedLatestPrint is a device's latest print as the store holds it, with the
 // device's last record deciding whether it was seen idle after the print ended
 // and when the machine was last heard from.
@@ -260,9 +272,10 @@ func (d *devices) identifyPrints(changed []changedRecord) []abandonedPrint {
 
 		latest, known := d.prints.get(device)
 
-		if !taken.job.held() {
-			// A reading with no job number names no print. A take that saw the
-			// machine idle or ready still counts for a print that has ended.
+		if !taken.job.held() || halfWritten(latest, known, taken.job) {
+			// A reading with no job number names no print, and neither does a
+			// half-written one. A take that saw the machine idle or ready still
+			// counts for a print that has ended.
 			if known && latest.ended && !latest.quiet && taken.quiet {
 				latest.quiet = true
 				d.prints.put(device, latest)

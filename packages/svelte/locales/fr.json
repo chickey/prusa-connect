@@ -24,7 +24,6 @@
   "printerDetailFiles.reading.elapsed": "{seconds} jusqu'ici",
   "printerDetailFiles.reading.note": "L'imprimante lit ce dossier. Cela peut prendre un moment.",
   "printerDetailFiles.replace.confirm": "Remplacer",
-  "printerDetailFiles.replace.note": "Le fichier de l’imprimante est supprimé et celui-ci est envoyé à sa place.",
   "printerDetailFiles.replace.title": "Un fichier nommé {name} est déjà sur cette imprimante. Que faut-il faire ?",
   "printerDetailFiles.refresh": "Relire le dossier",
   "printerDetailFiles.retry": "Réessayer",

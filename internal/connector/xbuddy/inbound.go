@@ -248,6 +248,18 @@ func (s *Session) dispatchEvent(ctx context.Context, current *link, message inbo
 	s.logEvent(ctx, message.event, carried, id)
 
 	s.observe(message)
+	// The job number on the envelope goes in before anything else the event
+	// writes. A print starts with an event that names the new number before
+	// any telemetry frame does: a STATE_CHANGED that says PRINTING, or a
+	// JOB_INFO that names the new file. Written after them, the tree would
+	// hold the new print under the number of the print before.
+	//
+	// The firmware puts the number on every event but ACCEPTED and REJECTED
+	// while the machine holds a print. A value that is not a whole number above
+	// zero names no print, and it costs only itself: the event is still read.
+	if id, whole := wholeNumber(message.fields["job_id"]); whole && id > 0 {
+		s.reportJobID(int64(id))
+	}
 	s.noteJob(message.event)
 	s.noteCancelableObjects(message)
 	// Every event carries the machine's state on the envelope, so an event is
@@ -396,11 +408,7 @@ func (s *Session) noteJob(reported printerEvent) {
 	}
 
 	if frame.JobID != nil {
-		s.noteJobID(*frame.JobID)
-		s.report(connectorapi.StatePatch{
-			Path:  telemetryPaths["job_id"],
-			Value: json.RawMessage(strconv.FormatInt(*frame.JobID, 10)),
-		})
+		s.reportJobID(*frame.JobID)
 	}
 
 	// A JOB_INFO answered after the print ended carries IDLE, because the
@@ -412,6 +420,15 @@ func (s *Session) noteJob(reported printerEvent) {
 
 	s.reportText(jobPathPath, frame.Path)
 	s.reportText(jobDisplayPath, cmp.Or(frame.DisplayName, frame.Display))
+}
+
+// reportJobID notes and reports a job number an event carried.
+func (s *Session) reportJobID(id int64) {
+	s.noteJobID(id)
+	s.report(connectorapi.StatePatch{
+		Path:  telemetryPaths["job_id"],
+		Value: json.RawMessage(strconv.FormatInt(id, 10)),
+	})
 }
 
 // reportText patches one path with a string the machine reported, and reports

@@ -168,7 +168,7 @@ func fakeAnnouncer(over *fakeNetwork) *Announcer {
 		Services: []string{linkService, connectService},
 		Instance: "Desk",
 		Version:  "1.2.3",
-	}, quiet(), NewLink(quiet(), nil))
+	}, quiet(), NewLink(quiet(), nil, ""))
 	announcer.base = "desk"
 	announcer.open = over.open
 	announcer.filter = newLinkFilter(workshopLink)

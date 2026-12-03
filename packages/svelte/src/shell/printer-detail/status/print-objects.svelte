@@ -5,7 +5,7 @@
   import { formatNumber, t } from '../../../i18n';
   import { Badge, Button, ConfirmDialog } from '../../../primitives';
   import type { CommandPort, TelemetrySource } from '../types';
-  import { type DrawnObject, drawnObjects } from './print-objects';
+  import { croppedView, type DrawnObject, drawnObjects } from './print-objects';
   import type { PrinterOutlines } from './types';
 
   const CANCEL_VERB = 'core.command.cancel_object';
@@ -44,8 +44,12 @@
     ),
   );
   const drawn = $derived(objects.some((object) => object.points !== undefined));
-  // The bed is in millimetres, so the number is sized to the bed, not the theme.
-  const labelSize = $derived((bed?.x_mm ?? 0) / 25);
+  // A few small objects fill the drawing instead of a corner of the bed.
+  const view = $derived(
+    bed === undefined ? undefined : croppedView(objects, bed),
+  );
+  // The view is in millimetres, so the number is sized to it, not the theme.
+  const labelSize = $derived((view?.width ?? 0) / 25);
 
   const cancellable = $derived(
     projectCommand(CANCEL_VERB, {
@@ -100,15 +104,16 @@
   });
 </script>
 
-{#if objects.length > 0}
+<!-- One object needs no choice: cancelling it is cancelling the print. -->
+{#if objects.length > 1}
   <div class="flex flex-col gap-4">
     <span class="text-xs font-medium text-muted-foreground">
       {t('printerDetailStatus.objects.label')}
     </span>
     <div class="flex flex-col gap-6 @2xl/now:flex-row">
-      {#if drawn && bed !== undefined}
+      {#if drawn && view !== undefined}
         <svg
-          viewBox="0 0 {bed.x_mm} {bed.y_mm}"
+          viewBox="{view.x} {view.y} {view.width} {view.height}"
           role="group"
           aria-label={t('printerDetailStatus.objects.bed')}
           class="rounded-card w-full max-w-md shrink-0 self-start border border-border bg-muted"

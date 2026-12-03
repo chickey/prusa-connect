@@ -48,6 +48,30 @@ id.
 Keep `core.discovery.services` at its default unless a guide tells you
 otherwise.
 
+## Which network the server announces on {#which-network}
+
+With the default `core.api.addr`, `:8080`, the API answers on every address of
+the machine. The server then announces itself, and listens for printers, on
+every network the machine is on that can carry mDNS. A VPN tunnel and the
+networks Docker makes for its containers are left out.
+
+When `core.api.addr` names one address, such as `192.168.1.20:8080`, the API
+answers only there. The server then announces itself and listens for printers
+only on the network that holds that address, and the record carries that one
+address. A host name in `core.api.addr` does not narrow it. Neither does an
+address on a VPN tunnel or a Docker network, which discovery skips, or one no
+network holds, such as `127.0.0.1` behind a reverse proxy. The server then
+announces on every network. The startup line names every address the server
+announces.
+
+On a machine where Avahi or mDNSResponder already answers for the host name, a
+server bound to one address announces as `<hostname>-2.local`. That responder
+also publishes the link-local IPv6 address, which the server leaves out, so the
+two disagree about the name. The `-2` name resolves to the bound address only,
+and this is expected. `core.discovery.host_records: system` keeps the plain
+name, but hands it the responder's full address list, link-local included. That
+brings back addresses with no listener.
+
 ## When the system already answers for the host name {#system-host}
 
 The server answers for `<hostname>.local` itself, with the addresses of the
@@ -55,7 +79,8 @@ machine. Many machines already run another mDNS responder that answers for
 that name: Avahi on Raspberry Pi OS and most desktop Linux systems, and
 mDNSResponder on macOS. When the two announce different addresses for the
 name, they disagree about who holds it, and one of them renames the machine
-to `<hostname>-2.local`.
+to `<hostname>-2.local`. A server bound to one address gets that name by
+design, see [which network](#which-network).
 
 Set `core.discovery.host_records: system` on such a machine. The server then
 announces only its services, and the other responder answers for the

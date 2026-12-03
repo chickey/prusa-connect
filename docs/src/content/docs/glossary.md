@@ -696,8 +696,9 @@ branch of it, and its behaviour is a constraint this server cannot change.
   so a certificate carrying an IP address with no matching DNS name fails every
   IP-configured printer at once. `internal/connector/xbuddy/listener.go` warns about it at
   startup
-- it offers one cipher suite this server can meet, which is why the
-  device-facing listener speaks TLS 1.2 and that one suite alone
+- it offers one cipher suite, AES-128-GCM in older firmware and
+  ChaCha20-Poly1305 in newer, which is why the device-facing listener speaks
+  TLS 1.2 and those two suites alone
 
 ### OAuth 2.1 and PKCE {#oauth-2-1-and-pkce}
 

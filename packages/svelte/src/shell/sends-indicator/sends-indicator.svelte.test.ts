@@ -223,6 +223,35 @@ describe('SendsIndicator', () => {
       .toBeDisabled();
   });
 
+  it('keeps the end of a long file name clear of the step beside it', async () => {
+    // The name keeps its last twelve characters whatever the room, so the step
+    // must narrow and wrap beside it rather than be drawn over it. The longest
+    // step text is used so the overlap does not depend on the font's widths.
+    await render(SendsIndicator, {
+      sends: source([
+        {
+          ...uploading,
+          name: 'Bracket_Left_Reinforced_v4_FINAL.gcode',
+          step: 'replacing',
+        },
+      ]),
+    });
+
+    await openList(1);
+
+    const tail = page.getByText('_FINAL.gcode', { exact: true }).element();
+    const step = page.getByText(t('sendsIndicator.replacing')).element();
+    const tailBox = tail.getBoundingClientRect();
+    const stepBox = step.getBoundingClientRect();
+    const apart =
+      tailBox.right <= stepBox.left ||
+      stepBox.right <= tailBox.left ||
+      tailBox.bottom <= stepBox.top ||
+      stepBox.bottom <= tailBox.top;
+
+    expect(apart).toBe(true);
+  });
+
   it('asks before the tab is closed while a file is going up, and not after', async () => {
     const { rerender } = await render(SendsIndicator, {
       sends: source([uploading]),

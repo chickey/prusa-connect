@@ -31,7 +31,7 @@ on:
         required: true
         type: string
       move-tags:
-        description: Also move X.Y, X and latest, on a release without a hyphen
+        description: Also move X.Y, X and latest on a release without a hyphen, and beta on a prerelease
         required: false
         default: true
         type: boolean
@@ -42,7 +42,7 @@ on:
         required: true
         type: string
       move-tags:
-        description: Also move X.Y, X and latest, on a release without a hyphen
+        description: Also move X.Y, X and latest on a release without a hyphen, and beta on a prerelease
         required: false
         default: false
         type: boolean
@@ -135,7 +135,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # The exact version always. X.Y, X and latest only when move-tags is on,
-      # and then docker/metadata-action leaves them off a prerelease.
+      # and then docker/metadata-action leaves them off a prerelease. beta is
+      # the prerelease channel: it moves on a version with a hyphen and stays
+      # put on a stable release.
       - name: Choose the tags and labels
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -147,6 +149,7 @@ jobs:
             type=semver,pattern={{version}},value=v${{ steps.version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=v${{ steps.version.outputs.version }},enable=${{ inputs.move-tags }}
             type=semver,pattern={{major}},value=v${{ steps.version.outputs.version }},enable=${{ inputs.move-tags }}
+            type=raw,value=beta,enable=${{ inputs.move-tags && contains(steps.version.outputs.version, '-') }}
           labels: |
             org.opencontainers.image.revision=${{ env.REVISION }}
           flavor: |

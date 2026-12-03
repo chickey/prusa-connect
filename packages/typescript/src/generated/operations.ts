@@ -180,7 +180,7 @@ export const operationTable = {
   "set-discovery-visibility": { id: "set-discovery-visibility", method: "PUT", path: "/api/v1/discovery/visibility", body: "application/json", response: "json", anonymous: false },
   "set-module-marketplace": { id: "set-module-marketplace", method: "PUT", path: "/api/v1/modules/marketplace", body: "application/json", response: "json", anonymous: false },
   "set-time-server": { id: "set-time-server", method: "PUT", path: "/api/v1/time-server", body: "application/json", response: "json", anonymous: false },
-  "stage-server-upgrade": { id: "stage-server-upgrade", method: "POST", path: "/api/v1/server/upgrade/staged", body: "application/json", response: "json", anonymous: false },
+  "stage-server-upgrade": { id: "stage-server-upgrade", method: "POST", path: "/api/v1/server/upgrade/staged", body: "application/json", response: "json", anonymous: false, longRunning: true },
   "stage-server-upgrade-bundle": { id: "stage-server-upgrade-bundle", method: "POST", path: "/api/v1/server/upgrade/staged/bundle", body: "application/octet-stream", response: "json", anonymous: false, longRunning: true },
   "start-beta-portal-pairing": { id: "start-beta-portal-pairing", method: "POST", path: "/api/v1/server/beta-portal-pairing", response: "json", anonymous: false },
   "stat-storage-entry": { id: "stat-storage-entry", method: "GET", path: "/api/v1/storages/{storage}/stat", response: "json", anonymous: false },

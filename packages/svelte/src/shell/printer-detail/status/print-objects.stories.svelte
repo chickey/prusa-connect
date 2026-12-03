@@ -1,5 +1,6 @@
 <!--
   Omitted Loading: the section is left out until the printer reports its objects.
+  Omitted One object: the section is left out, as cancelling the print covers it.
 -->
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
@@ -67,6 +68,16 @@
     readOutlines: () => Promise.resolve(),
   };
 
+  const small: PrinterOutlines = {
+    outlines: () => [
+      { id: 0, name: 'Bracket', outline: box(100, 90, 15, 10) },
+      { id: 1, name: 'Bracket (Instance 2)', outline: box(120, 90, 15, 10) },
+      { id: 2, name: 'Hinge', outline: box(100, 105, 8, 12) },
+      { id: 3, name: 'Gear', outline: box(115, 105, 14, 14) },
+    ],
+    readOutlines: () => Promise.resolve(),
+  };
+
   const unlabelled: PrinterOutlines = {
     outlines: () => [],
     readOutlines: () => Promise.resolve(),
@@ -84,6 +95,19 @@
       wireState="PRINTING"
       path={PATH}
       {outlines}
+    />
+  </div>
+</Story>
+
+<Story name="Small objects, cropped" asChild>
+  <div class="@container/now">
+    <PrintObjects
+      device={device()}
+      {telemetry}
+      {commands}
+      wireState="PRINTING"
+      path={PATH}
+      outlines={small}
     />
   </div>
 </Story>

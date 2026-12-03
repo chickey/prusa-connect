@@ -203,6 +203,8 @@ const JobIDPath = "/job/id"
 
 JobIDPath is the machine's own id for the print: a number, or text such as a hash, in whatever form the machine gives it. A host keeps it as text and matches readings to a print with it. It does not name the print: the host gives each print a UUID, so an id the machine reuses after a reset is a print of its own. A driver that reports any other path here reports this one too. See JobIDRule.
 
+A host opens no print from a new id while /state is IDLE or READY. A driver reports a new id with a state that says the print is on the bed or has ended.
+
 ### `JobPathPath` {#connectorapi-jobpathpath}
 
 ```go

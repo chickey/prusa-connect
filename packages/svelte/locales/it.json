@@ -24,7 +24,6 @@
   "printerDetailFiles.reading.elapsed": "{seconds} finora",
   "printerDetailFiles.reading.note": "La stampante sta leggendo questa cartella. Può volerci un po'.",
   "printerDetailFiles.replace.confirm": "Sostituisci",
-  "printerDetailFiles.replace.note": "Il file sulla stampante viene eliminato e al suo posto viene inviato questo.",
   "printerDetailFiles.replace.title": "Un file di nome {name} è già su questa stampante. Cosa deve succedere?",
   "printerDetailFiles.refresh": "Rileggi la cartella",
   "printerDetailFiles.retry": "Riprova",

@@ -38,6 +38,15 @@ With no `COMMIT` the target writes the file again from the commit it records,
 so `git diff` then shows a manual edit of the file. It needs the network, so no
 gate runs it.
 
+Only the English is generated. Most Czech lines in
+`packages/svelte/locales/cs.json` are copied from the firmware's own
+translation, `src/lang/po/cs/Prusa-Firmware-Buddy_cs.po` of
+Prusa-Firmware-Buddy at `b1043d68be18`, so the page uses the printer's words.
+The few the firmware does not translate were written here in the same style.
+After taking a newer catalogue, check each `printerCode.*` line whose English
+changed against that file at its newest commit, and record the commit here. A
+code the catalogue adds shows in English until somebody translates it.
+
 The firmware fills some texts in as it shows them, such as `Dock %d`. Those
 codes get their title and no text, and the dialog sends the reader to the
 printer for the rest.

@@ -186,6 +186,9 @@ type Printer struct {
 	// means the id of the command that started it.
 	nextJobID uint32
 	lastJob   job
+	// announced is the state the last STATE_CHANGED told the host. See
+	// announceState.
+	announced string
 	// jobState is what JOB_INFO says the print is doing. It is not the machine's
 	// state: Buddy reports one of PRINTING, FINISHED and IDLE for a print and
 	// ten words for itself (Prusa-Firmware-Buddy/src/state/printer_state.cpp:563),

@@ -58,10 +58,15 @@ library, the application and a module's own tree, plus
    `host.t`. A module that ships none shows the English its code carries, and
    absence is never a fault. A module may name a key the core already names,
    and the module's own wins.
-8. The language comes from the person, then the browser, then English. The
-   setting the person chose, held in this browser's session storage; then
-   `navigator.languages`; then English. It is set once before the first screen
-   draws, so nothing flashes in one language and is redrawn in another.
+8. The language comes from the person, then the browser, then the server,
+   then English. First comes the language the person chose under Settings,
+   Appearance. This browser's local storage holds it, and Automatic forgets
+   it. A language PrusaSlicer or another app that shows the page names wins on
+   that page when it has a catalogue, and it is not kept. Then come
+   `navigator.languages`, then `core.frontend.default_language`, which
+   `GET /api/v1/ui` answers with no credential, and then English. It is set
+   before the first screen draws, so nothing flashes in one language and is
+   redrawn in another.
 9. English is generated into the code, and the gate keeps it honest.
    `packages/svelte/locales/*.json` are the files a translator edits.
    `pnpm build` runs `scripts/emit-catalogues.mjs`. It writes
@@ -130,3 +135,8 @@ switch. A module's catalogue is the same file under the module's own `locales/`
 folder. The application's own texts, the `app` namespace with the menu entries,
 are in `frontend/src/locales/`. A `<tag>.json` put there is read with no code
 change.
+
+A translation speaks to the person the way the rest of the app does, except
+the `printerCode.*` lines. Those keep the printer firmware's own words, so the
+page says what the printer's screen says. Czech uses "ty" everywhere else and
+the firmware's "vy" in those lines, on purpose.

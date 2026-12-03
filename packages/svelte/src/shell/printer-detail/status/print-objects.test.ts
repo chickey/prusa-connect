@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { drawnObjects } from './print-objects';
+import { croppedView, drawnObjects } from './print-objects';
 
 const square = (x: number, y: number, side: number) => [
   { x, y },
@@ -67,5 +67,44 @@ describe('drawnObjects', () => {
         undefined,
       )[0]?.points,
     ).toBeUndefined();
+  });
+});
+
+describe('croppedView', () => {
+  const bed = { x_mm: 250, y_mm: 210 };
+  const drawn = (...outlines: { x: number; y: number }[][]) =>
+    drawnObjects(
+      outlines.map((_, id) => ({ id, cancelled: false })),
+      outlines.map((outline, id) => ({ id, name: String(id), outline })),
+      bed.y_mm,
+    );
+
+  it('frames small objects in the bed shape with a margin', () => {
+    const view = croppedView(
+      drawn(square(100, 100, 10), square(120, 100, 10)),
+      bed,
+    );
+
+    // 30 wide plus 15 % of it on each side, height in the bed's ratio.
+    expect(view.width).toBeCloseTo(39);
+    expect(view.width / view.height).toBeCloseTo(250 / 210);
+    expect(view.x + view.width / 2).toBeCloseTo(115);
+    expect(view.y + view.height / 2).toBeCloseTo(105);
+  });
+
+  it('stays inside the bed for objects at its edge', () => {
+    const view = croppedView(drawn(square(0, 0, 10), square(0, 20, 10)), bed);
+
+    expect(view.x).toBe(0);
+    expect(view.y + view.height).toBeCloseTo(210);
+  });
+
+  it('shows the whole bed when the objects cover it or nothing is drawn', () => {
+    const whole = { x: 0, y: 0, width: 250, height: 210 };
+
+    expect(
+      croppedView(drawn(square(0, 0, 10), square(200, 160, 50)), bed),
+    ).toEqual(whole);
+    expect(croppedView([], bed)).toEqual(whole);
   });
 });

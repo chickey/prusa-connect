@@ -13,8 +13,8 @@ describe('the language PrusaSlicer names', () => {
     expect(slicerLanguage('ca_ES')).toBe('es');
   });
 
-  it('is English for a language this page has no catalogue for', () => {
-    expect(slicerLanguage('ja_JP')).toBe('en');
-    expect(slicerLanguage('')).toBe('en');
+  it('is undefined for a language this page has no catalogue for', () => {
+    expect(slicerLanguage('ja_JP')).toBeUndefined();
+    expect(slicerLanguage('')).toBeUndefined();
   });
 });

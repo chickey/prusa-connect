@@ -10,6 +10,9 @@
     CLOCKS,
     formatNumber,
     formatting,
+    localeName,
+    LOCALES,
+    localeOf,
     t,
     TEMPERATURE_UNITS,
     type TemperatureUnit,
@@ -22,6 +25,11 @@
     type PageSize,
     RadioGroup,
     RadioGroupItem,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     SettingsPane,
     ToggleGroup,
     ToggleGroupItem,
@@ -32,7 +40,22 @@
   import { theme, type ThemePreference } from '../../styles/theme.svelte';
   import type { SettingsAppearanceScreenProps } from './types';
 
-  let { home, dashboards = true }: SettingsAppearanceScreenProps = $props();
+  let {
+    home,
+    language,
+    dashboards = true,
+  }: SettingsAppearanceScreenProps = $props();
+
+  // Automatic first, then every language named in itself.
+  const AUTOMATIC = 'auto';
+  const languages = $derived([
+    { value: AUTOMATIC, label: t('settingsAppearance.language.auto') },
+    ...LOCALES.map((tag) => ({ value: tag, label: localeName(tag) })),
+  ]);
+
+  const chooseLanguage = (next: string): void => {
+    language?.choose(next === AUTOMATIC ? undefined : localeOf(next));
+  };
 
   const THEME_ICON = {
     system: MonitorIcon,
@@ -171,6 +194,35 @@
           {/each}
         </ToggleGroup>
       </div>
+      {#if language !== undefined}
+        <div class="flex flex-col gap-2">
+          <h3 class="text-body font-medium">
+            {t('settingsAppearance.language.label')}
+          </h3>
+          <Select
+            value={language.chosen ?? AUTOMATIC}
+            items={languages}
+            onValueChange={chooseLanguage}
+          >
+            <SelectTrigger
+              class="w-full max-w-64"
+              aria-label={t('settingsAppearance.language.label')}
+            >
+              <SelectValue
+                placeholder={t('settingsAppearance.language.label')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {#each languages as option (option.value)}
+                <SelectItem value={option.value}>{option.label}</SelectItem>
+              {/each}
+            </SelectContent>
+          </Select>
+          <span class="text-sm text-muted-foreground">
+            {t('settingsAppearance.language.note')}
+          </span>
+        </div>
+      {/if}
     </div>
   </div>
 {/snippet}

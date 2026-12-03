@@ -31066,7 +31066,8 @@
         "summary": "Stage and verify a core release",
         "tags": [
           "system"
-        ]
+        ],
+        "x-long-running": true
       }
     },
     "/api/v1/server/upgrade/staged/bundle": {

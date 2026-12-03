@@ -4,7 +4,7 @@
   import MoonIcon from '@lucide/svelte/icons/moon';
   import SunIcon from '@lucide/svelte/icons/sun';
 
-  import { locale, LOCALES, t } from '../../i18n';
+  import { locale, localeName, LOCALES, t } from '../../i18n';
   import {
     Select,
     SelectContent,
@@ -22,23 +22,10 @@
 
   let { onlanguage }: { onlanguage: (tag: string) => void } = $props();
 
-  // A language is named in itself, which is how a person finds their own in
-  // a list they cannot read yet.
-  const nameOf = (tag: string): string => {
-    try {
-      const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag);
-
-      return name === undefined
-        ? tag
-        : name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
-    } catch {
-      return tag;
-    }
-  };
-
-  const languages = $derived(
-    LOCALES.map((tag) => ({ value: tag, label: nameOf(tag) })),
-  );
+  const languages = LOCALES.map((tag) => ({
+    value: tag,
+    label: localeName(tag),
+  }));
 
   const THEME_ICON = { light: SunIcon, dark: MoonIcon, system: MonitorIcon };
   const THEME_NAME = $derived({

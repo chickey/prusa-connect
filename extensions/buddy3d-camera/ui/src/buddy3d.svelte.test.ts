@@ -6,6 +6,27 @@ const routes = vi.hoisted(() => ({
   controlCamera: vi.fn(),
   readStatus: vi.fn(),
   listCameras: vi.fn(),
+  pairCamera: vi.fn(),
+}));
+// The core's camera declarations: the cameras it still has.
+const declared = vi.hoisted(() => ({
+  loaded: false,
+  items: [] as { name: string; type: string; printer: string }[],
+}));
+vi.mock('@prusa/connect-ui/data', () => ({
+  CameraSettings: class {
+    get loaded() {
+      return declared.loaded;
+    }
+    get items() {
+      return declared.items;
+    }
+    load() {
+      declared.loaded = true;
+      return Promise.resolve();
+    }
+  },
+  printerOf: (item: { printer: string }) => item.printer,
 }));
 vi.mock('./api', () => ({
   apiOn: () => ({ routes, cameraType: 'test/buddy3d' }),
@@ -30,6 +51,8 @@ const deferred = <T>() => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  declared.loaded = false;
+  declared.items = [];
   routes.readStatus.mockResolvedValue({ ready: true, listening: true });
   routes.controlCamera.mockResolvedValue(undefined);
   routes.listCameras.mockResolvedValue(cameras(false));
@@ -98,5 +121,81 @@ describe('Buddy3D store reads', () => {
     expect(value.readFailed).toBe(false);
     expect(value.problem).toBe('');
     expect(value.pairedAs('camera')?.status?.timelapse).toBe(true);
+  });
+});
+
+describe('Buddy3D restart', () => {
+  const connected = (on: boolean) => ({
+    items: [{ name: 'camera', connected: on }],
+  });
+
+  it('waits until the camera has gone and connected again', async () => {
+    vi.useFakeTimers();
+    routes.listCameras.mockResolvedValue(connected(true));
+    const value = store();
+    const sent = vi.fn();
+    const done = value.restart('camera', sent);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toHaveBeenCalledOnce();
+    expect(value.restarting('camera')).toBe(true);
+    // Still connected on the first read: the camera has not dropped yet.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(value.restarting('camera')).toBe(true);
+    routes.listCameras.mockResolvedValue(connected(false));
+    await vi.advanceTimersByTimeAsync(2000);
+    routes.listCameras.mockResolvedValue(connected(true));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await done).toBe(true);
+    expect(value.restarting('camera')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('gives up on a camera that does not come back', async () => {
+    vi.useFakeTimers();
+    routes.listCameras.mockResolvedValue(connected(false));
+    const value = store();
+    const done = value.restart('camera');
+    await vi.advanceTimersByTimeAsync(3 * 60_000 + 2000);
+    expect(await done).toBe(false);
+    expect(value.restarting('camera')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('waits for nothing when the camera refused the restart', async () => {
+    routes.controlCamera.mockRejectedValue(new Error('refused'));
+    const value = store();
+    const sent = vi.fn();
+    expect(await value.restart('camera', sent)).toBeUndefined();
+    expect(sent).not.toHaveBeenCalled();
+    expect(value.restarting('camera')).toBe(false);
+  });
+});
+
+describe('Buddy3D pairing', () => {
+  it('answers the new token each pairing makes', async () => {
+    declared.items = [{ name: 'camera', type: 'test/buddy3d', printer: 'p' }];
+    routes.pairCamera.mockResolvedValueOnce({ token: 'first' });
+    routes.pairCamera.mockResolvedValueOnce({ token: 'second' });
+    const value = store();
+    expect(await value.setUp('camera')).toBe('first');
+    expect(await value.setUp('camera')).toBe('second');
+    expect(routes.pairCamera).toHaveBeenCalledWith({
+      body: { name: 'camera', printer: 'p' },
+    });
+  });
+
+  it('answers no token when pairing failed', async () => {
+    declared.items = [{ name: 'camera', type: 'test/buddy3d', printer: 'p' }];
+    routes.pairCamera.mockRejectedValue(new Error('refused'));
+    expect(await store().setUp('camera')).toBeUndefined();
+  });
+
+  it('marks a pairing whose camera the core no longer has', async () => {
+    const value = store();
+    expect(value.orphaned('gone')).toBe(false);
+    declared.items = [{ name: 'kept', type: 'test/buddy3d', printer: 'p' }];
+    await value.loadDeclared();
+    expect(value.orphaned('gone')).toBe(true);
+    expect(value.orphaned('kept')).toBe(false);
   });
 });

@@ -283,6 +283,35 @@ func TestAPrintThatEndsWithNoWordForItIsUnknown(t *testing.T) {
 	})
 }
 
+// TestAFlushBetweenANewNumberAndItsStateTellsOneStart is a print started on a
+// machine that went idle after the print before, with the flush landing after
+// the new number and before PRINTING. The bus hears one start for the new
+// print and nothing about a print in between.
+func TestAFlushBetweenANewNumberAndItsStateTellsOneStart(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		plane, bus, _ := planeBusAndGraph(t)
+		_, session := arriveWithSession(t, plane, "SIM-JOB-HALF")
+
+		reportPrint(t, plane, session, map[string]string{"/state": `"PRINTING"`, "/job/id": `546`})
+		reportPrint(t, plane, session, map[string]string{"/state": `"FINISHED"`, "/job/outcome": `"finished"`})
+		reportPrint(t, plane, session, map[string]string{"/state": `"IDLE"`})
+		require.Len(t, bus.awaitJobFrames(t, 2), 2, "the first print did not start and settle once")
+
+		reportPrint(t, plane, session, map[string]string{"/job/id": `547`})
+		reportPrint(t, plane, session, map[string]string{"/state": `"PRINTING"`})
+
+		frames := bus.awaitJobFrames(t, 3)
+		require.Len(t, frames, 3, "the new print published something other than one start")
+		require.Equal(t, event.TypeDeviceJobStarted, frames[2].Type)
+
+		var started event.JobStarted
+		require.NoError(t, json.Unmarshal(frames[2].Data, &started))
+		require.Equal(t, "547", started.DeviceJobID)
+	})
+}
+
 // TestAPrinterThatGoesAwayMidPrintSettlesNothing is the printer that loses its
 // connection. The print is still on its bed and nothing here knows how it went,
 // so the row stays open and the bus is told nothing until the machine comes

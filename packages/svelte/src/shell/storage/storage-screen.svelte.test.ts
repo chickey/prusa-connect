@@ -1095,6 +1095,44 @@ describe('StorageScreen', () => {
     expect(onPrinted).toHaveBeenCalledWith(['one']);
   });
 
+  // A file takes minutes to reach a printer on a slow link, so the sheet says
+  // how far it got instead of leaving the person with a bare "Sending".
+  it('shows how far a file got on its way to a printer in the print sheet', async () => {
+    await render(StorageScreen, {
+      props: {
+        storage: source({ entries }),
+        store,
+        devices: [waiting('one', 'MK4S #1042')],
+        transfers: [
+          {
+            transferId: 'transfer-1',
+            deviceId: 'one',
+            printerName: 'MK4S #1042',
+            storage: 'local',
+            source: 'gasket_set_tpu.bgcode',
+            path: 'usb/gasket_set_tpu.bgcode',
+            bytesTotal: 4_000_000,
+            bytesSent: 1_000_000,
+            state: 'sending',
+            mine: true,
+            startedBy: undefined,
+            canStop: true,
+          },
+        ],
+        onPrint: () => Promise.resolve(started),
+      },
+    });
+
+    await page
+      .getByRole('button', { name: 'Print gasket_set_tpu.bgcode' })
+      .click();
+
+    await expect.element(body().getByText('25%')).toBeVisible();
+    await expect
+      .element(body().getByText('Sending to the printer'))
+      .toBeVisible();
+  });
+
   // The kinds' own table outranks the sheet's rule about a free bed.
   it('hands the print sheet the moves the device kind declared', async () => {
     await render(StorageScreen, {

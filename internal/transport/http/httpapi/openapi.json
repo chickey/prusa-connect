@@ -17749,12 +17749,12 @@
             }
           },
           {
-            "description": "Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, and the match ignores case. A device reporting none of them is left out.",
+            "description": "Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, plus OFFLINE, which matches every device that is not connected, and the match ignores case. A device that is not connected does not match the last state it reported. A device reporting none of them is left out.",
             "explode": false,
             "in": "query",
             "name": "state",
             "schema": {
-              "description": "Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, and the match ignores case. A device reporting none of them is left out.",
+              "description": "Return only the devices reporting one of these machine states, comma separated. The values are the machine's own words, from the vocabulary the device kind declares, plus OFFLINE, which matches every device that is not connected, and the match ignores case. A device that is not connected does not match the last state it reported. A device reporting none of them is left out.",
               "examples": [
                 [
                   "PRINTING",
@@ -31066,7 +31066,8 @@
         "summary": "Stage and verify a core release",
         "tags": [
           "system"
-        ]
+        ],
+        "x-long-running": true
       }
     },
     "/api/v1/server/upgrade/staged/bundle": {

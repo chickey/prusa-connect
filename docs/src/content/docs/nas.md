@@ -86,7 +86,9 @@ release's `config.yaml` and the example `compose.yaml` from
 and start it over SSH. The
 image is published for `x86_64` and `aarch64`, the two kinds of NAS the
 binaries above cover. Compose keeps the database and the print files in named
-volumes, and it mounts `config.yaml` from that folder.
+volumes, and it mounts `config.yaml` from that folder. The container reads that file as uid
+`10001`, so a file the NAS saved readable only by you stops it at start with `permission denied`.
+[When config.yaml is not readable](./container.md#when-configyaml-is-not-readable) shows the fix.
 
 CasaOS, Synology Container Manager and the unRAID Compose Manager rewrite the compose project name.
 The shipped file pins the name of each volume, so they still find the same data. A compose file of

@@ -81,17 +81,21 @@ type Link struct {
 }
 
 // NewLink returns a link that opens no socket until its first user joins.
-// dropped counts the packets a user had no room for.
-func NewLink(logger *slog.Logger, dropped counter) *Link {
+// dropped counts the packets a user had no room for. api is the host:port the
+// API listener binds: an address there keeps the link to the one interface
+// that holds it, and an empty or wildcard host keeps every interface.
+func NewLink(logger *slog.Logger, dropped counter, api string) *Link {
 	if dropped == nil {
 		dropped = uncounted{}
 	}
+
+	bound := boundAddr(api)
 
 	return &Link{
 		logger:  logger,
 		dropped: dropped,
 		open:    func() (sockets, error) { return openSocket() },
-		list:    announcedInterfaces,
+		list:    func() []announcedInterface { return boundTo(announcedInterfaces(), bound) },
 		users:   make(map[*linkUser]struct{}),
 	}
 }

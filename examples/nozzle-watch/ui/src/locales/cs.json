@@ -1,0 +1,19 @@
+{
+  "_meta.language": "Čeština",
+  "_meta.note": "Texty tohoto modulu v češtině. Klíč, který tu chybí, se vezme z en.json.",
+  "nozzle.absent": "Tato tiskárna není ve flotile, kterou tato stránka načetla.",
+  "nozzle.line": "{diameter} {material}",
+  "nozzle.line.reading": "{current}, {target}",
+  "nozzle.noTarget": "bez cíle",
+  "nozzle.state.atTemperature": "Na teplotě",
+  "nozzle.state.cooling": "Chladne",
+  "nozzle.state.heating": "Ohřívá se",
+  "nozzle.state.notReported": "Nehlásí",
+  "nozzle.state.off": "Vypnuto",
+  "nozzle.tab.heading": "Naposledy vyměněno",
+  "nozzle.tab.loaded": "Na této tiskárně je zavedená cívka {spool} ({material}).",
+  "nozzle.tab.never": "Nikdy neoznačeno jako vyměněné",
+  "nozzle.tab.noSpools": "Pro výběr cívky zavedené na této tiskárně nainstaluj rozšíření Spools.",
+  "nozzle.tab.spool": "Zavedená cívka",
+  "nozzle.target": "cíl {value}"
+}

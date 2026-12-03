@@ -89,9 +89,15 @@ describe('PrintObjects', () => {
     const { container } = await draw({ outlines: source });
 
     expect(source.readOutlines).toHaveBeenCalledWith('job-1', PATH);
-    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(
-      '0 0 250 210',
-    );
+    // Cropped to the two objects in the bed's shape, kept inside the bed.
+    const [x, y, width, height] = (
+      container.querySelector('svg')?.getAttribute('viewBox') ?? ''
+    )
+      .split(' ')
+      .map(Number);
+    expect([x, Math.round(y ?? 0)]).toEqual([0, 32]);
+    expect(width).toBeLessThan(250);
+    expect((width ?? 0) / (height ?? 1)).toBeCloseTo(250 / 210);
     const points = [...container.querySelectorAll('polygon')].map((polygon) =>
       polygon.getAttribute('points'),
     );
@@ -155,7 +161,13 @@ describe('PrintObjects', () => {
 
   it('offers no cancel to a person the printer does not permit it', async () => {
     await draw({
-      device: device([{ id: 0, cancelled: false }], { verbs: [] }),
+      device: device(
+        [
+          { id: 0, cancelled: false },
+          { id: 3, cancelled: false },
+        ],
+        { verbs: [] },
+      ),
     });
 
     await expect.element(page.getByText('Cube')).toBeVisible();
@@ -171,6 +183,14 @@ describe('PrintObjects', () => {
 
     expect(container.querySelector('svg')).toBeNull();
     await expect.element(page.getByText('Object 1')).toBeVisible();
+  });
+
+  it('draws nothing for a print with one object, which the print cancel covers', async () => {
+    const { container } = await draw({
+      device: device([{ id: 0, cancelled: false }]),
+    });
+
+    expect(container.textContent.trim()).toBe('');
   });
 
   it('draws nothing for a print with no objects', async () => {

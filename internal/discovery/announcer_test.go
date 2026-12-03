@@ -56,7 +56,7 @@ func TestAPlainListenerAnnouncesNoTLSKey(t *testing.T) {
 func TestABlockSwitchedOffAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 
-	announcer := New(Config{Enabled: false, Services: []string{"_prusalink._tcp"}}, quiet(), NewLink(quiet(), nil))
+	announcer := New(Config{Enabled: false, Services: []string{"_prusalink._tcp"}}, quiet(), NewLink(quiet(), nil, ""))
 
 	require.Equal(t, StateOff, announcer.State())
 

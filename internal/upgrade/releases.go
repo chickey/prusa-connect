@@ -210,7 +210,7 @@ func (c ReleaseClient) Download(ctx context.Context, asset Asset, destination io
 		return fmt.Errorf("%w: build download: %w", ErrRelease, err)
 	}
 
-	response, err := c.client().Do(request)
+	response, err := c.downloadClient().Do(request)
 	if err != nil {
 		return fmt.Errorf("%w: download %s: %w", ErrRelease, asset.Name, err)
 	}
@@ -241,6 +241,16 @@ func (c ReleaseClient) client() *http.Client {
 	}
 
 	return &http.Client{Timeout: defaultReleaseHTTPTimeout}
+}
+
+func (c ReleaseClient) downloadClient() *http.Client {
+	if c.Client != nil {
+		return c.Client
+	}
+
+	// One asset download on a slow link takes far longer than reading the
+	// release list.
+	return &http.Client{Timeout: defaultMachineDownloadTimeout}
 }
 
 type githubRelease struct {

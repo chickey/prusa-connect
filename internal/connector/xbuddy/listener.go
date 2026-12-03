@@ -17,7 +17,9 @@ import (
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
 
-// firmwareCipherSuite is the one suite xBuddy firmware offers. It is written
+// firmwareCipherSuites are the suites xBuddy firmware offers. A printer offers
+// exactly one of them: older firmware AES-128-GCM, newer firmware
+// ChaCha20-Poly1305. Newer firmware is built without AES-GCM. They are written
 // here rather than left to Go's defaults because Go's default TLS 1.2 list is a
 // library decision that has changed before and answers to nobody's firmware,
 // and because a listener offering more than the printer speaks is a listener
@@ -25,7 +27,12 @@ import (
 //
 // See docs/src/content/docs/prusa-xbuddy-websocket-protocol.md, "TLS behavior
 // in firmware".
-const firmwareCipherSuite = tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+func firmwareCipherSuites() []uint16 {
+	return []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+	}
+}
 
 // defaultHandshake bounds a printer's TLS handshake on this dialect's own
 // socket. Go takes the handshake budget from the smallest of the server read
@@ -176,15 +183,15 @@ func validAddr(addr string) error {
 
 // firmwareTLS is the profile the device socket serves, or nil for plain HTTP.
 //
-// TLS 1.2 is both floor and ceiling and the suite list is one entry, because
-// that is what the firmware in the field enforces. Raising the floor gives a
-// listener no printer in the field can reach; leaving the ceiling off gives one
-// whose advertised profile is not the profile it serves, because Go ignores
-// CipherSuites under TLS 1.3 and a 1.3-capable client walks straight past the
-// pin. This socket serves the device wires to one client whose profile is
-// frozen in shipped firmware, so a ceiling costs nothing that dials it, and
-// anything that is not a printer belongs on the host's own listener at its own
-// floor.
+// TLS 1.2 is both floor and ceiling and the suite list is the two entries of
+// firmwareCipherSuites, because the firmware in the field enforces that.
+// Raising the floor gives a listener no printer in the field can reach; leaving
+// the ceiling off gives one whose advertised profile is not the profile it
+// serves, because Go ignores CipherSuites under TLS 1.3 and a 1.3-capable
+// client walks straight past the list. This socket serves the device wires to
+// one client whose profile is frozen in shipped firmware, so a ceiling costs
+// nothing that dials it, and anything that is not a printer belongs on the
+// host's own listener at its own floor.
 func firmwareTLS(cfg ListenerTLS, log *slog.Logger) (*tls.Config, error) {
 	if !cfg.enabled() {
 		return nil, nil //nolint:nilnil // no certificate is not an error: it is plain HTTP.
@@ -207,7 +214,7 @@ func firmwareTLS(cfg ListenerTLS, log *slog.Logger) (*tls.Config, error) {
 		GetCertificate:     source.GetCertificate,
 		MinVersion:         tls.VersionTLS12,
 		MaxVersion:         tls.VersionTLS12,
-		CipherSuites:       []uint16{firmwareCipherSuite},
+		CipherSuites:       firmwareCipherSuites(),
 		GetConfigForClient: reportUnanswerableHellos(log, cfg, source),
 	}, nil
 }
@@ -303,21 +310,20 @@ func loadKeypair(cfg ListenerTLS) (tls.Certificate, *x509.Certificate, error) {
 // refuseCertificateFirmwareRejects stops a certificate every printer would
 // refuse, before a port is bound.
 //
-// The firmware offers one cipher suite,
-// TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, so an RSA certificate cannot
-// complete a handshake with it however well formed it is. It also verifies the
-// dates, so a listener holding an expired leaf serves every printer a refusal
-// while the process reports itself healthy, and that is the only failure this
-// socket has where nothing looks wrong anywhere.
+// Every cipher suite the firmware offers signs with ECDSA, so an RSA
+// certificate cannot complete a handshake with it however well formed it is.
+// The firmware also verifies the dates, so a listener holding an expired leaf
+// serves every printer a refusal while the process reports itself healthy, and
+// that is the only failure this socket has where nothing looks wrong anywhere.
 //
 // The clock is named in the refusal because a machine with no battery-backed
 // clock is the other way to reach it, and on that machine the certificate is
 // fine and the reading is not.
 func refuseCertificateFirmwareRejects(cfg ListenerTLS, leaf *x509.Certificate, now time.Time) error {
 	if _, ecdsaKey := leaf.PublicKey.(*ecdsa.PublicKey); !ecdsaKey {
-		return fmt.Errorf("%w: listener.tls.certificate is %q, whose public key is %T. xBuddy "+
-			"firmware offers one cipher suite, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, so only an "+
-			"ECDSA certificate can complete a handshake with it",
+		return fmt.Errorf("%w: listener.tls.certificate is %q, whose public key is %T. Every "+
+			"cipher suite xBuddy firmware offers signs with ECDSA, so only an ECDSA certificate can "+
+			"complete a handshake with it",
 			ErrInvalidConfig, cfg.Certificate, leaf.PublicKey)
 	}
 
@@ -352,7 +358,7 @@ func report(ctx context.Context, log *slog.Logger, cfg ListenerTLS, leaf *x509.C
 		"certificate", cfg.Certificate,
 		"min_version", "1.2",
 		"max_version", "1.2",
-		"cipher_suite", tls.CipherSuiteName(firmwareCipherSuite),
+		"cipher_suites", cipherSuiteNames(firmwareCipherSuites()),
 		"dns_names", leaf.DNSNames,
 		"ip_addresses", addresses(leaf.IPAddresses),
 		"not_after", leaf.NotAfter.Format(time.DateOnly),
@@ -363,6 +369,16 @@ func report(ctx context.Context, log *slog.Logger, cfg ListenerTLS, leaf *x509.C
 
 	warnAboutAddressNames(ctx, log, cfg, leaf)
 	warnAboutExpiry(ctx, log, cfg, leaf)
+}
+
+// cipherSuiteNames spells suites the way the documentation and openssl do.
+func cipherSuiteNames(suites []uint16) []string {
+	names := make([]string, 0, len(suites))
+	for _, suite := range suites {
+		names = append(names, tls.CipherSuiteName(suite))
+	}
+
+	return names
 }
 
 // warnAboutExpiry says at startup when a certificate is inside the last stretch

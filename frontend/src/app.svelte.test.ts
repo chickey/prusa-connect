@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { locale } from '@prusa/connect-ui/i18n';
+
 import fixtures from '../test/ux/fixtures/api.json';
 import { screen } from '../test/screen-probe';
+import { startLocale } from './lib/i18n';
 import type * as Isolation from './lib/isolation';
 
 // The app asks the router to hand isolated module tabs to the browser. The
@@ -28,6 +31,12 @@ vi.mock('./lib/isolation', async (original) => {
     },
   };
 });
+
+// The first run finishes at once, so the test reads what the app does after
+// it rather than the wizard itself.
+vi.mock('./lib/first-run.svelte', async () => ({
+  default: (await import('../test/finishing-first-run.svelte')).default,
+}));
 
 vi.mock('./lib/screens', async () => {
   const { default: Counting } = await import('../test/counting-screen.svelte');
@@ -59,8 +68,13 @@ const go = (path: string): void => {
   dispatchEvent(new PopStateEvent('popstate'));
 };
 
-// Answers from the recorded fixtures, with some rows replaced.
-const serve = (replaced: Record<string, Fixture> = {}): void => {
+// Answers from the recorded fixtures, with some rows replaced. A list of
+// rows answers in turn, the last one again. Answers how often each path was
+// asked.
+const serve = (
+  replaced: Record<string, Fixture | Fixture[]> = {},
+): Record<string, number> => {
+  const calls: Record<string, number> = {};
   const table = { ...(fixtures as Record<string, Fixture>), ...replaced };
   vi.stubGlobal(
     'fetch',
@@ -68,7 +82,13 @@ const serve = (replaced: Record<string, Fixture> = {}): void => {
       const href = typeof input === 'string' ? input : input.url;
       const method =
         typeof input === 'string' ? (init?.method ?? 'GET') : input.method;
-      const row = table[`${method} ${new URL(href, location.href).pathname}`];
+      const key = `${method} ${new URL(href, location.href).pathname}`;
+      const n = calls[key] ?? 0;
+      calls[key] = n + 1;
+      const rows = table[key];
+      const row = Array.isArray(rows)
+        ? rows[Math.min(n, rows.length - 1)]
+        : rows;
 
       return Promise.resolve(
         new Response(row?.body ?? '{}', {
@@ -78,6 +98,22 @@ const serve = (replaced: Record<string, Fixture> = {}): void => {
       );
     }),
   );
+
+  return calls;
+};
+
+// A recorded answer with some fields of its body replaced.
+const withBody = (key: string, patch: Record<string, unknown>): Fixture => {
+  const row = (fixtures as Record<string, Fixture>)[key];
+
+  return {
+    status: 200,
+    type: 'application/json',
+    body: JSON.stringify({
+      ...(JSON.parse(row?.body ?? '{}') as Record<string, unknown>),
+      ...patch,
+    }),
+  };
 };
 
 const refused: Fixture = {
@@ -350,5 +386,133 @@ describe('the skin', () => {
       .toBeInTheDocument();
 
     expect(localStorage.getItem('skin')).toBeNull();
+  });
+});
+
+// core.frontend.default_language opens the page in its language when this
+// browser asks for none the app has, and gives way to one it asks for. The
+// sign-in screen is drawn in it too, because GET /api/v1/ui takes no
+// credential.
+describe('the language of this deployment', () => {
+  const speaking = (language: string): void => {
+    serve({
+      'GET /api/v1/principal': refused,
+      'GET /api/v1/ui': withBody('GET /api/v1/ui', {
+        default_language: language,
+      }),
+    });
+  };
+
+  afterEach(() => {
+    startLocale(['en']);
+  });
+
+  it('draws the sign-in screen in it when the browser asks for no language the app has', async () => {
+    startLocale(['ja']);
+    speaking('cs');
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { useServerAppearance: true } });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Přihlásit se' }))
+      .toBeVisible();
+    expect(locale.current).toBe('cs');
+  });
+
+  // The first screen waits for the settings, so a read that fails must
+  // still let it draw, with the defaults.
+  it('draws the sign-in screen in English when the settings cannot be read', async () => {
+    startLocale(['ja']);
+    serve({
+      'GET /api/v1/principal': refused,
+      'GET /api/v1/ui': { ...refused, status: 500 },
+    });
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { useServerAppearance: true } });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Sign in' }))
+      .toBeVisible();
+    expect(locale.current).toBe('en');
+  });
+
+  it('gives way to a language the browser asks for', async () => {
+    startLocale(['de-DE']);
+    speaking('cs');
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { useServerAppearance: true } });
+
+    // German holds no line for the field, so it falls back to English.
+    await expect.element(page.getByLabelText('Username')).toBeVisible();
+    expect(locale.current).toBe('de');
+  });
+});
+
+// GET /api/v1/ui is read once per page. The first run restarts the server
+// with new settings and the page does not reload, so the app reads it again
+// when the first run finishes; a read that failed is tried again at sign-in.
+describe('the settings of this deployment', () => {
+  // Czech names this deployment, for a browser that asks for no language
+  // the app has.
+  const named = (title: string, language = 'cs'): Fixture =>
+    withBody('GET /api/v1/ui', { title, default_language: language });
+  const setupIn = (state: string): Fixture =>
+    withBody('GET /api/v1/setup', { state });
+
+  beforeEach(() => {
+    startLocale(['ja']);
+  });
+
+  afterEach(() => {
+    startLocale(['en']);
+  });
+
+  it('is read once on a page whose person is signed in', async () => {
+    const calls = serve();
+    const { default: App } = await import('./app.svelte');
+
+    await render(App);
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+
+    expect(calls['GET /api/v1/ui']).toBe(1);
+  });
+
+  it('is read again, its language too, when the first run finishes', async () => {
+    const calls = serve({
+      'GET /api/v1/ui': [
+        named('Before the first run', 'en'),
+        named('Workshop'),
+      ],
+      'GET /api/v1/setup': [setupIn('pending'), setupIn('done')],
+    });
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { useServerAppearance: true } });
+
+    await expect
+      .element(page.getByLabelText('Workshop').first())
+      .toBeInTheDocument();
+    expect(calls['GET /api/v1/ui']).toBe(2);
+    expect(locale.current).toBe('cs');
+  });
+
+  it('is tried again, its language too, at sign-in when the first read failed', async () => {
+    const calls = serve({
+      'GET /api/v1/ui': [{ ...refused, status: 500 }, named('Workshop')],
+    });
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { useServerAppearance: true } });
+
+    await expect
+      .element(page.getByLabelText('Workshop').first())
+      .toBeInTheDocument();
+    expect(calls['GET /api/v1/ui']).toBe(2);
+    expect(locale.current).toBe('cs');
   });
 });

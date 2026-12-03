@@ -19,6 +19,7 @@ import {
 } from '../../scripts/emit-catalogues.mjs';
 import { WIZARD_CATALOGUES } from '../shell/setup-wizard/catalogues';
 import { CORE_CATALOGUES } from './catalogues';
+import { LOCALES } from './locale.svelte';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 
@@ -122,6 +123,20 @@ describe('the English catalogue', () => {
     for (const key of Object.keys(codes)) {
       expect(english[key]).toBe(codes[key]);
     }
+  });
+});
+
+// A line English dropped stays in a translation unread, and a translator
+// keeps tending it.
+describe('every other catalogue', () => {
+  it('holds no key English does not hold', () => {
+    const orphans = LOCALES.flatMap((tag) =>
+      Object.keys({ ...CORE_CATALOGUES[tag], ...WIZARD_CATALOGUES[tag] })
+        .filter((key) => english[key] === undefined)
+        .map((key) => `${tag}: ${key}`),
+    );
+
+    expect(orphans).toEqual([]);
   });
 });
 

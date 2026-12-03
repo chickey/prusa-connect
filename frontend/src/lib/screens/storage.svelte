@@ -107,6 +107,7 @@
     devices={ctx.fleet.devices}
     {transitions}
     printerStorages={ctx.printerStorages}
+    transfers={ctx.running.rows}
     onPrint={ctx.print}
     onPrinted={(printers: readonly string[]) => {
       ctx.go(printedHref(printers));

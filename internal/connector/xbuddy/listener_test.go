@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -33,8 +34,8 @@ type keypair struct {
 }
 
 // TestTheDeviceCertificateIsHeldToWhatTheFirmwareCanUse is the check that turns
-// an afternoon at the bench into a startup message. xBuddy firmware offers one
-// cipher suite and that suite needs an ECDSA key, so an RSA certificate is a
+// an afternoon at the bench into a startup message. Every cipher suite xBuddy
+// firmware offers needs an ECDSA key, so an RSA certificate is a
 // listener no printer will ever complete a handshake with, and the printer
 // reports it as a number.
 func TestTheDeviceCertificateIsHeldToWhatTheFirmwareCanUse(t *testing.T) {
@@ -53,7 +54,7 @@ func TestTheDeviceCertificateIsHeldToWhatTheFirmwareCanUse(t *testing.T) {
 		},
 		"an RSA certificate is refused before a port is bound": {
 			block: listenerBlock(`"addr":"127.0.0.1:8443"`, tlsBlock(rsaPair)),
-			names: "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			names: "only an ECDSA certificate",
 		},
 		"a certificate file that is not there names the key and the path": {
 			block: listenerBlock(`"addr":"127.0.0.1:8443"`, tlsBlock(keypair{
@@ -232,7 +233,8 @@ func TestTheHandshakeBudgetIsReadOnlyWhereThereIsAHandshake(t *testing.T) {
 
 // TestTheDeviceListenerIsTheOneTheFirmwareSpeaks is what the host binds. The
 // profile is the dialect's, so a host that serves it offers exactly the one
-// version and the one cipher suite the firmware in the field has.
+// version and the cipher suites the firmware in the field has: AES-128-GCM in
+// older firmware and ChaCha20-Poly1305 in newer.
 func TestTheDeviceListenerIsTheOneTheFirmwareSpeaks(t *testing.T) {
 	t.Parallel()
 
@@ -271,9 +273,12 @@ func TestTheDeviceListenerIsTheOneTheFirmwareSpeaks(t *testing.T) {
 			listener.TLS.MinVersion, listener.TLS.MaxVersion)
 	}
 
-	if len(listener.TLS.CipherSuites) != 1 ||
-		listener.TLS.CipherSuites[0] != tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 {
-		t.Errorf("the profile offers %v, and the firmware offers one suite", listener.TLS.CipherSuites)
+	firmware := []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+	}
+	if !slices.Equal(listener.TLS.CipherSuites, firmware) {
+		t.Errorf("the profile offers %v, and the firmware offers %v", listener.TLS.CipherSuites, firmware)
 	}
 }
 

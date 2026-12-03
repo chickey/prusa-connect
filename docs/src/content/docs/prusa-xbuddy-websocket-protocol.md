@@ -121,7 +121,9 @@ Firmware enforces:
 
 - TLS 1.2 only
 - certificate verification required
-- cipher suite `TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256`
+- one cipher suite: `TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256` in older firmware,
+  `TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256` in newer. Newer firmware is
+  built without AES-GCM, so the server has to accept both
 
 It supports two CA modes:
 
@@ -572,7 +574,7 @@ Common fields:
 | `event` | string | Event type |
 | `state` | string | Optional printer state |
 | `command_id` | integer | Correlates event to a command |
-| `job_id` | integer | Job correlation |
+| `job_id` | integer | The print the machine holds, while it holds one. Not on `ACCEPTED` or `REJECTED` |
 | `transfer_id` | integer | Transfer correlation |
 | `reason` | string | Human-readable failure reason |
 | `machine_reason` | string | Machine-readable reason |

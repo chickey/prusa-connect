@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -449,7 +450,22 @@ func (p *Printer) reject(conn *websocket.Conn, id uint32, reason string) error {
 	return p.send(conn, event{Event: eventRejected, CommandID: &id, State: p.State(), Reason: reason})
 }
 
+// send writes one event. It puts the job number on the envelope of every event
+// but ACCEPTED and REJECTED while the machine holds a print, as the firmware
+// does, and notes the state a STATE_CHANGED told the host.
 func (p *Printer) send(conn *websocket.Conn, message event) error {
+	p.mu.Lock()
+	if message.JobID == nil && message.Event != eventAccepted && message.Event != eventRejected &&
+		p.job.path != "" && slices.Contains(machineHoldsAPrint, p.state) {
+		id := p.job.id
+		message.JobID = &id
+	}
+
+	if message.Event == eventStateChanged {
+		p.announced = message.State
+	}
+	p.mu.Unlock()
+
 	payload, err := json.Marshal(message)
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", message.Event, err)

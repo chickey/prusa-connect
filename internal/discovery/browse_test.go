@@ -58,7 +58,7 @@ func TestTheAnnouncedRecordIsBrowsedBack(t *testing.T) {
 				Version:  "1.2.3",
 				ID:       "8f14e45f-ceea-4e7a-9c2b-3d1f6a5b7c90",
 				TLS:      true,
-			}, quiet(), NewLink(quiet(), nil))
+			}, quiet(), NewLink(quiet(), nil, ""))
 
 			ctx, stop := context.WithCancel(t.Context())
 			defer stop()
@@ -204,7 +204,7 @@ func TestTheListenerHearsTheAnnouncementThenItsGoodbye(t *testing.T) {
 
 	service := "_pcl-" + token(t) + "._tcp"
 	instance := "PrusaConnect-" + token(t)
-	link := NewLink(quiet(), nil)
+	link := NewLink(quiet(), nil, "")
 
 	announcer := New(Config{
 		Enabled:  true,
@@ -265,7 +265,7 @@ func TestAUnicastQueryReachesTheResponderBesideTheListener(t *testing.T) {
 	}
 
 	service := "_pcl-" + token(t) + "._tcp"
-	link := NewLink(quiet(), nil)
+	link := NewLink(quiet(), nil, "")
 
 	announcer := New(Config{
 		Enabled:  true,
@@ -319,14 +319,15 @@ func TestTwoServersOnTheDefaultTitleEndWithTwoNames(t *testing.T) {
 
 	for i, host := range []string{"pcl-a-" + token(t), "pcl-b-" + token(t)} {
 		announcer := New(Config{Enabled: true, Services: []string{service}, Instance: title, Version: "1.2.3"},
-			quiet(), NewLink(quiet(), nil))
+			quiet(), NewLink(quiet(), nil, ""))
 		announcer.base = host
 
 		announcer.Start(ctx, 18090+i)
 		t.Cleanup(func() { announcer.Stop(context.WithoutCancel(ctx)) })
 	}
 
-	listener := NewListener(ListenerConfig{Enabled: true, Services: []string{service}}, quiet(), NewLink(quiet(), nil))
+	listener := NewListener(
+		ListenerConfig{Enabled: true, Services: []string{service}}, quiet(), NewLink(quiet(), nil, ""))
 	listener.Start(ctx, 0)
 	t.Cleanup(func() { listener.Stop(context.WithoutCancel(ctx)) })
 
@@ -362,7 +363,7 @@ func TestTwentyHidesLeaveNoGoroutineBehind(t *testing.T) {
 		Services: []string{"_pcl-" + token(t) + "._tcp"},
 		Instance: "PrusaConnect-" + token(t),
 		Version:  "1.2.3",
-	}, quiet(), NewLink(quiet(), nil))
+	}, quiet(), NewLink(quiet(), nil, ""))
 
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
@@ -433,7 +434,7 @@ func TestAConflictingPeerLeavesNoGoroutineBehind(t *testing.T) {
 	announcer := New(
 		Config{Enabled: true, Services: []string{service}, Instance: instance, Version: "1.2.3"},
 		quiet(),
-		NewLink(quiet(), nil),
+		NewLink(quiet(), nil, ""),
 	)
 
 	ctx, stop := context.WithCancel(t.Context())

@@ -231,3 +231,22 @@
     ]),
   }}
 />
+
+<!-- A long name keeps its start and its end, and the step narrows and wraps
+     beside it when the two do not fit side by side. -->
+<Story
+  name="Long File Name"
+  args={{
+    sends: source([
+      {
+        id: 'job:5',
+        deviceId: 'xl',
+        printerName: 'XL #2',
+        name: 'Bracket_Left_Reinforced_v4_FINAL.gcode',
+        step: 'sending',
+        progress: 0.01,
+        ...mine,
+      },
+    ]),
+  }}
+/>

@@ -21,7 +21,6 @@ package xbuddy
 import (
 	"encoding/json"
 	"slices"
-	"strconv"
 
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
@@ -106,19 +105,7 @@ func (s *Session) noteCancelableObjects(message inboundMessage) {
 		return
 	}
 
-	// The number is reported as well as noted, as noteJob does: a driver that
-	// writes a path of a print writes the print's id too.
-	if raw, present := message.fields["job_id"]; present {
-		var id int64
-		if json.Unmarshal(raw, &id) == nil && id > 0 {
-			s.noteJobID(id)
-			s.report(connectorapi.StatePatch{
-				Path:  telemetryPaths["job_id"],
-				Value: json.RawMessage(strconv.FormatInt(id, 10)),
-			})
-		}
-	}
-
+	// dispatchEvent has already noted and reported the number on the envelope.
 	job := s.job.Load()
 	if job <= 0 {
 		return

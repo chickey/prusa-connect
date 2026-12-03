@@ -25,4 +25,5 @@ export type UiTheme = (typeof UI_THEMES)[number];
  */
 export const readAppSettings = (
   client: AppSettingsClient,
-): Promise<UiSettings> => client.getUiSettings({});
+  signal?: AbortSignal,
+): Promise<UiSettings> => client.getUiSettings({}, signal);

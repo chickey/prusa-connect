@@ -190,3 +190,14 @@ func TestReleaseClientKeepsAPlain403AsAFailure(t *testing.T) {
 		t.Fatalf("error is %v, want ErrRelease and no wait", err)
 	}
 }
+
+// A release asset downloads under the download timeout, not the shorter one
+// that bounds reading the release list, which would cut a binary on a slow
+// link.
+func TestAReleaseAssetDownloadsUnderTheDownloadTimeout(t *testing.T) {
+	t.Parallel()
+
+	if timeout := (ReleaseClient{}).downloadClient().Timeout; timeout != defaultMachineDownloadTimeout {
+		t.Fatalf("download timeout = %v, want %v", timeout, defaultMachineDownloadTimeout)
+	}
+}

@@ -254,6 +254,7 @@ func registerMaintenance(api huma.API, cfg Config) {
 		Tags:          []string{"system"},
 		Description:   "Downloads the release a version names from the update server, or takes a release binary with its SHA256SUMS and signature in the body, and verifies its signed identity. The body carries the files base64 encoded, so it suits a small scripted upload; an offline bundle goes up with stage-server-upgrade-bundle, which streams it. Prepare the returned transaction before applying it." + upgradesOffNote,
 		DefaultStatus: http.StatusCreated,
+		Metadata:      streams(),
 		Errors: []int{
 			http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
 			http.StatusConflict, http.StatusUnprocessableEntity, http.StatusTooManyRequests,
@@ -261,6 +262,12 @@ func registerMaintenance(api huma.API, cfg Config) {
 		},
 	}, func(ctx context.Context, input *stageInput) (*maintenanceOutput[upgrade.Journal], error) {
 		if err := requireUpgrades(ctx, cfg); err != nil {
+			return nil, err
+		}
+
+		// The answer is written only once the release is downloaded and
+		// verified, which can outlast the server's write timeout.
+		if err := liftWriteDeadline(ctx); err != nil {
 			return nil, err
 		}
 

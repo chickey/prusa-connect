@@ -19,6 +19,7 @@ import type {
   SlicerInitOptions,
   SlicerWindow,
 } from '@prusa/connect-ui/slicer';
+import { type LocaleTag, SOURCE_LOCALE } from '@prusa/connect-ui/i18n';
 
 import type { Host } from '../host';
 import { log } from '../log';
@@ -64,7 +65,7 @@ export interface BridgeWindow extends SlicerWindow {
 
 /** The language and the theme the slicer asked for. */
 export interface SlicerLook {
-  language?: ReturnType<typeof slicerLanguage>;
+  language?: LocaleTag;
   dark?: boolean;
 }
 
@@ -107,7 +108,8 @@ type SlicerInitCall = SlicerInitOptions & {
 const withoutCredential = (options: SlicerInitCall): SlicerInitOptions => {
   const data: SlicerInitOptions = {};
   if (options.language !== undefined) {
-    data.language = slicerLanguage(options.language);
+    // A page script reads a language whatever the slicer named.
+    data.language = slicerLanguage(options.language) ?? SOURCE_LOCALE;
   }
   if (options.clientVersion !== undefined) {
     data.clientVersion = options.clientVersion;
@@ -160,6 +162,10 @@ export class SlicerBridge {
       (apiVersion: number) =>
       (options: SlicerInitCall): void => {
         emit('slicerinit', withoutCredential(options), apiVersion);
+        // The look comes from what the slicer named, not from the event: a
+        // language with no catalogue is English to a page script, and no
+        // choice of the person.
+        this.#configured(options);
       };
     const logout = (apiVersion: number) => (): void => {
       emit('logout', null, apiVersion);
@@ -212,9 +218,6 @@ export class SlicerBridge {
     } satisfies SlicerApiV2);
 
     // Page-lifetime listeners: the bridge lives as long as the page.
-    slicer.on('slicerinit', (options) => {
-      this.#configured(options);
-    });
     slicer.on('logout', () => {
       void this.#logout();
     });
@@ -269,13 +272,15 @@ export class SlicerBridge {
     }, ASK_MS);
   }
 
-  #configured(options: SlicerInitOptions): void {
+  #configured(options: SlicerInitCall): void {
     this.#cancelAsk?.();
     this.#cancelAsk = undefined;
     const look: SlicerLook = {};
-    if (options.language !== undefined) {
-      look.language = slicerLanguage(options.language);
-    }
+    const language =
+      options.language === undefined
+        ? undefined
+        : slicerLanguage(options.language);
+    if (language !== undefined) look.language = language;
     if (options.colorMode !== undefined) {
       look.dark = options.colorMode === 'DARK';
     }

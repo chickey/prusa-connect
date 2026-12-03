@@ -314,6 +314,22 @@ describe('the page inside PrusaSlicer', () => {
     expect(r.reloads).toBe(0);
   });
 
+  // The page keeps the language it chose without the slicer, such as the
+  // server's default, rather than taking English as if a person chose it.
+  it('names no language to the page for one it ships no catalogue for', () => {
+    const r = rig();
+
+    api(r.page).v2.init({ language: 'ja_JP', colorMode: 'DARK' });
+
+    expect(r.heard).toEqual([
+      {
+        type: 'slicerinit',
+        detail: { apiVersion: 2, data: { language: 'en', colorMode: 'DARK' } },
+      },
+    ]);
+    expect(r.looks).toEqual([{ dark: true }]);
+  });
+
   it('swaps the two nozzle flags for version 1 and not for version 2', () => {
     const r = rig();
     const { v1, v2 } = api(r.page);

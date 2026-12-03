@@ -188,3 +188,69 @@ func TestDockerPlumbingIsNotALink(t *testing.T) {
 		require.False(t, dockerPlumbing(name), name)
 	}
 }
+
+// TestTheBoundAddressComesFromTheAPIHost reads the host of core.api.addr. Only
+// an address the listener alone takes narrows the announcement: a wildcard or a
+// host name leaves every interface, as the listener then answers on all of them
+// or on one the server cannot name.
+func TestTheBoundAddressComesFromTheAPIHost(t *testing.T) {
+	t.Parallel()
+
+	for listen, want := range map[string]string{
+		":8080":                 "",
+		"0.0.0.0:8080":          "",
+		"[::]:8080":             "",
+		"printers.local:8080":   "",
+		"not an address":        "",
+		"192.168.1.20:8080":     "192.168.1.20",
+		"[::ffff:10.0.0.7]:443": "10.0.0.7",
+		"[fe80::1%eth0]:8080":   "fe80::1",
+	} {
+		got := boundAddr(listen)
+		if want == "" {
+			require.False(t, got.IsValid(), listen)
+
+			continue
+		}
+
+		require.Equal(t, netip.MustParseAddr(want), got, listen)
+	}
+}
+
+// TestALinkBoundToOneAddressAnnouncesThatAddressAlone checks that a server
+// bound to one address announces only on the interface that holds it, and
+// only that address, so no client is sent where nothing listens.
+func TestALinkBoundToOneAddressAnnouncesThatAddressAlone(t *testing.T) {
+	t.Parallel()
+
+	eth0 := announcedInterface{
+		index: 2, name: "eth0",
+		addresses: addresses(t, "192.168.1.20", "192.168.1.21", "fe80::1"),
+		prefixes: []netip.Prefix{
+			netip.MustParsePrefix("192.168.1.0/24"), netip.MustParsePrefix("192.168.1.0/24"),
+			netip.MustParsePrefix("fe80::/64"),
+		},
+	}
+	tailscale := announcedInterface{
+		index: 3, name: "tailscale0",
+		addresses: addresses(t, "100.64.0.5"),
+		prefixes:  []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10")},
+	}
+	every := []announcedInterface{eth0, tailscale}
+
+	require.Equal(t, every, boundTo(every, netip.Addr{}), "a wildcard bind keeps every interface")
+
+	got := boundTo(every, netip.MustParseAddr("192.168.1.21"))
+	require.Len(t, got, 1)
+	require.Equal(t, "eth0", got[0].name)
+	require.Equal(t, addresses(t, "192.168.1.21"), got[0].addresses)
+	require.Equal(t, []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24")}, got[0].prefixes)
+	require.Len(t, eth0.addresses, 3, "the interface read from the machine is left as it was")
+
+	got = boundTo(every, netip.MustParseAddr("fe80::1"))
+	require.Len(t, got, 1)
+	require.Equal(t, addresses(t, "fe80::1"), got[0].addresses)
+
+	require.Equal(t, every, boundTo(every, netip.MustParseAddr("127.0.0.1")),
+		"a loopback bind behind a reverse proxy keeps every interface, so the printers are still heard")
+}

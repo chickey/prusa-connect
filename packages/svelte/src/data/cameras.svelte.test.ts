@@ -209,6 +209,42 @@ describe('Cameras', () => {
     expect(listener).toBeUndefined();
   });
 
+  // A module camera starts serving once its device connects, after the page
+  // read the listing, and the page must show it without a reload.
+  it("reads the listing again when its printer's cameras change", async () => {
+    const rows = [cameraOf('front', 'printer-1', false)];
+    const { client, calls } = stubClient(rows);
+    const store = createCameras(client, 'printer-1');
+    let listener: ((event: StreamEvent) => void) | undefined;
+    store.follow({
+      subscribe: (next) => {
+        listener = next;
+
+        return () => undefined;
+      },
+    });
+    const changed = (printer: string): StreamEvent =>
+      ({
+        type: 'com.prusa.connect.device.cameras.changed',
+        id: '1',
+        payload: {},
+        envelope: { subject: `device:${printer}` },
+      }) as StreamEvent;
+    await store.load();
+    expect(store.items[0]?.serving).toBe(false);
+
+    rows[0] = cameraOf('front', 'printer-1', true);
+    listener?.(changed('printer-2'));
+    await vi.waitFor(() => {
+      expect(calls.list).toBe(1);
+    });
+    listener?.(changed('printer-1'));
+    await vi.waitFor(() => {
+      expect(store.items[0]?.serving).toBe(true);
+    });
+    expect(calls.list).toBe(2);
+  });
+
   it('gives the browser a new address on every tick', () => {
     const clock = fakeClock();
     const { client } = stubClient([]);
