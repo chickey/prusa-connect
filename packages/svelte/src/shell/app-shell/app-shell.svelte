@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
   import { ConnectLogo, Notifications, Toaster } from '../../primitives';
+  import { isCurrent } from '../rail';
   import { applyTheme, theme } from '../../styles/theme.svelte';
   import { AppFooter } from '../app-footer';
   import { ConnectionStatus } from '../connection-status';
@@ -81,7 +82,30 @@
 </script>
 
 {#snippet brand()}
-  <ConnectLogo size="xs" label={productName} />
+  <div class="flex flex-col gap-0.5">
+    <ConnectLogo size="xs" label={productName} />
+    <span class="text-[0.6rem] font-semibold tracking-widest text-muted-foreground uppercase leading-none">
+      Connect Local
+    </span>
+  </div>
+{/snippet}
+
+{#snippet headerNavLink(item: import('../../slots').NavItem)}
+  {@const Icon = item.icon}
+  {@const current = isCurrent(item.href, currentPath)}
+  <a
+    href={item.href}
+    aria-current={current ? 'page' : undefined}
+    class={[
+      'flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      current
+        ? 'bg-selected text-selected-foreground'
+        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+    ]}
+  >
+    {#if Icon}<Icon aria-hidden="true" class="size-4 shrink-0" />{/if}
+    {item.label}
+  </a>
 {/snippet}
 
 {#snippet bell()}
@@ -129,6 +153,14 @@
         {@render brand()}
       {/if}
     </span>
+    <nav aria-label={t('shell.nav')} class="flex items-center gap-1">
+      {#each navItems as item (item.id)}
+        {@render headerNavLink(item)}
+      {/each}
+      {#if settings}
+        {@render headerNavLink(settings)}
+      {/if}
+    </nav>
     <div class="flex items-center gap-2">
       <ConnectionStatus state={connection} />
       {@render bell()}
@@ -138,7 +170,7 @@
   <div class="flex min-h-0 flex-1">
     <nav
       aria-label={t('shell.nav')}
-      class="sticky hidden shrink-0 @3xl/app-shell:flex"
+      class="hidden"
       style="top: var(--app-header-height, 0px); height: calc(100svh - var(--app-header-height, 0px))"
     >
       <Rail
