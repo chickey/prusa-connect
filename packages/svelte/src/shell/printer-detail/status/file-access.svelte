@@ -13,22 +13,18 @@
     describeFault,
     formatDateTime,
     formatDuration,
-    formatUnit,
     t,
   } from '../../../i18n';
   import {
-    ABOVE_ROW_LINK,
     Badge,
     Button,
     Card,
     CardContent,
     DataRow,
-    DropdownMenuItem,
     EmptyState,
     FaultAlert,
     FileDropzone,
     FileThumbnail,
-    RowActions,
     RowList,
     THUMBNAIL_ROW_MIN_HEIGHT,
   } from '../../../primitives';
@@ -198,31 +194,20 @@
     />
   {/snippet}
   {#snippet again()}
-    <!-- A row's acts sit behind the one menu every listing uses, as on the
-      Files tab, so the card above keeps the one visible Print again. -->
     {#if printControl}
       {@const gone = files?.holds(job.path) === false}
-      {@const reason = gone
-        ? t('printerDetailStatus.command.fileGone')
-        : printControl.reason}
-      <RowActions name={job.display_name} class={ABOVE_ROW_LINK}>
-        <DropdownMenuItem
-          disabled={printControl.disabled || gone}
-          onSelect={() => {
-            printAgain(job);
-          }}
-        >
-          <PlayIcon aria-hidden="true" />
-          <span class="flex max-w-64 flex-col">
-            <span>{t('printerDetailStatus.command.printAgain')}</span>
-            {#if reason}
-              <span class="text-xs text-muted-foreground">
-                {reason}
-              </span>
-            {/if}
-          </span>
-        </DropdownMenuItem>
-      </RowActions>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={printControl.disabled || gone}
+        title={gone
+          ? t('printerDetailStatus.command.fileGone')
+          : printControl.reason}
+        onclick={() => { printAgain(job); }}
+      >
+        <PlayIcon aria-hidden="true" />
+        {t('printerDetailStatus.command.reprint')}
+      </Button>
     {/if}
   {/snippet}
   <DataRow
@@ -234,14 +219,14 @@
     wrapValues
     secondaryValues={[
       outcome,
-      formatUnit(job.progress, '%'),
-      t('printerDetailStatus.lastPrint.started', {
-        when: formatDateTime(job.started),
-      }),
-      job.ended !== undefined &&
-        t('printerDetailStatus.lastPrint.ended', {
-          when: formatDateTime(job.ended),
-        }),
+      device.model,
+      job.ended !== undefined
+        ? t('printerDetailStatus.lastPrint.ended', {
+            when: formatDateTime(job.ended),
+          })
+        : t('printerDetailStatus.lastPrint.started', {
+            when: formatDateTime(job.started),
+          }),
       spanOf(job),
     ]}
     {...printControl === undefined ? {} : { actions: again }}
