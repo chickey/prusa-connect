@@ -41,7 +41,6 @@
   } from '../printers/presentation';
   import { mayAdminister } from './info/permission';
   import PrinterRename from './info/printer-rename.svelte';
-  import PrinterSwitcher from './printer-switcher.svelte';
   import FilamentPositions from './filament-positions.svelte';
   import TelemetryChips from './telemetry-chips.svelte';
   import { PRINTER_DETAIL_TABS } from './types';
@@ -162,16 +161,6 @@
       : undefined,
   );
 
-  // The pair is the only shape with a switcher.
-  const pair = $derived.by(() => {
-    if (device === undefined || peer === undefined || printerCount !== 2) {
-      return undefined;
-    }
-
-    return peer.side === 'before'
-      ? [peer.device, device]
-      : [device, peer.device];
-  });
 </script>
 
 <div class="printer-detail mx-auto flex w-full max-w-7xl flex-col gap-6">
@@ -180,13 +169,6 @@
     page={name}
   />
 
-  {#if pair && device}
-    <PrinterSwitcher
-      printers={pair}
-      chosenId={device.id}
-      onChoose={() => onSelectPeer?.()}
-    />
-  {/if}
 
   {#if !missing}
     <FaultAlert fault={refusal} />
