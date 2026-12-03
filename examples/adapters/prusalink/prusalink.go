@@ -275,6 +275,7 @@ func (d *Driver) Baseline() connectorapi.Set {
 		VerbHome:            {Flag: true},
 		VerbSetSpeed:        {Flag: true},
 		VerbSetFlow:         {Flag: true},
+		VerbSetPrinterReady: {Flag: true},
 		VerbSendInfo:        {Flag: true},
 		VerbSendFileInfo:    {Flag: true},
 		VerbFileUpload:      {Flag: true},

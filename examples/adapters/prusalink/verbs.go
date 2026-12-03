@@ -28,6 +28,9 @@ const (
 	// VerbSetFlow sets the extrusion-flow factor in percent (M221 Snnn).
 	VerbSetFlow = connectorapi.Capability("core.command.set_flow")
 
+	// VerbSetPrinterReady marks the bed clear for the next print (M72 S1).
+	VerbSetPrinterReady = connectorapi.VerbSetPrinterReady
+
 	// VerbStartPrint starts a print from a file already on the printer's storage.
 	VerbStartPrint = connectorapi.Capability("core.command.start_print")
 

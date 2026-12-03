@@ -131,6 +131,8 @@ func (s *Session) Do(ctx context.Context, cmd connectorapi.Command) (connectorap
 		return s.doGCodeCommand(ctx, fmt.Sprintf("M220 S%s", cmd.Args["speed"]))
 	case VerbSetFlow:
 		return s.doGCodeCommand(ctx, fmt.Sprintf("M221 S%s", cmd.Args["flow"]))
+	case VerbSetPrinterReady:
+		return s.doGCodeCommand(ctx, "M72 S1")
 	}
 
 	return connectorapi.Result{}, fmt.Errorf("prusalink: unhandled verb %s", cmd.Verb)

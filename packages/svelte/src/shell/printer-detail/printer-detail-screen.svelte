@@ -31,7 +31,6 @@
     EmptyState,
     FaultAlert,
     NoLongerHere,
-    PageTrail,
     PrinterIcon,
     Spinner,
     type DetailTab,
@@ -178,11 +177,6 @@
 </script>
 
 <div class="printer-detail mx-auto flex w-full max-w-7xl flex-col gap-6">
-  <PageTrail
-    trail={[{ label: t('printerDetail.printers'), href: printersHref }]}
-    page={name}
-  />
-
 
   {#if !missing}
     <FaultAlert fault={refusal} />
@@ -202,13 +196,13 @@
     <div class="flex items-stretch gap-0 overflow-hidden rounded-lg border border-border bg-muted">
       <!-- Printer image with orange background -->
       <div
-        class="flex w-36 shrink-0 items-center justify-center"
-        style="background-color: var(--color-logo)"
+        class="flex w-36 shrink-0 items-center justify-center p-1.5"
+        style="background-color: #fa6831"
       >
         <PrinterIcon
           model={printerArtworkOf(device)}
           reported={device.model}
-          class="size-28"
+          class="size-full"
         />
       </div>
 
@@ -241,13 +235,18 @@
             {#key device.id}
               {@const shown = device}
               {#snippet defaultPositions()}
-                <FilamentPositions device={shown} {telemetry} />
+                <FilamentPositions device={shown} {telemetry} control />
               {/snippet}
-              {#if filamentPositions}
-                {@render filamentPositions(defaultPositions)}
-              {:else}
-                {@render defaultPositions()}
-              {/if}
+              <div class="flex flex-col gap-1">
+                <span class="text-xs text-muted-foreground">
+                  {t('printerDetail.chip.material')}
+                </span>
+                {#if filamentPositions}
+                  {@render filamentPositions(defaultPositions)}
+                {:else}
+                  {@render defaultPositions()}
+                {/if}
+              </div>
             {/key}
           </div>
         {/if}

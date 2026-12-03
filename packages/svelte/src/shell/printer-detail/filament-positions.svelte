@@ -15,9 +15,12 @@
     device,
     telemetry,
     only,
+    control = false,
   }: {
     device: Device;
     telemetry: TelemetrySource;
+    /** Draws each chip as a filled header control. */
+    control?: boolean;
     /** The one tool to draw, in a row that already names it. */
     only?: string | undefined;
   } = $props();
@@ -66,7 +69,7 @@
 <div
   class={[
     'flex flex-wrap items-center gap-x-2 gap-y-1.5',
-    only === undefined && 'mt-1',
+    only === undefined && !control && 'mt-1',
   ]}
 >
   {#each positions as row (row.id)}
@@ -79,6 +82,7 @@
       toolId={row.id}
       {position}
       bare={only !== undefined}
+      {control}
       {...reading}
     />
   {:else}

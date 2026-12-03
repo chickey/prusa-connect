@@ -13,6 +13,7 @@ import "github.com/prusa3d/prusa-connect/sdk/connectorapi"
 // The state words, as the PrusaLink API reports them.
 const (
 	stateIdle      connectorapi.StateName = "IDLE"
+	stateReady     connectorapi.StateName = "READY"
 	statePrinting  connectorapi.StateName = "PRINTING"
 	statePaused    connectorapi.StateName = "PAUSED"
 	stateFinished  connectorapi.StateName = "FINISHED"
@@ -43,6 +44,8 @@ func states() connectorapi.StateSet {
 	}
 
 	idle := append(append([]connectorapi.Capability{VerbSendStateInfo}, gcodeControls...), fileVerbs...)
+	// A printer whose bed may hold the last print can be marked clear.
+	settled := append([]connectorapi.Capability{VerbSetPrinterReady}, idle...)
 
 	// During a print the user may also adjust speed and flow but must not home
 	// or disable motors; temperature control is still allowed.
@@ -61,11 +64,12 @@ func states() connectorapi.StateSet {
 
 	return connectorapi.StateSet{
 		States: []connectorapi.DeviceState{
-			{Name: stateIdle, DisplayName: "Idle", Accepts: idle},
+			{Name: stateIdle, DisplayName: "Idle", Accepts: settled},
+			{Name: stateReady, DisplayName: "Ready", Accepts: idle},
 			{Name: statePrinting, DisplayName: "Printing", Accepts: printable},
 			{Name: statePaused, DisplayName: "Paused", Accepts: pausable},
-			{Name: stateFinished, DisplayName: "Finished", Accepts: idle},
-			{Name: stateStopped, DisplayName: "Stopped", Accepts: idle},
+			{Name: stateFinished, DisplayName: "Finished", Accepts: settled},
+			{Name: stateStopped, DisplayName: "Stopped", Accepts: settled},
 			{Name: stateError, DisplayName: "Error", Accepts: idle},
 			{Name: stateAttention, DisplayName: "Attention", Accepts: idle},
 			{Name: stateBusy, DisplayName: "Busy", Accepts: idle},
@@ -78,7 +82,12 @@ func states() connectorapi.StateSet {
 			{From: stateError, To: statePrinting},
 			{From: stateAttention, To: statePrinting},
 			{From: stateBusy, To: statePrinting},
+			{From: stateReady, To: statePrinting},
+			{From: stateReady, To: stateIdle},
 			// Verb-driven transitions.
+			{From: stateIdle, To: stateReady, Verb: VerbSetPrinterReady},
+			{From: stateFinished, To: stateReady, Verb: VerbSetPrinterReady},
+			{From: stateStopped, To: stateReady, Verb: VerbSetPrinterReady},
 			{From: statePrinting, To: statePaused, Verb: VerbPausePrint},
 			{From: statePaused, To: statePrinting, Verb: VerbResumePrint},
 			{From: statePrinting, To: stateStopped, Verb: VerbStopPrint},

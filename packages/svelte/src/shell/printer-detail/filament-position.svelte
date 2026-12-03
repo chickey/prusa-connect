@@ -39,6 +39,7 @@
     toolId,
     position,
     bare = false,
+    control = false,
     reported,
     empty = false,
     assignedName,
@@ -53,6 +54,8 @@
     position: string;
     /** Leaves the position out, where the row around the chip already names it. */
     bare?: boolean;
+    /** Draws the chip as a filled header control, like the readings beside it. */
+    control?: boolean;
     reported: string | undefined;
     empty?: boolean;
     assignedName?: string | undefined;
@@ -259,14 +262,21 @@
     onclick={(event: MouseEvent) => {
       if (disabledReason) event.preventDefault();
     }}
-    class={[
-      CONTROL_TRIGGER,
-      'min-h-8 max-w-full gap-1 px-1.5 text-start text-xs whitespace-normal',
-      bare && 'w-36! lg:w-60!',
-      disabledReason
-        ? 'border-dashed bg-transparent text-muted-foreground aria-disabled:cursor-not-allowed'
-        : [CONTROL_FILL, CONTROL_RING],
-    ]}
+    class={control
+      ? [
+          'inline-flex h-9 min-w-40 items-center gap-2 rounded-sm px-3 text-start text-sm text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0',
+          disabledReason
+            ? 'border border-dashed text-muted-foreground aria-disabled:cursor-not-allowed'
+            : 'cursor-pointer bg-accent hover:brightness-125',
+        ]
+      : [
+          CONTROL_TRIGGER,
+          'min-h-8 max-w-full gap-1 px-1.5 text-start text-xs whitespace-normal',
+          bare && 'w-36! lg:w-60!',
+          disabledReason
+            ? 'border-dashed bg-transparent text-muted-foreground aria-disabled:cursor-not-allowed'
+            : [CONTROL_FILL, CONTROL_RING],
+        ]}
   >
     <SpoolIcon
       aria-hidden="true"
@@ -276,8 +286,10 @@
       <span class="shrink-0 text-muted-foreground">{position}</span>
     {/if}
     <span
-      class={['min-w-0 font-medium', bare ? 'flex-1 truncate' : 'break-words']}
-      >{assignedName ?? label}</span
+      class={[
+        'min-w-0 font-medium',
+        bare || control ? 'flex-1 truncate' : 'break-words',
+      ]}>{assignedName ?? label}</span
     >
     {#if remainingGrams !== undefined}
       <span
