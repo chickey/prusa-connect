@@ -244,7 +244,7 @@
       : files.entries,
   );
 
-  let thumbnailSize = $state(0);
+  let thumbnailSize = $state(2);
 
   // The printer answers in whatever order its storage walked.
   const byOrder = (a: PrinterFileEntry, b: PrinterFileEntry): number =>
@@ -278,7 +278,7 @@
       viewSetting: 'files',
       fields: FIELDS,
       views: viewModes(['table', 'cards']),
-      initialView: 'table',
+      initialView: 'cards',
       store: browserStore(),
       rows: () => matching,
       compare: byOrder,
