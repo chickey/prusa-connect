@@ -4,6 +4,7 @@
   import type { Snippet } from 'svelte';
 
   import {
+    AXIS_Z_PATH,
     BED_PATH,
     BED_TARGET_PATH,
     CHAMBER_PATH,
@@ -91,6 +92,7 @@
   const activeTool = $derived(tools.find((tool) => tool.active)?.index);
   const speed = $derived(number(SPEED_PATH));
   const flow = $derived(number(FLOW_PATH));
+  const axisZ = $derived(number(AXIS_Z_PATH));
 
   // The same projection the Controls tab puts every one of its controls.
   const resolve = $derived(
@@ -487,6 +489,17 @@
         <Badge variant="outline" size="md" numeric>
           <NozzleIcon aria-hidden="true" />
           {formatUnit(flow, '%')}
+        </Badge>
+      </dd>
+    </div>
+  {/if}
+
+  {#if axisZ !== undefined}
+    <div>
+      <dt class="sr-only">{t('printerDetail.chip.axisZ')}</dt>
+      <dd>
+        <Badge variant="outline" size="md" numeric>
+          {formatUnit(axisZ, 'mm', { maximumFractionDigits: 2 })}
         </Badge>
       </dd>
     </div>
