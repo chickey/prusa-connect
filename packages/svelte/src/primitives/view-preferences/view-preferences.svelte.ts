@@ -50,7 +50,7 @@ export const DEFAULT_VIEW_FIELDS: readonly DefaultViewField[] = [
     id: 'files',
     labelKey: 'settingsAppearance.defaultViews.files',
     modes: ['table', 'cards'],
-    initial: 'table',
+    initial: 'cards',
   },
   {
     id: 'tags',

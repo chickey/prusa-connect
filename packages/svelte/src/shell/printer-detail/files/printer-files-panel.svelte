@@ -278,7 +278,7 @@
       viewSetting: 'files',
       fields: FIELDS,
       views: viewModes(['table', 'cards']),
-      initialView: 'cards',
+      initialView: 'table',
       store: browserStore(),
       rows: () => matching,
       compare: byOrder,
