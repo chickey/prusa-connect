@@ -1,2 +1,2 @@
 ### Fixed
-- The PrusaLink driver no longer records a failed print when the printer is power-cycled while PrusaLink is running. Previously, the brief transient job state the printer reports during its startup sequence appeared as an error entry in Recent prints.
+- The PrusaLink driver no longer records spurious failed or stopped prints when the MK3S is power-cycled while PrusaLink is running. Job data is now only forwarded to the host once the printer reports elapsed print time, which filters out the transient job state the firmware emits during power-on and power-off.
