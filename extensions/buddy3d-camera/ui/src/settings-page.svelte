@@ -15,6 +15,7 @@
   import { printerHref } from '@prusa/connect-ui/shell';
   import type { PairedCamera } from './api';
   import { held } from './held';
+  import { setupChecks } from './camera-problems';
   import { snapshotIntervals } from './snapshot-intervals';
   import buddyImage from './assets/buddy3d.webp';
   import coreImage from './assets/buddy3d-core-one.webp';
@@ -82,6 +83,9 @@
   );
   const when = (value: string | undefined): string =>
     value === undefined ? t('buddy3d.never') : new Date(value).toLocaleString();
+  const checks = $derived(
+    store.status === undefined ? [] : setupChecks(store.status),
+  );
   const clear = (): void => {
     query = '';
     unassignedOnly = false;
@@ -90,24 +94,12 @@
 
 <div class="@container/cameras flex flex-col gap-4">
   {#if store.status !== undefined}
-    <section
-      class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
-      data-part="server"
-    >
-      <p>
-        {t('buddy3d.address', {
-          address: `${store.status.address}:${String(store.status.port)}`,
-        })}
-      </p>
-      <Badge variant={store.status.listening ? 'success' : 'destructive'}
-        >{t(
-          store.status.listening ? 'buddy3d.listening' : 'buddy3d.notListening',
-        )}</Badge
+    {#if checks.some((check) => !check.ok)}<p
+        class="text-sm text-destructive"
+        data-part="setup-incomplete"
       >
-      {#if store.status.problem}<p class="text-destructive">
-          {store.status.problem}
-        </p>{/if}
-    </section>
+        {t('buddy3d.check.incomplete')}
+      </p>{/if}
   {/if}
   {#if store.problem !== ''}<Alert variant="destructive"
       ><AlertDescription>{store.problem}</AlertDescription></Alert

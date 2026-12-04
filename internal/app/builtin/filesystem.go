@@ -57,6 +57,41 @@ func newFilesystem(ctx context.Context, handle host.Handle, spec registry.Spec) 
 	return provider, nil
 }
 
+// DirectoryKey is one setting of a disk storage that names a directory the
+// storage keeps its files in, and the value as the operator wrote it.
+type DirectoryKey struct {
+	Key string
+	Dir string
+}
+
+// StorageDirectories returns the directory settings of a disk storage block:
+// `root` for the filesystem type, `path` for the local and temporary types. A
+// value is returned as written, because the store resolves exactly that text.
+// A block that does not decode has none, and the type's own decoder reports
+// the fault.
+func StorageDirectories(settings json.RawMessage) []DirectoryKey {
+	var keys struct {
+		Root string `json:"root"`
+		Path string `json:"path"`
+	}
+
+	if err := json.Unmarshal(settings, &keys); err != nil {
+		return nil
+	}
+
+	var found []DirectoryKey
+
+	if keys.Root != "" {
+		found = append(found, DirectoryKey{Key: "root", Dir: keys.Root})
+	}
+
+	if keys.Path != "" {
+		found = append(found, DirectoryKey{Key: "path", Dir: keys.Path})
+	}
+
+	return found
+}
+
 // allowedExtensions reads the allowlist. A nil pointer is a key nobody wrote
 // and means the built-in list. An empty list means no restriction.
 func allowedExtensions(settings filesystemConfig) []string {

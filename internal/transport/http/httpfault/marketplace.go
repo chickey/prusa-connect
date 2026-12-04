@@ -20,12 +20,12 @@ const (
 // The codes an install from a marketplace, or from any fetched release,
 // answers. Each names what the operator can do next.
 var (
-	// 400, because the request named a digest and the bytes it led to are
-	// not those. Nothing was unpacked, so a retry after the marketplace or the
-	// URL is fixed starts from nothing.
+	// 400, because the bytes fetched are not those the catalogue lists. Nothing
+	// was unpacked, so a retry after the catalogue or the URL is fixed starts
+	// from nothing.
 	moduleDigestMismatch = fault.Register(
 		fault.DomainValidation(), "MODULE_DIGEST_MISMATCH", http.StatusBadRequest, fault.Document(
-			"The downloaded release is not the one the request or the marketplace names",
+			"The downloaded release is not the one this server's catalogue lists",
 			"The bytes fetched from the release's address hash to another SHA-256 than the one "+
 				"stated, so this server refused them before unpacking anything. Ask the marketplace "+
 				"for the module again, or check that the address and the digest belong together.",
@@ -34,15 +34,54 @@ var (
 			paramNameSource, paramNameDeclared, paramNameFound,
 		))
 
-	// 400, because the request asked the marketplace for something it does
-	// not offer: an unknown module, a version it does not list, or one built
+	// 400, because the request asked for something no catalogue this server
+	// reads offers: an unknown module, a version it does not list, or one built
 	// for another platform or another core.
 	moduleNotOffered = fault.Register(
 		fault.DomainValidation(), "MODULE_NOT_OFFERED", http.StatusBadRequest, fault.Document(
-			"The marketplace offers no such release for this server",
-			"Read the module index again and install a version a row offers, or name the release's "+
-				"address in from. The marketplace lists only releases built for this server's platform "+
-				"and accepting its version.",
+			"No catalogue this server reads offers such a release for this server",
+			"Read the module index again and install a version a row offers. The index file, "+
+				"core.modules_local and the marketplace are the only sources. The marketplace lists "+
+				"only releases built for this server's platform and accepting its version.",
+			fault.RetryNever,
+			fault.ShowDetail,
+			paramNameName, paramNameVersion,
+		))
+
+	// 400, because the request named an address or a digest that the local
+	// index, core.modules_local and the marketplace do not give for the
+	// release. This server installs only what its own catalogue names.
+	moduleSourceNotListed = fault.Register(
+		fault.DomainValidation(), "MODULE_SOURCE_NOT_LISTED", http.StatusBadRequest, fault.Document(
+			"The release's address or digest is not one this server's catalogue names",
+			"An install takes the address and the digest of a release from the local index, "+
+				"core.modules_local or the marketplace, and a request that names another one is "+
+				"refused. Leave from and sha256 out, or copy them from the module's row in the index.",
+			fault.RetryNever,
+			fault.ShowDetail,
+			paramNameName, paramNameVersion,
+		))
+
+	// 409, because the local index lists one module and version more than
+	// once, with different addresses or digests, and this server will not
+	// choose between them.
+	moduleSourceAmbiguous = fault.Register(
+		fault.DomainResource(), "MODULE_SOURCE_AMBIGUOUS", http.StatusConflict, fault.Document(
+			"The local index lists this release more than once with different sources",
+			"Edit index.json in the modules directory so the module and version appear once, "+
+				"or with the same source and sha256 each time.",
+			fault.RetryNever,
+			fault.ShowDetail,
+			paramNameName, paramNameVersion,
+		))
+
+	// 409, because the release is older than the one installed and the
+	// request did not say it wants that.
+	moduleDowngrade = fault.Register(
+		fault.DomainResource(), "MODULE_DOWNGRADE_REFUSED", http.StatusConflict, fault.Document(
+			"The release is older than the one installed",
+			"Install a release that is not older than the installed one, or send allow_downgrade "+
+				"to replace the module with the older release.",
 			fault.RetryNever,
 			fault.ShowDetail,
 			paramNameName, paramNameVersion,
@@ -54,8 +93,8 @@ var (
 	marketplaceDisabled = fault.Register(
 		fault.DomainResource(), "MARKETPLACE_DISABLED", http.StatusConflict, fault.Document(
 			"The marketplace is switched off on this server",
-			"Switch the marketplace on again in the Extensions settings, or install the release from a "+
-				"path or an address in from. Modules already installed from it keep running.",
+			"Switch the marketplace on again in the Extensions settings, or install the release from the "+
+				"local index. Modules already installed from it keep running.",
 			fault.RetryNever,
 			fault.ShowDetail,
 			paramNameSource,
@@ -90,7 +129,7 @@ var (
 		fault.DomainResource(), "MARKETPLACE_UNREACHABLE", http.StatusBadGateway, fault.Document(
 			"The marketplace did not answer, so this server cannot say what it offers",
 			"Try again in a moment. If it keeps failing, check that core.marketplace.url is right and "+
-				"that this server reaches it, or install the release from a path or an address in from.",
+				"that this server reaches it, or install the release from the local index.",
 			fault.RetryAllowed,
 			fault.ShowDetail,
 			paramNameSource,
@@ -105,7 +144,8 @@ var (
 			"This server could not download the release",
 			"Try again in a moment. If it keeps failing, the release's address is not one this server "+
 				"downloads from: it answered with an error, or it leads to this machine or the local "+
-				"network. Install the release from a path on this server instead.",
+				"network. The operator can list the release in index.json in the modules directory by a path on "+
+				"this server, or run prusa-connect module add -from with that path.",
 			fault.RetryAllowed,
 			fault.ShowDetail,
 			paramNameSource,
@@ -294,13 +334,48 @@ func CodeModuleDigestMismatch() fault.Code { return moduleDigestMismatch.Code() 
 // ModuleNotOffered reports a module and version the marketplace does not
 // offer this server.
 func ModuleNotOffered(module, version string) *fault.Fault {
-	return moduleNotOffered.New("the marketplace offers no release "+version+" of "+module+" for this server").With(
-		fault.StringParam(paramNameName, module),
-		fault.StringParam(paramNameVersion, version))
+	return moduleNotOffered.New("no catalogue this server reads offers release "+version+" of "+module+" for this server").
+		With(
+			fault.StringParam(paramNameName, module),
+			fault.StringParam(paramNameVersion, version))
 }
 
 // CodeModuleNotOffered names a release the marketplace does not offer.
 func CodeModuleNotOffered() fault.Code { return moduleNotOffered.Code() }
+
+// ModuleSourceNotListed reports an install whose address or digest is not the
+// one this server's catalogue gives for the release.
+func ModuleSourceNotListed(module, version string) *fault.Fault {
+	return moduleSourceNotListed.New("the catalogue this server reads does not name that address or digest for "+
+		version+" of "+module).With(
+		fault.StringParam(paramNameName, module),
+		fault.StringParam(paramNameVersion, version))
+}
+
+// CodeModuleSourceNotListed names an install refused for that.
+func CodeModuleSourceNotListed() fault.Code { return moduleSourceNotListed.Code() }
+
+// ModuleSourceAmbiguous reports a local index that lists one release twice
+// with different sources.
+func ModuleSourceAmbiguous(module, version string) *fault.Fault {
+	return moduleSourceAmbiguous.New("the local index lists "+version+" of "+module+
+		" more than once with different addresses or digests").With(
+		fault.StringParam(paramNameName, module),
+		fault.StringParam(paramNameVersion, version))
+}
+
+// CodeModuleSourceAmbiguous names an install refused for that.
+func CodeModuleSourceAmbiguous() fault.Code { return moduleSourceAmbiguous.Code() }
+
+// ModuleDowngrade reports an install of a release older than the installed one.
+func ModuleDowngrade(module, version, installed string) *fault.Fault {
+	return moduleDowngrade.New(version+" of "+module+" is older than the installed "+installed).With(
+		fault.StringParam(paramNameName, module),
+		fault.StringParam(paramNameVersion, version))
+}
+
+// CodeModuleDowngrade names an install refused because it would downgrade.
+func CodeModuleDowngrade() fault.Code { return moduleDowngrade.Code() }
 
 // MarketplaceUnreachable reports a marketplace that did not answer when an
 // install needed its catalogue.

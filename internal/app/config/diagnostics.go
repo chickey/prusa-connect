@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -44,9 +45,31 @@ func (d Diagnostics) SendTarget() string {
 	return strings.TrimRight(strings.TrimSpace(*d.SendURL), "/")
 }
 
+// SendOrigins lists the origin the browser sends the bundle to, as scheme and
+// host, or nothing when sending is off or the bundle itself is off. The page's
+// Content-Security-Policy names it in connect-src.
+func (d Diagnostics) SendOrigins() []string {
+	if !d.On() {
+		return nil
+	}
+
+	parsed, err := url.Parse(d.SendTarget())
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil
+	}
+
+	return []string{parsed.Scheme + "://" + strings.ToLower(parsed.Host)}
+}
+
+// cspHostSource is the host and port of a CSP host-source. SendOrigins writes
+// the host into a Content-Security-Policy header, where a `;` or a space would
+// start another directive or source.
+var cspHostSource = regexp.MustCompile(`^[a-z0-9.-]+(:[0-9]{1,5})?$`)
+
 // validate refuses a send address the browser could not post to: one that is
-// not an absolute http or https URL, or one carrying a user, a query or a
-// fragment, which the upload path is appended after.
+// not an absolute http or https URL, one carrying a user, a query or a
+// fragment, which the upload path is appended after, or one whose host cannot
+// be written into the page's Content-Security-Policy.
 func (d Diagnostics) validate() error {
 	target := d.SendTarget()
 	if target == "" {
@@ -55,7 +78,8 @@ func (d Diagnostics) validate() error {
 
 	parsed, err := url.Parse(target)
 	if err != nil || (parsed.Scheme != schemeHTTP && parsed.Scheme != schemeHTTPS) ||
-		parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
+		!cspHostSource.MatchString(strings.ToLower(parsed.Host)) {
 		return fmt.Errorf("%w: core.diagnostics.send_url is %q, expected an http or https address "+
 			"such as %s", ErrInvalid, target, DefaultDiagnosticsSendURL)
 	}

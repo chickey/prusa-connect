@@ -120,7 +120,7 @@ func TestAnUpdateWhoseMigrationFailsIsTakenBack(t *testing.T) {
 	deployment.installer.settle = settle
 
 	install := func(built *artefact, version string) (httpapi.ModuleInstallation, error) {
-		return deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+		return installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 			Module: notesPath, Version: version, From: aReleaseOfNotes(t, built, version), Approve: true,
 		})
 	}

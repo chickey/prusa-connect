@@ -4,6 +4,16 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.10.4 - 2026-12-04
+
+### Added
+
+- The How to tab opens with a setup check: the data directory, the address cameras connect to, the camera port allowed and the port open, each marked done or not. A step not done says what to do and on which tab. Every step is shown, so a second missing grant no longer appears only after the first is fixed. An address found automatically says so. The Buddy3D cameras tab says when setup is not finished. `GET /status` answers `data_granted`, `port_granted` and `address_guessed`.
+
+### Fixed
+
+- The camera's setup says why Download local_cfg.tar is greyed out when the module cannot give a camera its address yet. That happens when no port or data directory was granted or the machine has no IPv4 address. Before, the button was greyed out with no reason beside it, and the reason was only on the extension's page.
+
 ## 0.10.3 - 2026-12-03
 
 ### Fixed

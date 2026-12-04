@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -15,6 +15,7 @@ import ThrowingPane from '../../test/throwing-pane.svelte';
 import ThrowingSection from '../../test/throwing-section.svelte';
 import { SlotRegistry } from '../registry.svelte';
 import type { ModuleContributes } from '../types';
+import type { ModuleLoader } from '../loader.svelte';
 import SlotOutlet from './slot-outlet.svelte';
 
 const contributes: ModuleContributes = {
@@ -623,6 +624,61 @@ describe('SlotOutlet', () => {
       );
       expect(container.querySelector('h3')).toBeNull();
       expect(wrapper?.getAttribute('role')).toBeNull();
+    });
+  });
+
+  describe('the bundles it imports', () => {
+    const spyLoader = () => {
+      const activate = vi.fn(() => Promise.resolve());
+      const activateFor = vi.fn<(names: readonly string[]) => Promise<void>>(
+        () => Promise.resolve(),
+      );
+      const loader = {
+        ready: true,
+        activate,
+        activateFor,
+      } as unknown as ModuleLoader;
+
+      return { loader, activate, activateFor };
+    };
+
+    it('imports every bundle when it names no module', async () => {
+      const { loader, activate, activateFor } = spyLoader();
+
+      await render(SlotOutlet, {
+        props: {
+          screen: 'printer-detail',
+          name: 'device-section',
+          deviceId: 'p',
+          registry: new SlotRegistry(),
+          loader,
+        },
+      });
+
+      expect(activate).toHaveBeenCalledOnce();
+      expect(activateFor).not.toHaveBeenCalled();
+    });
+
+    it('imports only the bundle of the module it names, and the next one when the name changes', async () => {
+      const { loader, activate, activateFor } = spyLoader();
+      const screen = render(SlotOutlet, {
+        props: {
+          screen: 'printer-detail',
+          name: 'camera-section',
+          camera: 'front',
+          namespace: 'x',
+          registry: new SlotRegistry(),
+          loader,
+        },
+      });
+      await screen;
+
+      expect(activateFor).toHaveBeenCalledWith(['x']);
+      expect(activate).not.toHaveBeenCalled();
+
+      await (await screen).rerender({ namespace: 'y' });
+
+      expect(activateFor).toHaveBeenLastCalledWith(['y']);
     });
   });
 });

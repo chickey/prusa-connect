@@ -94,36 +94,6 @@ type ModuleInstaller interface {
 	) ([]ModuleDatabasePurged, error)
 }
 
-// ModuleRelease is one install: which module, which release of it, and where
-// the bytes are.
-//
-// The module path is separate from the release because the namespace every
-// address of this module is built from is derived from the path and from
-// nothing in the manifest.
-type ModuleRelease struct {
-	Module        string                `json:"module"                   doc:"The module's path, which is the repository it is built from. The namespace every address of this module is built from is derived from it."                                                                                                                                                                                                                            maxLength:"253"  minLength:"1"`
-	Version       string                `json:"version"                  doc:"The release to accept, in the range grammar a module author already writes: 1.2.3 names one release, ^1.2.0 names a set, * takes whatever the manifest says. The manifest is held to it."                                                                                                                                                                             maxLength:"128"  minLength:"1"`
-	From          string                `json:"from,omitempty"           doc:"Where the bytes are: an https URL of the release archive, which takes sha256, or a directory or .tar.gz on this server's own filesystem. Omitted, the release is the one the configured marketplace offers for this module and version, fetched from where it says and checked against its digest. Fetching a release from a repository by tag is not in this build." maxLength:"2048" minLength:"1"`
-	Sha256        string                `json:"sha256,omitempty"         doc:"The SHA-256 of the .tar.gz, as 64 hex digits. Required when from is a URL: a fetched release whose bytes hash to anything else is refused before it is unpacked. Ignored for a path on this server, whose checksums.txt is verified instead."                                                                                                                         maxLength:"64"                 pattern:"^[0-9a-fA-F]{64}$"`
-	Approve       bool                  `json:"approve,omitempty"        doc:"Whether to write the permissions and the events the manifest asks for and switch the instance on. Without it the module is installed, switched off, and the answer says what it asked for."`
-	RecordsMiB    int                   `json:"records_mib,omitempty"    doc:"With approve, the room to grant the module's records in MiB, in place of what its manifest asks for. Zero grants what it asks for, or on an update keeps a room the operator set, and without approve a value is refused."                                                                                                                                                                                                       minimum:"0" maximum:"1024"`
-	MemoryMiB     int                   `json:"memory_mib,omitempty"     doc:"With approve, the memory budget of the module's process in MiB, from 16 to 8192, in place of what its manifest recommends. Zero follows the recommendation, or on an update keeps a budget the operator set, and without approve a value is refused."                                                                                                                                                                            minimum:"0" maximum:"8192"`
-	ApproveListen bool                  `json:"approve_listen,omitempty" doc:"With approve, also grant the ports the manifest lists under needs.listen. A port is reachable from the network, so it is approved apart from the other requests. Without it the module is installed without its ports, and requests lists each one."`
-	Listen        map[string]ModulePort `json:"listen,omitempty"         doc:"With approve_listen, the port to grant under each name the manifest lists, in place of the port it asks for. The network stays the one the manifest names. A name the manifest does not list is refused."`
-	// Database is where the module's own database goes. The operator chooses
-	// it and the module does not.
-	Database *ModuleDatabaseChoice `json:"database,omitempty" doc:"With approve, where the database of its own goes, for a manifest that asks for one under needs.database. Omitted on a first install, it is a SQLite file in the module's data directory. Omitted on an update, the database the module already has is kept. Refused without approve, and for a manifest that asks for no database."`
-	// Settings is what `module add -settings` reads from a file. A module with
-	// a required setting does not start without it, so an install that could
-	// not carry it would answer failed every time.
-	Settings ResourceConfig `json:"settings,omitempty" doc:"The module's settings, written into the same declaration: the keys the manifest declares under options, such as the address of the system it sends to. A key left out takes the manifest's default. A required key with no value stops the start, and the answer's state is failed with the key in reason. On a reinstall of the same module, leaving settings out keeps each stored key the new manifest still declares with the same type, and a credential sent as the marker a read answers keeps the stored credential, as put-resource does. A release under another module path is refused with MODULE_NAME_TAKEN. It is what module add -settings reads from a file."`
-	// Expect is what the page showed the operator. The manifest is held to it,
-	// so an approve never grants a request the operator did not read.
-	Expect *ModuleRequests `json:"expect,omitempty" doc:"With approve, the requests the page showed the operator before they approved, usually copied from the index row. An install whose manifest asks for anything beyond them is refused with MODULE_REQUESTS_CHANGED and nothing is written. Omitted, only a marketplace install is held, to what the marketplace lists for the release."`
-	// Dependencies is the plan the person approved.
-	Dependencies []ModuleReleaseRef `json:"dependencies,omitempty" doc:"The modules plan-module-install answered for this release, which the person approved with it. The install adds exactly these, in the order the plan gives, with the same approve. A plan that resolves differently now is refused with MODULE_PLAN_CHANGED and nothing is written. Omitted, the install adds nothing and is refused with MODULE_PLAN_CHANGED when the release requires a module this server does not have."`
-}
-
 // ModuleReleaseRef names one release of one module.
 type ModuleReleaseRef struct {
 	Module  string `json:"module"  doc:"The module's path." maxLength:"253" minLength:"1" example:"github.com/acme/threemf"`
@@ -323,7 +293,7 @@ type ModuleOffer struct {
 	Name        string `json:"name"                  doc:"What the module calls itself, for a card heading."`
 	Description string `json:"description,omitempty" doc:"One sentence saying what it does."`
 	Version     string `json:"version"               doc:"The release the index offers."`
-	Source      string `json:"source"                doc:"Where that release's bytes are, which an install passes back as from."`
+	Source      string `json:"source"                doc:"Where that release's bytes are. An install takes the address from this row by module and version, and from, when a request sends it, must equal this value."`
 	Author      string `json:"author,omitempty"      doc:"Who answers for the module, where the index names one. It is the manifest's codeowner, copied into the index row."`
 	Kind        string `json:"kind,omitempty"        doc:"The resource kind it is declared under, so a page can say what it plugs into."`
 	Installed   bool   `json:"installed"             doc:"Whether this deployment already declares this module. The instance it declares is on the resources listing, with the version it is running."`
@@ -482,11 +452,18 @@ func registerInstallModule(api huma.API, cfg Config) {
 			"the settings with put-resource, which starts the module again. `running` is true only when the " +
 			"module is serving, and `restart` is true only when this server still has to be restarted " +
 			"to pick the declaration up.\n\n" +
-			"With no `from`, the release is the one the configured marketplace offers for `module` at " +
-			"exactly `version`, and its digest is the marketplace's. Every fetched release is hashed " +
-			"while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the " +
-			"stated digest, before anything is unpacked. A `from` URL takes `sha256`. A download is " +
-			"https, and so is every redirect it follows. It never connects to this machine or the " +
+			"The release is the one this server's own catalogue names for `module` and `version`: " +
+			"the local index file and core.modules_local first, then the configured marketplace, " +
+			"which is asked for exactly `version`. The address and the digest come from that row. " +
+			"`from` and `sha256` are optional claims, and a request whose values differ from the " +
+			"row's is refused with MODULE_SOURCE_NOT_LISTED before anything is read or downloaded. " +
+			"A row this server cannot install from is refused with MODULE_NOT_OFFERED, and an index " +
+			"file that cannot be read fails the install as it fails the listing. " +
+			"A local archive is refused with MODULE_DIGEST_MISMATCH when the row lists a digest " +
+			"and the archive has another. " +
+			"Every fetched release is hashed while it is written and refused with " +
+			"MODULE_DIGEST_MISMATCH when it differs from the row's digest, before anything is " +
+			"unpacked. A download is https, and so is every redirect it follows. It never connects to this machine or the " +
 			"local network, except to the port of a marketplace configured on loopback for local " +
 			"development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail " +
 			"whatever the address answered.\n\n" +
@@ -510,7 +487,9 @@ func registerInstallModule(api huma.API, cfg Config) {
 			"wrote by hand that is the same as one of those is taken back too. Installs and " +
 			"removals of modules run one at a time.\n\n" +
 			"Installing over an installed module is the update: the running process is stopped " +
-			"before its files are replaced. With `approve`, an update keeps what the operator " +
+			"before its files are replaced. A release older than the installed one is refused with " +
+			"MODULE_DOWNGRADE_REFUSED unless the request carries `allow_downgrade`; the same release " +
+			"again is not a downgrade. With `approve`, an update keeps what the operator " +
 			"decided: a permission or an event they took away stays away, a records room they set is " +
 			"kept unless `records_mib` names another, and `added` lists what the release asks for " +
 			"that the one before did not.\n\n" +
@@ -612,7 +591,7 @@ func registerModuleIndex(api huma.API, cfg Config) {
 		Summary:     "The modules this deployment can install",
 		Description: "One row per module an operator can install: what it is called, what it does, the " +
 			"release on offer, where that release's bytes are, and whether this deployment already has " +
-			"it. `source` is what install-module takes as `from`, so a card installs what it shows. " +
+			"it. install-module takes the release's address from this row by module and version, and a `from` in the request must equal `source`. " +
 			"When `requests_known` is true, `permissions`, `events`, `check_absent_people`, " +
 			"`list_people` and `records_mib` are every request of the release, and a page sends them back as `expect`; " +
 			"when it is false, a page installs without `approve` first and reads the answer's " +

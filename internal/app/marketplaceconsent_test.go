@@ -112,13 +112,13 @@ func TestAReleaseOfAnotherModuleCannotTakeAnInstalledName(t *testing.T) {
 	installer, configPath := theInstaller(t, true)
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.NoError(t, err)
 
 	// The same manifest name under another module path is another module.
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: "github.com/mallory/spools", Version: "1.0.0", From: release, Approve: true,
 	})
 	requireCode(t, err, httpfault.CodeModuleNameTaken())
@@ -155,7 +155,7 @@ func TestAMarketplaceReleaseAskingMoreThanListedIsRefused(t *testing.T) {
 	market := newFakeMarketplace(t, archiveBytes(t, asking("1.0.0", 0, "observe", "operate")), "1.0.0")
 	installer, configPath := marketInstaller(t, market.server.URL)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	requireCode(t, err, httpfault.CodeModuleRequestsChanged())
@@ -166,7 +166,7 @@ func TestAMarketplaceReleaseAskingMoreThanListedIsRefused(t *testing.T) {
 	require.Empty(t, rows, "a refused install declared something")
 
 	// Without approve nothing is granted, and the answer lists every request.
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 	})
 	require.NoError(t, err)
@@ -180,7 +180,7 @@ func TestAMarketplaceReleaseWithinItsListingIsInstalled(t *testing.T) {
 	market.asks = &marketplaceRelease{Permissions: []string{"observe", "operate"}, RecordsMiB: 64}
 	installer, _ := marketInstaller(t, market.server.URL)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	require.NoError(t, err)
@@ -193,14 +193,14 @@ func TestAnExpectTheManifestExceedsIsRefused(t *testing.T) {
 	installer, _ := theInstaller(t, true)
 	release := aRelease(t, asking("1.0.0", 64, "observe"), true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 		Expect: &httpapi.ModuleRequests{Permissions: []string{"observe"}, RecordsMiB: 16},
 	})
 	requireCode(t, err, httpfault.CodeModuleRequestsChanged())
 	require.Contains(t, err.Error(), "records 64 MiB")
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 		Expect: &httpapi.ModuleRequests{Permissions: []string{"observe"}, RecordsMiB: 64},
 	})
@@ -212,7 +212,7 @@ func TestAnUpdateKeepsWhatTheOperatorDecided(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 		From: aRelease(t, asking("1.0.0", 64, "observe"), true),
 	})
@@ -225,7 +225,7 @@ func TestAnUpdateKeepsWhatTheOperatorDecided(t *testing.T) {
 	// The operator takes observe away and gives the records less room.
 	operatorChanges(t, installer.core.Overlay, []string{}, 16)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "2.0.0", Approve: true,
 		From: aRelease(t, asking("2.0.0", 128, "observe", "operate"), true),
 	})
@@ -239,7 +239,7 @@ func TestAnUpdateKeepsWhatTheOperatorDecided(t *testing.T) {
 	require.Equal(t, []string{"observe", "operate"}, second.Spec.Module.Asked.Permissions)
 
 	// A room the request names wins over the one the operator set.
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "2.0.0", Approve: true, RecordsMiB: 32,
 		From: aRelease(t, asking("2.0.0", 128, "observe", "operate"), true),
 	})
@@ -253,13 +253,13 @@ func TestAnUpdateWithNoRecordedAskGrantsWhatTheManifestAsks(t *testing.T) {
 	installer, configPath := theInstaller(t, true)
 
 	// Installed without approve, so nothing was decided and no ask is kept.
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, asking("1.0.0", 0, "observe"), true),
 	})
 	require.NoError(t, err)
 	require.Nil(t, declarationOf(t, installer, configPath).Spec.Module.Asked)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 		From: aRelease(t, asking("1.0.0", 0, "observe"), true),
 	})
@@ -281,7 +281,7 @@ func TestABetaIsNotOfferedAsTheUpdateOfAStableInstall(t *testing.T) {
 	require.Equal(t, channelBeta, index.Items[0].Channel, "a module nobody installed lost its beta row")
 
 	// Installed from a path, which is the stable channel.
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, bothHalvesManifest(), true), Approve: true,
 	})
 	require.NoError(t, err)
@@ -294,7 +294,7 @@ func TestABetaIsNotOfferedAsTheUpdateOfAStableInstall(t *testing.T) {
 	}
 
 	// Installed from the beta channel, the beta row is its update.
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	require.NoError(t, err)
@@ -341,7 +341,7 @@ func TestAFailedMarketplaceDownloadIsTheMarketplacesFault(t *testing.T) {
 	market.missing = true
 	installer, _ := marketInstaller(t, market.server.URL)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	requireCode(t, err, httpfault.CodeModuleDownloadFailed())
@@ -356,7 +356,7 @@ func TestAURLWithNoDigestIsRefused(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: "https://plugins.example/spools-1.0.0.tar.gz",
 	})
 	requireCode(t, err, httpfault.CodeRequestInvalid())
@@ -430,12 +430,12 @@ func TestLoopbackIsReachedOnlyBesideALocalMarketplace(t *testing.T) {
 		"no marketplace":    first(theInstaller(t, true)),
 		"a public one only": first(installerReading(t, "https://plugins.example")),
 	} {
-		_, err := installer.Install(t.Context(), "user:operator", release)
+		_, err := installAt(t.Context(), installer, "user:operator", release)
 		requireCode(t, err, httpfault.CodeModuleDownloadFailed())
 		require.NotContains(t, err.Error(), "local network", name)
 	}
 
-	_, err := first(marketInstaller(t, market.server.URL)).Install(t.Context(), "user:operator", release)
+	_, err := installAt(t.Context(), first(marketInstaller(t, market.server.URL)), "user:operator", release)
 	require.NoError(t, err, "a local marketplace's own storage on another loopback port was refused")
 }
 
@@ -553,7 +553,7 @@ func TestALocalModuleIsOfferedWithItsManifestsFacts(t *testing.T) {
 	require.Equal(t, []string{"observe"}, offer.Permissions)
 	require.Equal(t, 64, offer.RecordsMiB)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: offer.Module, Version: offer.Version, From: offer.Source, Approve: true,
 	})
 	require.NoError(t, err)

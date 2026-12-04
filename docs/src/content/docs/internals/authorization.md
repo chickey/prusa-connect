@@ -172,6 +172,8 @@ sequenceDiagram
    caller does not have. `bound` refuses a write that takes access from a
    person above the caller, or the caller's own last way to administer the
    object. `authorizeOnOrg` checks the same on every object of an org.
+   `WriteGrant` first refuses a module instance given manager or owner on a
+   device or manager on a resource kind (ADR-20261201-qc4).
 4. `reprojectScope` in `internal/authz/scope.go` rebuilds the rows of the
    objects that moved, or `reproject` rebuilds every row when more than 64
    moved. `localDeviceAccess` in `internal/authz/project.go` takes the highest
@@ -334,6 +336,7 @@ A client sees a refusal as a problem document with a code from
 | a dangerous verb without a verb row or ownership | refuses after the class check, and records the refused command | status 403, `ACCESS_DENIED` with `verb` |
 | a grant gives more than the writer has, or removes the writer's own last way to administer | refuses inside the transaction | status 403, `ACCESS_DENIED` |
 | the last org admin changes their own role | refuses | status 409, `LAST_ADMINISTRATOR` |
+| a module instance given manager or owner on a device, manager on a resource kind, or a dangerous verb | refuses inside the write | status 422, `MODULE_GRANT_TOO_WIDE` |
 | a relation or subject shape outside the vocabulary | refuses before the store | status 400, `UNKNOWN_RELATION` or `INVALID_SUBJECT` |
 | the database fails during a check | returns an error, never "allowed" | status 500, `GRAPH_UNAVAILABLE`. The driver error is in the log only |
 | a stored tuple is not in the vocabulary, as after a restore | refuses the read | status 500, `INVALID_STORED_TUPLE` |

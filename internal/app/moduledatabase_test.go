@@ -111,7 +111,7 @@ func TestAnInstallOverHTTPGrantsTheDatabaseItShowed(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, databaseManifest(), true), Approve: true,
 		Database: &httpapi.ModuleDatabaseChoice{Mode: "postgres", DSN: theOperatorsDSN},
 		Expect:   &httpapi.ModuleRequests{Permissions: []string{"observe"}, Database: true},
@@ -121,7 +121,7 @@ func TestAnInstallOverHTTPGrantsTheDatabaseItShowed(t *testing.T) {
 
 	installer, _ = theInstaller(t, true)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, databaseManifest(), true), Approve: true,
 		Expect: &httpapi.ModuleRequests{Permissions: []string{"observe"}},
 	})

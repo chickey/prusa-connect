@@ -60,6 +60,8 @@ func TestAModuleRouteIsMountedUnderItsNamespaceAndAuthorized(t *testing.T) {
 	// Reached, by a caller who holds the kind, at the address rule 12 names.
 	answered := served.reader.get(t, moduleGroup+"/spools")
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
+	require.Equal(t, "default-src 'none'; sandbox", answered.header.Get("Content-Security-Policy"))
+	require.Equal(t, "nosniff", answered.header.Get("X-Content-Type-Options"))
 
 	var body map[string]any
 	require.NoError(t, json.Unmarshal([]byte(answered.body), &body))
@@ -283,6 +285,8 @@ func TestAModuleMountedAtARootPrefixIsReachedThereOnTheRealSurface(t *testing.T)
 	// Reached at the prefix, with the prefix taken off and the principal on.
 	answered := served.reader.get(t, mount+"/spools")
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
+	require.Equal(t, "default-src 'none'; sandbox", answered.header.Get("Content-Security-Policy"))
+	require.Equal(t, "nosniff", answered.header.Get("X-Content-Type-Options"))
 
 	var body map[string]any
 	require.NoError(t, json.Unmarshal([]byte(answered.body), &body))

@@ -28,6 +28,11 @@ import {
 import { announceNotice } from '@prusa/connect-ui/shell';
 import { bind } from 'fractal-client';
 
+import {
+  type BrowserStorages,
+  loadNewPage,
+  type OriginData,
+} from './browser-state';
 import { FractalShares } from './fractal-shares.svelte';
 import { FractalPrinters } from './fractal-printers.svelte';
 import { FractalStores } from './fractal-stores.svelte';
@@ -182,24 +187,37 @@ export interface Leaving {
   readonly stores: PersonStores;
   /** The module loader, which admitted modules for the person who left. */
   readonly loader: { reset(): void };
-  /** The router, which still shows the address the person left open. */
-  readonly router: { replace(path: string): void };
   /** Where the next person starts. */
   readonly home: string;
+  /** True when the core ended the session, not the person. */
+  readonly refused?: boolean;
+  /** Loads a new document at the address. Nothing the old page ran survives it. */
+  readonly load: (address: string) => void;
+  readonly storages?: BrowserStorages;
+  readonly origin?: OriginData;
 }
 
 /**
- * Forgets what the person who left could read and the modules admitted for
- * them, and sends the page home. The address they left open may name what
- * only they could see.
+ * Forgets what the person who left could read, then starts a new page at
+ * `home` (see {@link loadNewPage}). The page is a new document, not a route
+ * change, so a module's code, and what it changed in the page, does not run
+ * for the next person. The address they left open may name what only they
+ * could see, so the next page starts at `home`.
  */
-export const forgetThePerson = ({
+export const forgetThePerson = async ({
   stores,
   loader,
-  router,
   home,
-}: Leaving): void => {
-  stores.reset();
-  loader.reset();
-  router.replace(home);
+  refused = false,
+  load,
+  storages,
+  origin,
+}: Leaving): Promise<void> => {
+  try {
+    stores.reset();
+    loader.reset();
+  } finally {
+    // A store that throws on reset must not keep the next person on this page.
+    await loadNewPage({ refused, load, address: home, storages, origin });
+  }
 };

@@ -166,6 +166,39 @@ func TestAnOperatorWritesTheFleetWideSinkGrantOverHTTP(t *testing.T) {
 		"a withdrawn fleet-wide tuple is still written on the org")
 }
 
+// TestAModuleInstanceIsNotGivenManagerOnAPrinterOverHTTP drives the refusal
+// through the route a page uses. Operator on one printer is written, manager
+// on it is refused with 422 and its own code, and the refused grant is not
+// listed afterwards.
+func TestAModuleInstanceIsNotGivenManagerOnAPrinterOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	instance, err := ref.New(ref.KindSink, sinkName)
+	require.NoError(t, err)
+
+	running := start(t, t.TempDir(), sinkConfig(newWebhookEndpoint(t).URL()))
+
+	requireSinkReady(t, running)
+	dialIn(t, running, "SIM-SINK-NARROW")
+
+	printer := onlyPrinter(t, running)
+	path := "/api/v1/grants/device/" + printer.ID
+
+	refused := running.call(t, http.MethodPost, path,
+		`{"relation":"manager","subject":"`+sinkPrincipal(instance)+`"}`)
+	require.Equal(t, http.StatusUnprocessableEntity, refused.status, refused.body)
+	require.Contains(t, refused.body, authz.CodeModuleGrantTooWide().String())
+
+	written := running.call(t, http.MethodPost, path,
+		`{"relation":"operator","subject":"`+sinkPrincipal(instance)+`"}`)
+	require.Equal(t, http.StatusCreated, written.status, written.body)
+
+	held := running.get(t, path)
+	require.Equal(t, http.StatusOK, held.status, held.body)
+	require.Contains(t, held.body, `"relation":"operator","subject":"`+sinkPrincipal(instance)+`"`)
+	require.NotContains(t, held.body, `"relation":"manager","subject":"`+sinkPrincipal(instance)+`"`)
+}
+
 // TestASinkTheGraphGrantsNothingReceivesNothing is the other half of the same
 // mechanism, and the reason feeding a sink is not a bypass of it. A sink is a
 // principal like any other: it holds the grants an operator wrote

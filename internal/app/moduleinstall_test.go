@@ -79,7 +79,7 @@ func TestInstallingOverHTTPWritesTheSameDeclarationTheCommandWrites(t *testing.T
 	installer, configPath := theInstaller(t, true)
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.NoError(t, err)
@@ -120,7 +120,7 @@ func TestInstallingWithoutApproveReportsWhatTheModuleAsksFor(t *testing.T) {
 	installer, _ := theInstaller(t, true)
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "^1.0.0", From: release,
 	})
 	require.NoError(t, err)
@@ -138,7 +138,7 @@ func TestACallerTheGraphRefusesWritesNothing(t *testing.T) {
 	installer, configPath := theInstaller(t, false)
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	_, err := installer.Install(t.Context(), "user:nobody", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:nobody", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.Error(t, err)
@@ -181,7 +181,7 @@ func TestAReleaseNamedByURLIsFetchedAndInstalled(t *testing.T) {
 	installer, _ := marketInstaller(t, server.URL)
 	sum := sha256.Sum256(body)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From: server.URL + "/spools-1.0.0.tar.gz", Sha256: hex.EncodeToString(sum[:]), Approve: true,
 	})
@@ -196,7 +196,7 @@ func TestAURLThatIsNotAnArchiveIsRefused(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: "https://example.test/spools",
 	})
 	require.Error(t, err)
@@ -215,7 +215,7 @@ func TestRemovingByNamespaceTakesTheDeclarationAndTheFiles(t *testing.T) {
 	installer, configPath := theInstaller(t, true)
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.NoError(t, err)
@@ -246,7 +246,7 @@ func TestTheIndexMarksWhatIsAlreadyInstalled(t *testing.T) {
 
 	release := aRelease(t, bothHalvesManifest(), true)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.NoError(t, err)
@@ -296,7 +296,7 @@ func TestAnInstallOverHTTPSaysItGaveCheckAbsentPeople(t *testing.T) {
 		installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 		release := aRelease(t, askingManifest(), true)
 
-		held, err := installer.Install(t.Context(), "user:"+core.Principal, httpapi.ModuleRelease{
+		held, err := installAt(t.Context(), installer, "user:"+core.Principal, httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0", From: release, Approve: approve,
 		})
 		closeHost()
@@ -364,7 +364,7 @@ func TestAModulesDirectoryThatCannotBeWrittenIsTheServersFailure(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocked, []byte("not a directory"), 0o600))
 	installer.core.Modules = blocked
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, bothHalvesManifest(), true),
 	})
 	requireCode(t, err, httpfault.CodeModuleInstallFailed())
@@ -389,14 +389,14 @@ func TestInstallOverThePoolSucceeds(t *testing.T) {
 
 	installer, configPath := theInstallerWithPool(t, 256)
 
-	installed, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 384), true),
 		Approve: true,
 	})
 	require.NoError(t, err)
 	require.True(t, installed.Enabled)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 512), true),
 		Approve: true,
 	})
@@ -413,13 +413,13 @@ func TestAnUpdateKeepsTheOperatorsMemoryBudget(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 128), true),
 		Approve: true, MemoryMiB: 64,
 	})
 	require.NoError(t, err)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 96), true),
 		Approve: true,
 	})
@@ -436,7 +436,7 @@ func TestAMemoryBudgetWithoutApproveIsRefused(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 128), true),
 		MemoryMiB: 64,
 	})
@@ -455,7 +455,7 @@ func TestALoweringUpgradeOnAnOverCommittedPoolIsAccepted(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 384), true),
 		Approve: true,
 	})
@@ -463,7 +463,7 @@ func TestALoweringUpgradeOnAnOverCommittedPoolIsAccepted(t *testing.T) {
 
 	installer.core.ModulesMemory = 256 << 20
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 320), true),
 		Approve: true,
 	})

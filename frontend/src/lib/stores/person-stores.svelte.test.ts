@@ -2,9 +2,8 @@
 // same tab and without the page reloading. The server answers each person
 // with their own rows, and the stores must show nothing of the first person.
 import { flushSync } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Router } from '@prusa/connect-ui/router';
 import {
   createModuleLoader,
   defineModule,
@@ -13,7 +12,8 @@ import {
 
 import PlainPage from '../../test/plain-page.svelte';
 import { json, stubClient } from '../../test/stub';
-import { PATHS, PATTERNS } from '../routes';
+import { PATHS } from '../routes';
+import { forgetStateOfLeftPerson } from './browser-state';
 import { forgetThePerson, personStores } from './person-stores';
 import { forgetEachPerson } from './signed-in.svelte';
 
@@ -119,7 +119,7 @@ const spoolsModule = {
   version: '1',
 };
 
-// The app as it is wired: the person's stores, the module loader, the router,
+// The app as it is wired: the person's stores, the module loader, the page load,
 // a session, and the reset that runs when the person changes. The server
 // answers whoever `signed.who` is.
 const signedIn = () => {
@@ -172,10 +172,18 @@ const signedIn = () => {
     // The module carries no catalogue, so no request leaves the test for one.
     readCatalogue: () => Promise.resolve(undefined),
   });
-  const router = new Router({ known: PATTERNS, navigation: null });
+  const load = vi.fn<(address: string) => void>();
+  const storages = { local: localStorage, session: sessionStorage };
   const cleanup = $effect.root(() => {
     forgetEachPerson(session, () => {
-      forgetThePerson({ stores, loader, router, home: PATHS.home });
+      void forgetThePerson({
+        stores,
+        loader,
+        home: PATHS.home,
+        load,
+        storages,
+        origin: {},
+      });
     });
   });
   flushSync();
@@ -186,7 +194,7 @@ const signedIn = () => {
     stores,
     loader,
     registry,
-    router,
+    load,
     admittedFor,
     cleanup,
   };
@@ -217,6 +225,11 @@ const drawn = (stores: ReturnType<typeof personStores>) => ({
   hidden: stores.discovery.loaded ? stores.discovery.hidden : undefined,
 });
 
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
 describe('the stores after the person signed in changes', () => {
   it('show none of the first person once another person signs in', async () => {
     const {
@@ -225,13 +238,12 @@ describe('the stores after the person signed in changes', () => {
       stores,
       loader,
       registry,
-      router,
+      load,
       admittedFor,
       cleanup,
     } = signedIn();
     await readAll(stores);
     await loader.activate();
-    router.path = PATHS.settingsAccount;
     expect(registry.pages()).toHaveLength(1);
     expect(drawn(stores)).toEqual({
       jobs: ['p1:ada'],
@@ -262,7 +274,9 @@ describe('the stores after the person signed in changes', () => {
     expect(heldTransfers.rows).toEqual([]);
     // The page admitted for Ada is gone, and the app is back home.
     expect(registry.pages()).toEqual([]);
-    expect(router.path).toBe(PATHS.home);
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledExactlyOnceWith(PATHS.home);
+    });
 
     await readAll(stores);
     await loader.activate();
@@ -280,10 +294,9 @@ describe('the stores after the person signed in changes', () => {
   });
 
   it('show none of the person who signed out', async () => {
-    const { session, stores, loader, registry, router, cleanup } = signedIn();
+    const { session, stores, loader, registry, load, cleanup } = signedIn();
     await readAll(stores);
     await loader.activate();
-    router.path = PATHS.settingsAccount;
 
     session.status = 'signed-out';
     session.principal = undefined;
@@ -299,7 +312,9 @@ describe('the stores after the person signed in changes', () => {
     });
     expect(stores.fleet.devices).toEqual([]);
     expect(registry.pages()).toEqual([]);
-    expect(router.path).toBe(PATHS.home);
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledExactlyOnceWith(PATHS.home);
+    });
 
     cleanup();
   });
@@ -321,6 +336,88 @@ describe('the stores after the person signed in changes', () => {
       nearby: ['ada desk'],
       hidden: true,
     });
+
+    cleanup();
+  });
+});
+
+describe('the page after the person signed in changes', () => {
+  it('is a new document, so no module code runs for the next person', async () => {
+    const { session, load, cleanup } = signedIn();
+    expect(load).not.toHaveBeenCalled();
+
+    session.status = 'signed-out';
+    session.principal = undefined;
+    flushSync();
+
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledExactlyOnceWith(PATHS.home);
+    });
+
+    cleanup();
+  });
+
+  it('is loaded when another person signs in without a sign-out between', async () => {
+    const { session, load, cleanup } = signedIn();
+
+    session.principal = { id: 'user:grace' };
+    flushSync();
+
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledExactlyOnceWith(PATHS.home);
+    });
+
+    cleanup();
+  });
+
+  it('keeps only what this browser needs for every person', () => {
+    localStorage.setItem('theme', 'dark');
+    localStorage.setItem('preferences.clock', '24h');
+    localStorage.setItem('module:com.example.spools:user%3Aada:notes', 'x');
+    localStorage.setItem('com.example.spools.draft', 'a module wrote this');
+    localStorage.setItem('preferences.home', 'printers');
+    localStorage.setItem('preferences.rowsPerPage', '50');
+    localStorage.setItem('listing.jobs', '{"view":"rows"}');
+    localStorage.setItem('prusa.prusa-connect.filament-favorites', '[]');
+    localStorage.setItem('prusa-connect.locale', 'cs');
+    sessionStorage.setItem('pcl.signin.return', '?next=/files');
+    sessionStorage.setItem('com.example.spools.token', 'secret');
+    const { session, cleanup } = signedIn();
+
+    session.status = 'signed-out';
+    session.principal = undefined;
+    flushSync();
+
+    expect(Object.keys(localStorage).sort()).toEqual([
+      'listing.jobs',
+      'preferences.clock',
+      'preferences.home',
+      'preferences.rowsPerPage',
+      'prusa-connect.locale',
+      'prusa.prusa-connect.filament-favorites',
+      'theme',
+    ]);
+    expect(Object.keys(sessionStorage).sort()).toEqual([
+      'pcl.person.left',
+      'pcl.signin.return',
+    ]);
+
+    cleanup();
+  });
+
+  it('leaves nothing a module writes on the way out for the next document', () => {
+    const { session, cleanup } = signedIn();
+
+    session.status = 'signed-out';
+    session.principal = undefined;
+    flushSync();
+    // A timer or a `pagehide` handler of the old page wrote after the clear.
+    localStorage.setItem('com.example.spools.late', 'x');
+    sessionStorage.setItem('com.example.spools.late', 'x');
+    forgetStateOfLeftPerson({ local: localStorage, session: sessionStorage });
+
+    expect(Object.keys(localStorage)).toEqual([]);
+    expect(Object.keys(sessionStorage)).toEqual([]);
 
     cleanup();
   });

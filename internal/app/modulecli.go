@@ -16,6 +16,7 @@ import (
 	"github.com/prusa3d/prusa-connect/internal/app/resource"
 	"github.com/prusa3d/prusa-connect/internal/app/resourcehost"
 	"github.com/prusa3d/prusa-connect/internal/kernel/ref"
+	"github.com/prusa3d/prusa-connect/internal/transport/http/httpfault"
 	"github.com/prusa3d/prusa-connect/sdk/extension"
 	"github.com/prusa3d/prusa-connect/sdk/manifest"
 )
@@ -247,6 +248,10 @@ type moduleInstall struct {
 	// sets it, because its server starts the module at once. The command
 	// writes for the next start and keeps nothing.
 	keepPrevious bool
+	// noDowngrade refuses a release older than the one installed. The API
+	// sets it unless the request allows a downgrade. The command leaves it
+	// off, because an operator at the file names the release they want.
+	noDowngrade bool
 	// replacing stops the running instance of a module that is already
 	// installed, after every check has passed and before its files are
 	// replaced. A running process holds its own executable, and the host
@@ -354,12 +359,17 @@ func installDeclared(
 		return moduleReport{}, err
 	}
 
-	// After the manifest names the kind and before anything is written, so a
-	// caller who may not administer that kind's configuration changes nothing.
-	if install.mayDeclare != nil {
-		if err = install.mayDeclare(ctx, instance.Kind()); err != nil {
-			return moduleReport{}, err
-		}
+	typeName := string(namespace) + extension.QualifiedSeparator + held.manifest.Name
+	if err = install.checkBeforeWrite(
+		ctx,
+		core,
+		configPath,
+		instance,
+		modulePath,
+		typeName,
+		held.manifest.Version,
+	); err != nil {
+		return moduleReport{}, err
 	}
 
 	// The modules the release requires and this server lacks go first, so
@@ -394,6 +404,43 @@ func installDeclared(
 // new one has started: an update, made by a caller that asked for it.
 func (i moduleInstall) keeps(declared resource.Declaration) bool {
 	return i.keepPrevious && !declared.Ref.IsZero()
+}
+
+// checkBeforeWrite runs the checks that come after the manifest names the
+// kind and before the dependencies or anything else is written: a caller who
+// may not administer the kind's configuration changes nothing, and a
+// downgrade is refused.
+func (i moduleInstall) checkBeforeWrite(
+	ctx context.Context, core config.Core, configPath string, instance ref.Ref, modulePath, typeName, version string,
+) error {
+	if i.mayDeclare != nil {
+		if err := i.mayDeclare(ctx, instance.Kind()); err != nil {
+			return err
+		}
+	}
+
+	if !i.noDowngrade {
+		return nil
+	}
+
+	current, _, err := declaredAlready(core, configPath, instance, typeName)
+	if err != nil {
+		return err
+	}
+
+	if current.Ref.IsZero() || current.Spec.Module == nil {
+		return nil
+	}
+
+	// A version that does not parse is not ordered, so it is not refused.
+	installed, installedErr := manifest.ParseRelease(current.Spec.Module.Version)
+	offered, offeredErr := manifest.ParseRelease(version)
+
+	if installedErr == nil && offeredErr == nil && offered.Compare(installed) < 0 {
+		return httpfault.ModuleDowngrade(modulePath, version, current.Spec.Module.Version)
+	}
+
+	return nil
 }
 
 // stopReplaced stops the running instance of a module declared at another

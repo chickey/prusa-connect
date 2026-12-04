@@ -803,9 +803,12 @@
 
   // A file sent again after the person's answer waits for the files dropped
   // beside it that are on their way to the printer, in the place its send
-  // kept.
-  const inTurn = <T,>(work: () => Promise<T>): Promise<T | undefined> =>
-    ctx.sends.inTurn(deviceId, work);
+  // kept. `replacing` is true when the file deletes the printer's file to make
+  // room, and false when both files are kept, so the row says what is done.
+  const inTurn =
+    (replacing: boolean) =>
+    <T,>(work: () => Promise<T>): Promise<T | undefined> =>
+      ctx.sends.inTurn(deviceId, work, { replacing });
 
   // Sends the waiting file the way the person answered, and says what no
   // transfer row will: a start the printer refused, and a send the server
@@ -906,10 +909,10 @@
     if (path !== undefined) flashAt(commands, deviceId, path);
   }}
   onReplace={() => {
-    answerTaken(() => transfers.replaceTaken(inTurn));
+    answerTaken(() => transfers.replaceTaken(inTurn(true)));
   }}
   onKeepBoth={() => {
-    answerTaken(() => transfers.bothTaken(inTurn));
+    answerTaken(() => transfers.bothTaken(inTurn(false)));
   }}
   onUseHeld={takenAction === undefined
     ? undefined

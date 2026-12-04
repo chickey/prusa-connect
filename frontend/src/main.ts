@@ -1,3 +1,7 @@
+import {
+  forgetStateOfLeftPerson,
+  takeSessionEndedMark,
+} from './lib/stores/browser-state';
 import { ApiError, NetworkError } from '@prusa/connect';
 import { theme } from '@prusa/connect-ui';
 import { slicer } from '@prusa/connect-ui/slicer';
@@ -11,6 +15,14 @@ import { client } from './lib/client';
 import { startSlicerBridge } from './lib/slicer/bridge';
 import './styles/global.css';
 
+// A module the last person ran can write storage after the sign-out clear, so
+// the new document clears again before it starts anything.
+forgetStateOfLeftPerson();
+
+// The page that sign-out loaded left a note that the session ended. It is read
+// once here and handed to both readers.
+const endedBefore = takeSessionEndedMark();
+
 // The language is chosen before the first screen draws, so nothing flashes in
 // English and is then replaced (frontend-i18n.md rule 8).
 startLocale();
@@ -22,6 +34,7 @@ startLocale();
 // driven the same way (ADR-20261125-x5c).
 startSlicerBridge({
   page: window,
+  refusedBefore: endedBefore,
   host: hostOf(window),
   slicer,
   endSession: async () => {
@@ -61,4 +74,4 @@ window.addEventListener('unhandledrejection', (event) => {
   });
 });
 
-mount(App, { target, props: { useServerAppearance: true } });
+mount(App, { target, props: { useServerAppearance: true, endedBefore } });

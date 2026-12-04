@@ -2143,6 +2143,14 @@ type UI struct {
 
 UI is the browser half of a module: the bundle's entry file, the range of the library it compiled against, and what it contributes to the app.
 
+#### `ParseUI` {#manifest-parseui}
+
+```go
+func ParseUI(name string, document []byte, decode Decode) (*UI, error)
+```
+
+ParseUI reads only the ui block of one module.yaml, and answers nil for a module that draws nothing. A host that serves an installed bundle uses it in place of Parse. Parse checked the whole manifest when the module was installed, and a rule a later version adds for new releases must not stop a module that is already installed. name is what a refusal calls the file.
+
 ### `UIExport` {#manifest-uiexport}
 
 ```go

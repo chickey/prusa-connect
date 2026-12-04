@@ -103,6 +103,12 @@ func openThumbnailDisk(dir string, maxBytes int64) (*thumbnailDisk, error) {
 	return disk, nil
 }
 
+// thumbnailDiskPath is the directory of the printer thumbnail disk copy, beside
+// the overlay.
+func thumbnailDiskPath(core config.Core) string {
+	return filepath.Join(filepath.Dir(core.Overlay), thumbnailDiskDir)
+}
+
 // thumbnailDiskOf opens the disk copy core.device_thumbnail_disk asks for, in
 // the directory beside the overlay. Off, or a directory that cannot be made,
 // leaves the pictures in memory only.
@@ -111,8 +117,7 @@ func thumbnailDiskOf(ctx context.Context, core config.Core, logger *slog.Logger)
 		return nil
 	}
 
-	disk, err := openThumbnailDisk(
-		filepath.Join(filepath.Dir(core.Overlay), thumbnailDiskDir), int64(core.DeviceThumbnailDiskBytes))
+	disk, err := openThumbnailDisk(thumbnailDiskPath(core), int64(core.DeviceThumbnailDiskBytes))
 	if err != nil {
 		logger.WarnContext(ctx, "printer thumbnails are kept in memory only", "error", err.Error())
 

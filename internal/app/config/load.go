@@ -263,6 +263,10 @@ func (f Frontend) withDefaults(defaults Frontend) Frontend {
 		f.Theme = defaults.Theme
 	}
 
+	if f.ContentSecurityPolicy == "" {
+		f.ContentSecurityPolicy = defaults.ContentSecurityPolicy
+	}
+
 	return f
 }
 

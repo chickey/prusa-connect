@@ -163,30 +163,14 @@ func (s *server) upload(t *testing.T, path string, body []byte) response {
 	return response{status: resp.StatusCode, body: payload, header: resp.Header}
 }
 
-// grantHistorySight gives the history provider sight of one printer, so the
-// frames it publishes reach the store and the projection folds them. A provider
-// is a principal of its own and holds only what it was granted, and the grant
-// that carries a device's frames is written per device here for the reason
-// TestACommandIsReadableFromTheStoredPast records.
-func (s *server) grantHistorySight(t *testing.T, printer string) {
-	t.Helper()
-
-	grant := s.do(t, http.MethodPost, "/api/v1/grants/device/"+printer,
-		`{"relation":"manager","subject":"history:past"}`, nil)
-	if grant.status != http.StatusOK && grant.status != http.StatusCreated {
-		t.Fatalf("granting the provider answered %d: %s", grant.status, grant.body)
-	}
-}
-
-// awaitHistorySight waits until the granted provider is actually being
+// awaitHistorySight waits until the history provider is actually being
 // delivered this printer's frames.
 //
-// The grant alone is not enough. A subscription is authorized on the pump when
-// the graph's epoch moves, so a frame published between writing the grant and
-// that pass reaches the provider never: nothing replays a frame a subscriber
-// was not given. The cheap verb is spent here until one of its frames is in the
-// store, so the transfer that follows is not the thing that falls in the
-// window.
+// A subscription is authorized on the pump when the graph's epoch moves, so a
+// frame published before that pass reaches the provider never: nothing replays
+// a frame a subscriber was not given. The cheap verb is spent here until one of
+// its frames is in the store, so the transfer that follows is not the thing
+// that falls in the window.
 func (s *server) awaitHistorySight(t *testing.T, printer string) {
 	t.Helper()
 
@@ -399,7 +383,6 @@ func TestATransferIsOnTheListingAndOnTheEventStream(t *testing.T) {
 	frames, errs := server.subscribe(ctx, t)
 
 	_, listed := server.attachPrinter(t, benchModel)
-	server.grantHistorySight(t, listed.ID)
 	server.awaitHistorySight(t, listed.ID)
 
 	answer, sent := server.sendFile(t, listed.ID, source, transferDestination)
@@ -487,7 +470,6 @@ func TestATransferThatIsStoppedIsRecordedCancelled(t *testing.T) {
 	}
 
 	_, listed := server.attachPrinter(t, benchModel)
-	server.grantHistorySight(t, listed.ID)
 	server.awaitHistorySight(t, listed.ID)
 
 	// The send blocks for as long as the transfer runs, so it is on a goroutine

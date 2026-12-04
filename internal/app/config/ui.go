@@ -38,6 +38,14 @@ const (
 	ThemeDark   = "dark"
 )
 
+// The two values core.frontend.content_security_policy takes. Enforce makes
+// the browser refuse what the policy does not allow. ReportOnly lets it load
+// the resource and report the violation in the browser's console.
+const (
+	CSPEnforce    = "enforce"
+	CSPReportOnly = "report-only"
+)
+
 // languages is the catalogue set the app ships. It is copied here because the
 // binary carries no catalogue, and the core must not serve a value the page has
 // no catalogue for.
@@ -89,6 +97,10 @@ type Frontend struct {
 	// SupportURL is where the footer's Support link points. Empty keeps the
 	// assistant on the beta portal.
 	SupportURL string `yaml:"support_url"`
+	// ContentSecurityPolicy is enforce or report-only. It decides which header
+	// carries the policy of the app's page. The browser reads it from the page's
+	// response and not from GET /api/v1/ui.
+	ContentSecurityPolicy string `yaml:"content_security_policy"`
 }
 
 // On reports whether the app is served. An absent key is on.
@@ -98,6 +110,11 @@ func (f Frontend) On() bool { return f.Enabled == nil || *f.Enabled }
 // here is handed to a browser, so a value the page has no palette or catalogue
 // for is refused at startup.
 func (f Frontend) validate() error {
+	if f.ContentSecurityPolicy != CSPEnforce && f.ContentSecurityPolicy != CSPReportOnly {
+		return fmt.Errorf("%w: core.frontend.content_security_policy is %q, expected %q or %q",
+			ErrInvalid, f.ContentSecurityPolicy, CSPEnforce, CSPReportOnly)
+	}
+
 	if strings.TrimSpace(f.Title) == "" {
 		return fmt.Errorf("%w: core.frontend.title is empty", ErrInvalid)
 	}

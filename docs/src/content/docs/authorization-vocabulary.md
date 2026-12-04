@@ -208,7 +208,7 @@ One configured event sink, as a holder of grants.
 - **subject side** yes
 - **object side** no
 
-A sink is the instance an operator declared under sink:, reading the event bus as itself rather than as a service account of the same name. Nothing issues a credential for one and no caller can present it: it exists only while this server is supervising that instance. It is the one non-human type an org role accepts, and only at viewer, so org:local#viewer@sink:audit is the single tuple that feeds a sink the whole fleet including a printer admitted tomorrow.
+A sink is the instance an operator declared under sink:, reading the event bus as itself rather than as a service account of the same name. Nothing issues a credential for one and no caller can present it: it exists only while this server is supervising that instance. It is the one non-human type an org role accepts, and only at viewer, so org:local#viewer@sink:audit is the single tuple that feeds a sink the whole fleet including a printer admitted tomorrow. The grant routes refuse a sink manager or owner on a device, manager on a resource kind and any dangerous verb.
 
 ### `history` {#type-history}
 
@@ -217,7 +217,7 @@ One configured history provider, as a holder of grants.
 - **subject side** yes
 - **object side** no
 
-A history provider is the instance an operator declared under history:, reading the event bus as itself and storing what it is granted. Nothing issues a credential for one and no caller can present it. Like a sink it is accepted at org viewer and no higher, and that single tuple is what feeds it a printer admitted tomorrow: a provider holding hand-written per-origin grants stores nothing for the origins they miss, and a store with a hole in it is discovered when somebody needs the rows.
+A history provider is the instance an operator declared under history:, reading the event bus as itself and storing what it is granted. Nothing issues a credential for one and no caller can present it. Like a sink it is accepted at org viewer and no higher, and that single tuple is what feeds it a printer admitted tomorrow: a provider holding hand-written per-origin grants stores nothing for the origins they miss, and a store with a hole in it is discovered when somebody needs the rows. The grant routes refuse a provider manager or owner on a device, manager on a resource kind and any dangerous verb.
 
 ### `org` {#type-org}
 

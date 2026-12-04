@@ -33,7 +33,7 @@ func TestCoreAndTwoBundledProcessExtensionsCommitTogether(t *testing.T) {
 	deployment := aLiveDeployment(t)
 	install := func(module, version, from string) {
 		t.Helper()
-		installed, err := deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+		installed, err := installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 			Module: module, Version: version, From: from, Approve: true,
 		})
 		require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestBundledExtensionActivationFailureRestoresWholeDeployment(t *testing.T) 
 		{"example.test/spools", "1.0.0", oldSpools},
 		{notesPath, "1.0.0", oldNotes},
 	} {
-		_, err := deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+		_, err := installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 			Module: item.module, Version: item.version, From: item.from, Approve: true,
 		})
 		require.NoError(t, err)

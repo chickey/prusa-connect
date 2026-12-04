@@ -75,7 +75,7 @@ func TestAnInstallOverHTTPSaysItGaveTheRoom(t *testing.T) {
 		installer, _ := theInstaller(t, true)
 		release := aRelease(t, roomyManifest(), true)
 
-		held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+		held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0", From: release, Approve: approve,
 		})
 		require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestAnInstallOverHTTPGrantsTheRoomTheOperatorNamed(t *testing.T) {
 	installer, _ := theInstaller(t, true)
 	release := aRelease(t, roomyManifest(), true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true, RecordsMiB: 512,
 	})
 	require.NoError(t, err)

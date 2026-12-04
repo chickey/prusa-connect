@@ -62,6 +62,10 @@ func (s *Store) CopyDeviceGrants(ctx context.Context, from, to string) (int, err
 	copied := make([]Tuple, 0, len(inherited))
 
 	for _, grant := range inherited {
+		if refusedForModule(grant) {
+			continue
+		}
+
 		written, tupleErr := NewTuple(target, grant.relation, grant.subject)
 		if tupleErr != nil {
 			return 0, tupleErr

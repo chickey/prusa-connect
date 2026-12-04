@@ -842,13 +842,21 @@ func (o Options) appMounter() appMounter {
 // no app answers there. A deployment that puts its own page in front of this
 // API needs that.
 //
+// The page may also send requests to the origin of core.diagnostics.send_url,
+// where the browser uploads a diagnostics bundle.
+//
 // isolatedTab reports whether a module's printer tab asks for a cross-origin
 // isolated page. The mount is built before the server, so it gets the lookup
 // here. serveOver passes Options.appMounter as mount.
 func withCoreApp(
-	mounts []httpapi.Mount, frontend config.Frontend, isolatedTab func(namespace, tab string) bool, mount appMounter,
+	mounts []httpapi.Mount, frontend config.Frontend, diagnostics config.Diagnostics,
+	isolatedTab func(namespace, tab string) bool, mount appMounter,
 ) ([]httpapi.Mount, string) {
-	app, carried := mount(httpapi.AppOptions{IsolatedTab: isolatedTab})
+	app, carried := mount(httpapi.AppOptions{
+		IsolatedTab:      isolatedTab,
+		PolicyReportOnly: frontend.ContentSecurityPolicy == config.CSPReportOnly,
+		ConnectOrigins:   diagnostics.SendOrigins(),
+	})
 	if !carried {
 		return mounts, httpapi.AppAbsent
 	}

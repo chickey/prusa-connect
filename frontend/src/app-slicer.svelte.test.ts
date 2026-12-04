@@ -11,10 +11,14 @@ const bridge = vi.hoisted(() => ({
   installed: false,
   stale: false,
   listeners: [] as (() => void)[],
+  logoutListeners: [] as (() => Promise<void> | void)[],
   watch: vi.fn(),
   refused: vi.fn(),
   onStale(listener: () => void) {
     this.listeners.push(listener);
+  },
+  onLogout(listener: () => Promise<void> | void) {
+    this.logoutListeners.push(listener);
   },
 }));
 
@@ -54,6 +58,10 @@ const serve = (replaced: Record<string, Fixture> = {}): void => {
   );
 };
 
+// What a sign-out hands over: a real one would load a new document, which
+// would replace the page the test is drawn in.
+const startPage = vi.fn<(address: string) => void>();
+
 const refused: Fixture = {
   status: 401,
   type: 'application/json',
@@ -71,7 +79,11 @@ beforeEach(() => {
   bridge.installed = false;
   bridge.stale = false;
   bridge.listeners = [];
+  bridge.logoutListeners = [];
   bridge.watch.mockClear();
+  startPage.mockClear();
+  localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, '', '/');
 });
 
@@ -88,7 +100,7 @@ describe('the app inside PrusaSlicer', () => {
     serve({ 'GET /api/v1/principal': refused });
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect
       .element(
@@ -112,7 +124,7 @@ describe('the app inside PrusaSlicer', () => {
     serve({ 'GET /api/v1/principal': refused });
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
     await expect
       .element(page.getByRole('heading', { name: 'Waiting for PrusaSlicer' }))
       .toBeVisible();
@@ -135,7 +147,7 @@ describe('the app inside PrusaSlicer', () => {
     serve({ 'GET /api/v1/principal': refused });
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect.element(page.getByLabelText('Username')).toBeVisible();
     await expect
@@ -151,17 +163,10 @@ describe('the app inside PrusaSlicer', () => {
     serve();
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
     await signOutOnThePage();
 
-    await expect
-      .element(
-        page.getByRole('heading', {
-          level: 1,
-          name: 'Waiting for PrusaSlicer',
-        }),
-      )
-      .toBeVisible();
+    await expect.poll(() => startPage).toHaveBeenCalledExactlyOnceWith('/');
     expect(sent).toEqual([]);
   });
 });
@@ -182,7 +187,7 @@ describe('the app inside an app that is not PrusaSlicer', () => {
     serve({ 'GET /api/v1/principal': refused });
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect
       .element(
@@ -213,15 +218,34 @@ describe('the app inside an app that is not PrusaSlicer', () => {
     serve();
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
     await signOutOnThePage();
 
-    await expect
-      .element(
-        page.getByRole('heading', { level: 1, name: 'Waiting for the app' }),
-      )
-      .toBeVisible();
+    await expect.poll(() => startPage).toHaveBeenCalledExactlyOnceWith('/');
     expect(sent).toEqual(['{"action":"LOGOUT"}']);
+  });
+
+  it('runs the same sign-out when the app logs out, and sends no logout back', async () => {
+    const sent: string[] = [];
+    host._prusaApp = { postMessage: (message) => sent.push(message) };
+    bridge.installed = true;
+    serve();
+    const { default: App } = await import('./app.svelte');
+    await render(App, { props: { startPage } });
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+    localStorage.setItem('acme.notes', 'x');
+
+    await Promise.all(
+      bridge.logoutListeners.map(async (listener) => {
+        await listener();
+      }),
+    );
+
+    await expect.poll(() => startPage).toHaveBeenCalledExactlyOnceWith('/');
+    expect(localStorage.getItem('acme.notes')).toBeNull();
+    expect(sent).toEqual([]);
   });
 });
 
@@ -231,7 +255,7 @@ describe('a module page shown embedded', () => {
     history.replaceState(null, '', '/m/fleet-stats/stats?embed=1');
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect
       .element(page.getByTestId('counting-screen'))
@@ -247,7 +271,7 @@ describe('a module page shown embedded', () => {
     history.replaceState(null, '', '/m/fleet-stats/stats');
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect
       .element(page.getByTestId('counting-screen'))
@@ -261,7 +285,7 @@ describe('a module page shown embedded', () => {
     history.replaceState(null, '', '/m/fleet-stats/stats?embed=1');
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect.element(page.getByLabelText('Username')).toBeVisible();
     await expect
@@ -276,7 +300,7 @@ describe('the app pairing page shown embedded', () => {
     history.replaceState(null, '', '/pair?code=ABCD-EFGH&embed=1');
     const { default: App } = await import('./app.svelte');
 
-    await render(App);
+    await render(App, { props: { startPage } });
 
     await expect
       .element(page.getByTestId('counting-screen'))

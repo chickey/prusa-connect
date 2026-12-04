@@ -159,7 +159,7 @@ describe('the module catalogue', () => {
     expect('database' in JSON.parse(posts[1]?.body ?? '{}')).toBe(false);
   });
 
-  it('installs a local row from the address it names', async () => {
+  it('installs a local row by module and version, naming no address', async () => {
     const stub = stubClient({
       'GET /api/v1/modules/index': json(200, { items: [] }),
       'POST /api/v1/modules': json(201, { instance: 'sink:parts' }),
@@ -171,9 +171,10 @@ describe('the module catalogue', () => {
     await store.install(local);
 
     const sent = stub.calls.find((call) => call.method === 'POST');
-    expect(JSON.parse(sent?.body ?? '{}')).toMatchObject({
-      from: '/srv/parts.tar.gz',
-    });
+    const body = JSON.parse(sent?.body ?? '{}') as Record<string, unknown>;
+    expect(body).toMatchObject({ module: local.module, version: '0.2.0' });
+    expect(body).not.toHaveProperty('from');
+    expect(body).not.toHaveProperty('sha256');
   });
 
   it('keeps a refused install for its row and starts nothing else meanwhile', async () => {
@@ -518,8 +519,6 @@ describe('what an install grants', () => {
       module: row.module,
       version: '0.2.0',
       approve: false,
-      from: '/srv/parts',
-      sha256: 'ab'.repeat(32),
     });
     expect(store.pending?.cause).toBe('unread');
     expect(store.outcome).toBeUndefined();

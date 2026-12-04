@@ -172,6 +172,14 @@ type Printer struct {
 	offline bool
 	online  chan struct{}
 	delay   time.Duration
+	// startStall is how long a valid START_PRINT holds the whole printer,
+	// stallFrame whether one telemetry frame leaves first, and stalled is true
+	// while it holds. See SetStartStall.
+	startStall time.Duration
+	stallFrame bool
+	stalled    bool
+	// silent is SetSilent.
+	silent bool
 	// acceptFirst answers every command with ACCEPTED before its own answer,
 	// as the Prusa Connect SDK does. See SetAcceptFirst.
 	acceptFirst bool
@@ -453,6 +461,8 @@ func (p *Printer) session(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	conn.SetPingHandler(p.pingHandler(conn))
 
 	if !p.beginSession(conn) {
 		// The printer was taken offline while this dial was in flight. Serving

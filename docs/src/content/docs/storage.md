@@ -43,6 +43,10 @@ server:
 | `local` | the same, with a label of its own for the page, in `config.name` |
 | `temporary` | the same, in a folder the system is free to clean, for files nobody expects to keep |
 
+A storage folder cannot be a folder the server keeps its own files in, a folder
+above one, or a folder inside one. A folder of its own beside the configuration
+file is fine.
+
 [Extensions](./extensions.md#storage-backends) lists the settings of each
 type.
 

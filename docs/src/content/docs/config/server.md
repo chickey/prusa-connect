@@ -31,7 +31,7 @@ Every key has a working default, so a file with no `core:` block starts a server
 | key | type | default | required | what it does |
 |---|---|---|---|---|
 | <a id="key-core-diagnostics-enabled"></a>`core.diagnostics.enabled` | true or false | - | no | Serve the diagnostics bundle an org admin downloads from Settings. Off, `make build` leaves it out. The minimal build never carries it. With no sign-in, off unless true. |
-| <a id="key-core-diagnostics-send-url"></a>`core.diagnostics.send_url` | text | `https://beta.prusa3d.com` | no | The portal Settings sends the diagnostics bundle to. The browser uploads it, never the server. Empty hides Send to Prusa. |
+| <a id="key-core-diagnostics-send-url"></a>`core.diagnostics.send_url` | text | `https://beta.prusa3d.com` | no | The portal the browser sends the diagnostics bundle to. Empty hides Send to Prusa. The host is letters, digits, hyphens and dots, in punycode if not ASCII, compared in lowercase. |
 | <a id="key-core-overlay"></a>`core.overlay` | text | `config.d/resources.json` beside your file | no | The file where the resource API saves the resources it declares. The server never changes your configuration file. |
 | <a id="key-core-site"></a>`core.site` | text | `local` | no | This node's name in every event this server publishes. Give each node of a federation its own. |
 | <a id="key-core-memory-limit"></a>`core.memory_limit` | number | - | no | The soft memory limit of the Go runtime, in bytes. When it is not set, Go reads GOMEMLIMIT. The server logs the limit at start when it sets one. |

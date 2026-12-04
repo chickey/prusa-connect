@@ -48,7 +48,11 @@ type State struct {
 	// says why.
 	Listening bool
 	Problem   string
-	Cert      []byte
+	// DataGranted, PortGranted and AddressGuessed are the setup steps, each read on its own.
+	DataGranted    bool
+	PortGranted    bool
+	AddressGuessed bool
+	Cert           []byte
 	// SnapshotInterval is the module's default, in seconds, which a camera
 	// with no interval of its own is told.
 	SnapshotInterval int
@@ -113,7 +117,10 @@ type Status struct {
 	Listening bool   `json:"listening"`
 	Problem   string `json:"problem,omitempty"`
 	// SrvCfg is the srv_cfg file a camera's SD card holds.
-	SrvCfg string `json:"srv_cfg"`
+	SrvCfg         string `json:"srv_cfg"`
+	DataGranted    bool   `json:"data_granted"`
+	PortGranted    bool   `json:"port_granted"`
+	AddressGuessed bool   `json:"address_guessed"`
 	// SnapshotInterval is the module's default, in seconds.
 	SnapshotInterval int `json:"snapshot_interval"`
 }
@@ -124,6 +131,7 @@ func (h handlers) status(w http.ResponseWriter, _ *http.Request) {
 		Ready: state.Ready, Address: state.Address, Port: state.Port,
 		Listening: state.Listening, Problem: state.Problem, SrvCfg: SrvCfg(state.Address, state.Port),
 		SnapshotInterval: state.SnapshotInterval,
+		DataGranted:      state.DataGranted, PortGranted: state.PortGranted, AddressGuessed: state.AddressGuessed,
 	})
 }
 

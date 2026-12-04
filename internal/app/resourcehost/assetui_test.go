@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -176,15 +177,47 @@ func TestABundleThatDeclaresNoUIBlockDrawsNothing(t *testing.T) {
 	}
 }
 
-// TestABundleWhoseManifestIsRefusedIsNeverServed holds the manifest the way
-// the digest is held. A bundle whose module.yaml this host will not read is a
+// TestAnInstalledBundleIsReadOnlyForItsUIBlock pins that an install checked
+// the whole manifest, so a start reads only the ui block. A rule a later
+// version adds for new releases, such as a required license, does not stop a
+// module installed before it.
+func TestAnInstalledBundleIsReadOnlyForItsUIBlock(t *testing.T) {
+	t.Parallel()
+
+	_, ui, _ := strings.Cut(theUIBlock, "version: 1.4.2\n")
+	cases := map[string]string{
+		"a manifest with no license":                 "name: spools\nkind: asset\nversion: 1.4.2\n" + ui,
+		"a top-level key this version does not read": "name: spools\nkind: asset\nlicense: MIT\nnamespace: com.acme\n" + ui,
+	}
+
+	for name, document := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			w := newWired(t)
+			instance := theAsset(t)
+			dir, checksum := aBundleWith(t, document)
+
+			w.declareAsset(dir, checksum)
+			w.waitReady(instance)
+
+			surface, drawn := w.host.UI(instance)
+			require.True(t, drawn, "an installed bundle with a ui block draws nothing")
+			require.Equal(t, "/api/v1/modules/"+assetNamespace+"/ui/index.js", surface.EntryURL)
+		})
+	}
+}
+
+// TestABundleWhoseManifestIsRefusedIsNeverServed holds the ui block the way
+// the digest is held. A bundle whose ui block this host will not read is a
 // bundle nobody can say what it contributes, so nothing of it is served and
 // waiting does not fix it.
 func TestABundleWhoseManifestIsRefusedIsNeverServed(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
-		"a key this version does not read": "name: spools\nkind: asset\nlicense: MIT\nnamespace: com.acme\n",
+		"a ui key this version does not read": uiWith("entry: index.js\n  library: \">=0.3.0 <1.0.0\"\n" +
+			"  theme: dark"),
 		"an entry that climbs out":         uiWith(`entry: ../index.js`),
 		"an entry the app cannot import":   uiWith(`entry: index.html`),
 		"a library range no version holds": uiWith("entry: index.js\n  library: \">=1.0.0 <0.3.0\""),

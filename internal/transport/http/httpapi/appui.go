@@ -53,6 +53,13 @@ const appMountReason = "the core's own app, compiled into the full build and ser
 
 // AppOptions configure the app's mount. The zero value isolates no tab.
 type AppOptions struct {
+	// PolicyReportOnly sends the app's policy in the report-only header, so a
+	// browser reports a violation and does not refuse the resource.
+	PolicyReportOnly bool
+	// ConnectOrigins are origins besides the page's own that the page may send
+	// requests to, such as the portal a diagnostics bundle is uploaded to.
+	ConnectOrigins []string
+
 	// IsolatedTab reports whether a module's printer tab asks for a
 	// cross-origin isolated page. Nil is no such tab.
 	IsolatedTab func(namespace, tab string) bool
@@ -77,6 +84,16 @@ func AppMount(opts AppOptions) (Mount, bool) {
 	}, true
 }
 
+// uploadOrigins is the origins the page may upload to. A build that does not
+// carry the support bundle has no bundle to upload, so it has none.
+func uploadOrigins(origins []string, carried bool) []string {
+	if !carried {
+		return nil
+	}
+
+	return origins
+}
+
 // AppHandler serves one bundle of browser files at the origin root.
 //
 // A name must pass fs.ValidPath, which refuses an empty element, a dot element
@@ -92,9 +109,22 @@ func AppMount(opts AppOptions) (Mount, bool) {
 // At the address of a printer tab that asks for an isolated page, the entry
 // document carries the isolation headers and entity tags of its own. Every
 // other answer is the same as without such a tab.
+//
+// The entry document carries the Content-Security-Policy of appPolicy on every
+// address that answers it, the fallback for a route included.
 func AppHandler(files fs.FS, opts AppOptions) http.Handler {
+	policy := sync.OnceValue(func() string {
+		return appPolicy(files, uploadOrigins(opts.ConnectOrigins, diagnosticsCarried)...)
+	})
 	etags := sync.OnceValue(func() appTagSets {
 		digest := appDigest(files)
+
+		// The app's files can be the same bytes in two releases whose policies
+		// differ. A 304 replaces only the headers it carries (RFC 9111 §4.3.4),
+		// so the entity tag moves with the policy.
+		if digest != "" {
+			digest += appPolicyTagPrefix + policyTag(appPolicyHeader(opts)+policy())
+		}
 
 		return appTagSets{open: appETagsOf(digest, false), isolated: appETagsOf(digest, true)}
 	})
@@ -131,6 +161,10 @@ func AppHandler(files fs.FS, opts AppOptions) http.Handler {
 			notFound(w, r)
 
 			return
+		}
+
+		if served.name == appEntry {
+			w.Header().Set(appPolicyHeader(opts), policy())
 		}
 
 		tags := etags().open
@@ -188,6 +222,10 @@ type appTagSets struct {
 // document. A 304 updates only the headers it carries (RFC 9111 §4.3.4), so a
 // shared tag would keep an address isolated after its module stops asking.
 const appIsolatedSuffix = "-isolated"
+
+// appPolicyTagPrefix is followed by a short hash of the policy and its header
+// in the entity tags of the app's files.
+const appPolicyTagPrefix = "-csp-"
 
 func appETagsOf(digest string, isolated bool) appETags {
 	if digest == "" {

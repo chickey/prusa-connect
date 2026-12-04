@@ -299,9 +299,34 @@ the module's README in `packages/fractal` says. It also opens the NATS ports its
 and its `files` port, `8443` unless you choose another. Publish the ones a server outside the
 container needs.
 
-The server-slicing extension carries no PrusaSlicer, and GitHub publishes no Linux build of it. In the
-image, name a manifest of builds you host in its `manifest_url` setting, or mount a PrusaSlicer
-command line and name it in `local_binaries`. Its README says how.
+The server-slicing extension carries no PrusaSlicer. GitHub publishes Linux builds of it only up to
+version 2.8.1. For a newer version, name a manifest of builds you host in the extension's
+`manifest_url` setting, or mount a PrusaSlicer command line and name it in `local_binaries`.
+Its README says how.
+
+### PrusaSlicer needs system libraries
+
+PrusaSlicer for Linux loads GTK, WebKit and OpenGL libraries from the system. The published image has none of them. A PrusaSlicer build started in the image stops at once with exit status 127 and a message such as `error while loading shared libraries: libGL.so.1`. The Slicer page shows this as "the executable did not name a PrusaSlicer version: exit status 127".
+
+To fix it, build your own image that starts from the published one. The libraries make the image about 550 MB larger, so the published image does not carry them.
+
+```dockerfile
+FROM ghcr.io/prusa3d/prusa-connect:<tag>
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libgtk-3-0t64 libwebkit2gtk-4.1-0 libgl1 libx11-6 libcairo2 libdbus-1-3 \
+      libfontconfig1 libgdk-pixbuf-2.0-0 libglib2.0-0t64 libpango-1.0-0 \
+      libpangocairo-1.0-0 libsoup-3.0-0 libjavascriptcoregtk-4.1-0 \
+ && rm -rf /var/lib/apt/lists/*
+USER prusa
+```
+
+Replace `<tag>` with the version you run. Build it with `docker build -t prusa-connect-slicing .` and use that image name in your Compose file or Kubernetes manifest.
+
+These libraries are the ones the PrusaSlicer 2.8.1 AppImage for newer distributions needs on Debian 13, which the image is based on. It is the build the extension takes from GitHub on Linux x86-64. The list was checked on x86-64 only, so an arm64 build may need other libraries. The AppImage for older distributions needs a WebKit version that Debian 13 does not have, so it cannot run in this image.
+
+A build that you host or mount may need other libraries. Run `ldd` on its executable inside the image to list the ones that are missing.
 
 ## Ports
 

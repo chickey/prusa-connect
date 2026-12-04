@@ -57,7 +57,7 @@ func TestAnInstallOverHTTPSaysItGaveTheChecks(t *testing.T) {
 
 		installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 
-		held, err := installer.Install(t.Context(), "user:"+core.Principal, httpapi.ModuleRelease{
+		held, err := installAt(t.Context(), installer, "user:"+core.Principal, httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0", From: aRelease(t, checkingManifest(), true), Approve: approve,
 		})
 		closeHost()

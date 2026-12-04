@@ -626,6 +626,67 @@ describe('ModuleLoader signal', () => {
     expect(closed).toBe(1);
   });
 
+  it('imports no bundle on a reload when the run it replaces imported none', async () => {
+    const { loader, registry, imported } = loaderWith(
+      [{ namespace: 'spools', ui: uiFor('spools') }],
+      {},
+    );
+    await loader.discover();
+
+    await loader.reload();
+
+    expect(imported).toEqual([]);
+    expect(registry.refusals()).toEqual([]);
+    expect(loader.discovered).toBe(true);
+  });
+
+  it('imports the bundles again on a reload when the run it replaces imported them', async () => {
+    const { loader, imported } = loaderWith(
+      [{ namespace: 'spools', ui: uiFor('spools') }],
+      {},
+    );
+    await loader.activate();
+
+    await loader.reload();
+
+    expect(imported).toHaveLength(2);
+  });
+
+  it('imports only the named bundle again on a reload after a named run', async () => {
+    const { loader, imported } = loaderWith(
+      [
+        { namespace: 'spools', ui: uiFor('spools') },
+        { namespace: 'other', ui: uiFor('other') },
+      ],
+      {
+        spools: defineModule(() => undefined),
+        other: defineModule(() => undefined),
+      },
+    );
+    await loader.activateFor(['spools']);
+    await loader.reload();
+    expect(imported).toEqual([
+      '/api/v1/modules/spools/ui/index.js',
+      '/api/v1/modules/spools/ui/index.js',
+    ]);
+  });
+
+  it('imports the named bundle once when a reload comes before the named run reached it', async () => {
+    const { loader, imported } = loaderWith(
+      [
+        { namespace: 'spools', ui: uiFor('spools') },
+        { namespace: 'other', ui: uiFor('other') },
+      ],
+      {
+        spools: defineModule(() => undefined),
+        other: defineModule(() => undefined),
+      },
+    );
+    void loader.activateFor(['spools']);
+    await loader.reload();
+    expect(imported).toEqual(['/api/v1/modules/spools/ui/index.js']);
+  });
+
   it('registers no catalogue for a run a reset ended', async () => {
     let answer: (() => void) | undefined;
     const registry = new SlotRegistry();

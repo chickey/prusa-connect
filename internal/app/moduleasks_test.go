@@ -48,13 +48,13 @@ func TestARaisedMemoryRecommendationIsAChangedRequest(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 128), true),
 		Approve: true,
 	})
 	require.NoError(t, err)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 256), true),
 		Approve: true,
 		Expect:  &httpapi.ModuleRequests{Permissions: []string{"observe"}, MemoryMiB: 128},
@@ -71,13 +71,13 @@ func TestALoweredRecommendationLowersABudgetWithoutOverride(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 256), true),
 		Approve: true,
 	})
 	require.NoError(t, err)
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 96), true),
 		Approve: true,
 	})
@@ -95,7 +95,7 @@ func TestAnUpdateKeepsOnOverMemoryAndTheSwitchOff(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, recommendingManifest("1.0.0", 256), true),
 		Approve: true,
 	})
@@ -122,7 +122,7 @@ func TestAnUpdateKeepsOnOverMemoryAndTheSwitchOff(t *testing.T) {
 	require.NoError(t, os.WriteFile(installer.core.Overlay, raw, 0o600))
 	require.Equal(t, install.OnOverMemoryWarn, installedSpools(t, installer, configPath).Spec.OnOverMemory())
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.1.0", From: aRelease(t, recommendingManifest("1.1.0", 256), true),
 		Approve: true,
 	})

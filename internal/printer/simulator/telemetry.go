@@ -134,6 +134,14 @@ func (p *Printer) telemetryLoop(ctx context.Context) error {
 			return nil
 		}
 
+		// A stalled start blocks the loop that sends telemetry on a real
+		// printer. See SetStartStall and SetSilent.
+		if p.isQuiet() {
+			timer.Reset(p.period())
+
+			continue
+		}
+
 		finished := p.advance()
 
 		if err := p.announceState(conn); err != nil {

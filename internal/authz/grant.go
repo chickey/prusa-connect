@@ -153,8 +153,8 @@ func (s *Store) SubjectGrants(ctx context.Context, who, subject Subject) ([]Tupl
 }
 
 // WriteGrant stores one tuple on behalf of a caller, and reports whether the
-// graph did not already hold it. Three rules decide it, all read inside the
-// transaction that writes:
+// graph did not already hold it. Four rules decide it. The first three are read
+// inside the transaction that writes:
 //
 //   - the caller holds the object type's manager action on the object, which is
 //     what administering its grants is
@@ -163,6 +163,8 @@ func (s *Store) SubjectGrants(ctx context.Context, who, subject Subject) ([]Tupl
 //   - the grant takes nothing the caller has no standing to take, which is
 //     bound: neither from a principal who inherits more than they do, nor from
 //     themselves when no other grant confers their access here
+//   - a module instance is not given a relation above operator, which
+//     requireNarrowModuleGrant checks before the transaction opens
 //
 // The second is not implied by the first. A device's manager may not write its
 // agent relation, because report_telemetry and fetch_job are in no role. A
@@ -178,6 +180,10 @@ func (s *Store) WriteGrant(ctx context.Context, who Subject, grant Tuple) (bool,
 	}
 
 	if err := requireAdministering(ctx, grant.object); err != nil {
+		return false, err
+	}
+
+	if err := requireNarrowModuleGrant(grant); err != nil {
 		return false, err
 	}
 

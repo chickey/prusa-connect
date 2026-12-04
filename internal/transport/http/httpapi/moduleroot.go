@@ -240,7 +240,7 @@ func (s *Server) rootModules(cfg Config, fallback http.Handler) http.Handler {
 			return
 		}
 
-		surface.Handler.ServeHTTP(w, inner.WithContext(withCaller(inner.Context(), caller)))
+		inertModuleAnswers(surface.Handler).ServeHTTP(w, inner.WithContext(withCaller(inner.Context(), caller)))
 	})
 }
 

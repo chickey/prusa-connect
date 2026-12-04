@@ -36,7 +36,7 @@ func TestAnApprovedPlanThatShowedNothingForAModuleInstallsNothing(t *testing.T) 
 	installer, configPath := theInstaller(t, true)
 	offerReader(t, installer.core.Modules, "1.2.0")
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: viewerPath, Version: "1.0.0", From: aRelease(t, viewerManifest("^1.0"), false), Approve: true,
 		Dependencies: []httpapi.ModuleReleaseRef{{Module: readerPath, Version: "1.2.0"}},
 	})
@@ -52,14 +52,14 @@ func TestAModuleInstalledOutOfRangeIsResolvedAndNotTakenAsMet(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: readerPath, Version: "1.0.0", From: aRelease(t, readerManifest("1.0.0"), false), Approve: true,
 	})
 	require.NoError(t, err)
 
 	offerReader(t, installer.core.Modules, "1.2.0")
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: viewerPath, Version: "1.0.0", From: aRelease(t, viewerManifest("^1.2"), false), Approve: true,
 	})
 	require.Error(t, err)
@@ -76,7 +76,7 @@ func TestTheAPISaysSoWhenTheLockIsNotWritten(t *testing.T) {
 	// the write itself fails, which is the failure after the change.
 	require.NoError(t, os.MkdirAll(moduledeps.LockPath(installer.core.Overlay), 0o750))
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: readerPath, Version: "1.0.0", From: aRelease(t, readerManifest("1.0.0"), false), Approve: true,
 	})
 	require.True(t, fault.HasCode(err, httpfault.CodeModuleLockNotWritten()), "got %v", err)

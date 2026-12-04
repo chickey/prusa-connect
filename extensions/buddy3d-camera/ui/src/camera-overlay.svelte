@@ -47,7 +47,7 @@
     storageOf,
     timelapseReadyOf,
   } from './storage';
-  import { cameraProblems } from './camera-problems';
+  import { cameraProblems, setupBlocked } from './camera-problems';
   import CameraControls from './camera-controls.svelte';
   import CameraInfo from './camera-info.svelte';
   import CameraSettings from './camera-settings.svelte';
@@ -147,6 +147,8 @@
   const badTimeServer = $derived(
     customTime && (timeServer.trim() === '' || timeServer.includes(':')),
   );
+
+  const blocked = $derived(setupBlocked(store.status, store.readFailed));
 
   // The camera reads everything from one local_cfg.tar on its SD card: where
   // to send, the certificate, the Wi-Fi and the token. The archive is made
@@ -848,6 +850,9 @@ ${t('buddy3d.lastFrame', { when: lastFrame })}`}
                   >
                     {t('buddy3d.saveLocalCfg')}
                   </Button>
+                  {#if blocked}<p class="text-destructive" data-part="blocked">
+                      {t(blocked.key)}. {t('buddy3d.check.incomplete')}
+                    </p>{/if}
                 </div>
                 <p class="text-muted-foreground">
                   {t('buddy3d.tokenShown', { token: paired.token })}

@@ -55,6 +55,16 @@ var (
 		paramNameSubject,
 	))
 
+	moduleGrantTooWide = fault.Register(
+		fault.DomainAuth(), "MODULE_GRANT_TOO_WIDE", http.StatusUnprocessableEntity, fault.Document(
+			"A module may not be given that role",
+			"Give the module operator on each printer it should act on. "+
+				"Manager or owner on a printer, manager on a resource kind and a dangerous verb are not written for a module.",
+			fault.RetryNever,
+			fault.ShowDetail,
+			paramNameObject, paramNameRelation, paramNameName, paramNameSubject,
+		))
+
 	invalidID = fault.Register(fault.DomainAuth(), "INVALID_ID", http.StatusBadRequest, fault.Document(
 		"The identifier is not a DNS-1123 label",
 		"Use lowercase letters, digits and hyphens, at most 63 bytes, starting and ending with an alphanumeric.",
@@ -181,6 +191,11 @@ func CodeUnknownRelation() fault.Code { return unknownRelation.Code() }
 
 // CodeInvalidSubject names a subject shape the relation does not accept.
 func CodeInvalidSubject() fault.Code { return invalidSubject.Code() }
+
+// CodeModuleGrantTooWide names a grant that would give a module instance a role
+// above operator on a printer, manager on a resource kind, or any dangerous
+// verb on a printer. WriteGrant and WriteVerbGrant both return it.
+func CodeModuleGrantTooWide() fault.Code { return moduleGrantTooWide.Code() }
 
 // CodeInvalidID names an identifier that is not a DNS-1123 label.
 func CodeInvalidID() fault.Code { return invalidID.Code() }

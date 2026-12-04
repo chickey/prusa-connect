@@ -380,6 +380,54 @@ describe('why a module is not running', () => {
     expect(whyOf(stopped({}), asked)).toBeUndefined();
   });
 
+  it('gives the fault of a failed start, not only its result', () => {
+    const why = whyOf(
+      instance({
+        status: {
+          state: 'failed',
+          conditions: [
+            {
+              type: 'Started',
+              status: 'False',
+              reason: 'StartFailed',
+              message:
+                'core.internal/RESOURCE_MODULE_DATA_OWNED: the data directory belongs to another module',
+            },
+          ],
+          memory: memory({ last_stop: { at: 'now', result: 'start-error' } }),
+        },
+      }),
+      asked,
+    );
+
+    expect(why?.code).toBe('core.internal/RESOURCE_MODULE_DATA_OWNED');
+  });
+
+  it('keeps a stop with its own sentence over a coded condition', () => {
+    const why = whyOf(
+      instance({
+        status: {
+          state: 'failed',
+          conditions: [
+            {
+              type: 'Started',
+              status: 'False',
+              reason: 'StartFailed',
+              message:
+                'core.internal/RESOURCE_MODULE_DATA_OWNED: the data directory belongs to another module',
+            },
+          ],
+          memory: memory({
+            last_stop: { at: 'now', result: 'exited', code: 1 },
+          }),
+        },
+      }),
+      asked,
+    );
+
+    expect(why?.code).toBeUndefined();
+  });
+
   it('puts a missing dependency before an older stop', () => {
     const why = whyOf(
       instance({

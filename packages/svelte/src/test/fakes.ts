@@ -184,6 +184,7 @@ export const readyLoader = (): ModuleLoader =>
   ({
     ready: true,
     activate: () => Promise.resolve(),
+    activateFor: () => Promise.resolve(),
   }) as unknown as ModuleLoader;
 
 /** A `localStorage` that lives in a Map, so a test reads what was written. */

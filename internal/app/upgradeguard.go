@@ -82,6 +82,12 @@ func RecoverUpgrade(ctx context.Context, configPath string) (bool, error) {
 	return journal.PreviousBinary != "", nil
 }
 
+// crashLogPath is the file a crash that ends the process is written to, beside
+// the overlay.
+func crashLogPath(core config.Core) string {
+	return filepath.Join(filepath.Dir(core.Overlay), "crash.log")
+}
+
 func upgradeJournalPath(core config.Core) string {
 	return filepath.Join(filepath.Dir(core.Overlay), "upgrade", "journal.json")
 }

@@ -64,6 +64,31 @@ func (p *Printer) SetResponseDelay(delay time.Duration) {
 	p.delay = delay
 }
 
+// SetStartStall makes a valid START_PRINT hold the whole printer for stall
+// before it is answered, which is what Buddy firmware does while its print
+// server takes the start: the connection loop is blocked, so no telemetry
+// leaves and no ping is read, and the answer comes only once the printer has
+// taken the start. With frameFirst one telemetry frame leaves as the stall
+// begins, because a frame can follow the command on the wire and a host must
+// not take it as the end of the wait.
+func (p *Printer) SetStartStall(stall time.Duration, frameFirst bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.startStall = stall
+	p.stallFrame = frameFirst
+}
+
+// SetSilent makes the printer send nothing, telemetry and pongs included,
+// while it stays connected and goes on reading. It is a printer that lost
+// power or fell off the network behind a socket that still looks open.
+func (p *Printer) SetSilent(on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.silent = on
+}
+
 // SetAcceptFirst makes the printer answer every command with ACCEPTED before
 // the event that carries its answer, which is what a printer on the Prusa
 // Connect SDK does. Buddy firmware sends ACCEPTED for a G-code command only.

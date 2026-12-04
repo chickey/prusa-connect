@@ -1,2 +1,0 @@
-### Security
-- In open mode, a name off the allowed-origins list gets 403 `HOST_REFUSED`, so a page cannot point a name it owns at the server. An address, a name of one label and a local-network name such as `printers.local` are always answered. Any other name is refused for every client, the CLI and PrusaSlicer included. To keep using one, open the server by its IP address and add the name under Settings, Server, Network, or under `core.api.allowed_origins`. The web page on such a name shows this refusal and what to do, not a sign-in form.

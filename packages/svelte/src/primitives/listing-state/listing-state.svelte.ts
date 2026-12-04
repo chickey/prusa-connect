@@ -57,6 +57,9 @@ const readHeld = (store: ListingStore, key: string): Held => {
   }
 };
 
+/** What every saved listing view's `localStorage` key starts with. */
+export const LISTING_KEY_PREFIX = 'listing.';
+
 export class ListingState<Row> {
   #page = $state(0);
   #pageSize = $state<PageSize>(viewPreferences.rowsPerPage);
@@ -71,7 +74,7 @@ export class ListingState<Row> {
 
   constructor(options: ListingStateOptions<Row>) {
     this.#options = options;
-    this.#key = `listing.${options.id}`;
+    this.#key = `${LISTING_KEY_PREFIX}${options.id}`;
 
     const held = readHeld(options.store, this.#key);
 

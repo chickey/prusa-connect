@@ -162,7 +162,7 @@ func TestAnInstallOverHTTPGrantsPortsOnlyWithTheirApproval(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, listeningManifest(), true), Approve: true,
 	})
 	require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestAnInstallOverHTTPGrantsPortsOnlyWithTheirApproval(t *testing.T) {
 
 	installer, _ = theInstaller(t, true)
 
-	held, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, listeningManifest(), true),
 		Approve: true, ApproveListen: true, Listen: map[string]httpapi.ModulePort{"metrics": 9514},
 	})
@@ -189,7 +189,7 @@ func TestAPortThePageDidNotShowRefusesTheInstall(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, listeningManifest(), true),
 		Approve: true, ApproveListen: true,
 		Expect: &httpapi.ModuleRequests{Permissions: []string{"observe"}, Data: true},
@@ -244,7 +244,7 @@ func TestAnInstallOverHTTPMovingTwoNamesOntoOnePortIsRefused(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, listeningManifest(), true),
 		Approve: true, ApproveListen: true, Listen: map[string]httpapi.ModulePort{"syslog": 9000, "metrics": 9000},
 	})

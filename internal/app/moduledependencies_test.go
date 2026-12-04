@@ -160,13 +160,13 @@ func TestAPlanThatMovedIsRefused(t *testing.T) {
 
 	viewer := aRelease(t, viewerManifest("^1.0"), false)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: viewerPath, Version: "1.0.0", From: viewer, Approve: true,
 	})
 	require.True(t, fault.HasCode(err, httpfault.CodeModulePlanChanged()), "want MODULE_PLAN_CHANGED, got %v", err)
 	require.Contains(t, err.Error(), readerPath+"@1.2.0")
 
-	installed, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: viewerPath, Version: "1.0.0", From: viewer, Approve: true,
 		Dependencies: []httpapi.ModuleReleaseRef{
 			{Module: readerPath, Version: "1.2.0", Expect: &httpapi.ModuleRequests{}},

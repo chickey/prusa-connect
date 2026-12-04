@@ -247,7 +247,8 @@ var typeProse = []struct {
 			"one and no caller can present it: it exists only while this server is supervising that " +
 			"instance. It is the one non-human type an org role accepts, and only at viewer, so " +
 			"org:local#viewer@sink:audit is the single tuple that feeds a sink the whole fleet " +
-			"including a printer admitted tomorrow.",
+			"including a printer admitted tomorrow. The grant routes refuse a sink manager or owner on " +
+			"a device, manager on a resource kind and any dangerous verb.",
 	},
 	{
 		typ:     TypeHistory,
@@ -257,7 +258,8 @@ var typeProse = []struct {
 			"one and no caller can present it. Like a sink it is accepted at org viewer and no " +
 			"higher, and that single tuple is what feeds it a printer admitted tomorrow: a provider " +
 			"holding hand-written per-origin grants stores nothing for the origins they miss, and a " +
-			"store with a hole in it is discovered when somebody needs the rows.",
+			"store with a hole in it is discovered when somebody needs the rows. The grant routes refuse " +
+			"a provider manager or owner on a device, manager on a resource kind and any dangerous verb.",
 	},
 	{
 		typ:     TypeOrg,

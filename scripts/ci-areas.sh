@@ -42,8 +42,10 @@ changes=false
 removed=false
 sign_in=false
 
-# The paths that decide whether the sign-in works. This file and ci.yml are in
-# the list of paths that run everything, which sets sign_in as well.
+# The paths that decide whether the sign-in works, and whether the app's page
+# runs under the policy it is sent: the lane fails on a policy violation. This
+# file and ci.yml are in the list of paths that run everything, which sets
+# sign_in as well.
 sign_in_paths='^scripts/check-oidc-providers\.sh$
 ^docker/(keycloak|authentik|authelia)-fixture/
 ^docker/mock-oidc/
@@ -56,7 +58,8 @@ sign_in_paths='^scripts/check-oidc-providers\.sh$
 ^internal/app/resourcehost/principal
 ^internal/app/builtin/adapters\.go$
 ^internal/authz/(bootstrap|orgrole)(_test)?\.go$
-^internal/transport/http/httpapi/(auth|setup[a-z]*)(_test)?\.go$
+^internal/transport/http/httpapi/(auth|setup[a-z]*|appcsp|appui[a-z_]*|answerpolicy)(_test)?\.go$
+^frontend/(index\.html|vite\.config\.ts|vite/import-map\.ts)$
 ^internal/transport/http/loginguard/
 ^packages/svelte/src/shell/(setup-wizard|sign-in|first-run)/
 ^packages/svelte/src/data/(session|setup-flow)\.

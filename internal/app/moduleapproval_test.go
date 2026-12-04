@@ -5,11 +5,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/prusa3d/prusa-connect/internal/app/config"
 	"github.com/prusa3d/prusa-connect/internal/authz"
 	"github.com/prusa3d/prusa-connect/internal/kernel/admission"
 	"github.com/prusa3d/prusa-connect/internal/kernel/ref"
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
+	"github.com/prusa3d/prusa-connect/sdk/fault"
 )
 
 // The module instance every case here admits through, and the fingerprint of
@@ -45,7 +47,8 @@ func moduleWithAdmission(t *testing.T, graph *authz.Store, plane *devices) (modu
 }
 
 // grantAdmission writes what admit_device is conferred by, manager on the
-// driver resource kind, for one subject.
+// driver resource kind, for one subject. The grant routes refuse this tuple for
+// a module, so the fixture writes it with the raw store write.
 func grantAdmission(t *testing.T, graph *authz.Store, subject string) {
 	t.Helper()
 
@@ -70,8 +73,10 @@ func owners(t *testing.T, graph *authz.Store, id string) []string {
 
 // A module admitting a device as itself is recorded as what admitted it, and a
 // machine this fleet already has keeps its id and its owner: nobody is claimed
-// and nothing is transferred, because a program is not a person.
-func TestAModulesOwnApprovalRecordsTheInstanceAndKeepsTheID(t *testing.T) {
+// and nothing is transferred, because a program is not a person. The fixture
+// writes the manager tuple with the raw store write, because the grant routes
+// refuse it, so this is a graph that already holds the grant.
+func TestAModuleTheGraphAlreadyGrantsAdmissionRecordsTheInstanceAndKeepsTheID(t *testing.T) {
 	t.Parallel()
 
 	graph := newGraph(t)
@@ -113,6 +118,36 @@ func TestAModuleNotGrantedAdmissionIsRefusedAndTheRegistrationStays(t *testing.T
 	fleet, table := moduleWithAdmission(t, graph, plane)
 
 	_, err := fleet.Approve(t.Context(), deviceapi.ApproveParams{Code: admittedCode})
+	require.ErrorIs(t, err, deviceapi.ErrDenied)
+	require.Empty(t, table.approved, "a refused approval reached the registration table")
+	require.Empty(t, table.admittedBy)
+}
+
+// An administrator cannot give a module admission. The grant routes refuse the
+// manager tuple on the driver kind, so the module's own approval is denied and
+// the registration stays.
+func TestAModuleCannotBeGrantedAdmissionAsItself(t *testing.T) {
+	t.Parallel()
+
+	graph := newGraph(t)
+	plane := planeOn(t, graph)
+
+	administrator, err := authz.NewSubject(humanSubjectType, config.DefaultPrincipal)
+	require.NoError(t, err)
+
+	wrote, err := graph.WriteGrant(t.Context(), administrator,
+		tuple(t, authz.TypeResourceKind, ref.KindDriver.String(), authz.RelOperator, admittingModule))
+	require.NoError(t, err, "the administrator cannot write a grant on the driver kind")
+	require.True(t, wrote)
+
+	wrote, err = graph.WriteGrant(t.Context(), administrator,
+		tuple(t, authz.TypeResourceKind, ref.KindDriver.String(), authz.RelManager, admittingModule))
+	require.False(t, wrote)
+	require.True(t, fault.HasCode(err, authz.CodeModuleGrantTooWide()), "got %v", err)
+
+	fleet, table := moduleWithAdmission(t, graph, plane)
+
+	_, err = fleet.Approve(t.Context(), deviceapi.ApproveParams{Code: admittedCode})
 	require.ErrorIs(t, err, deviceapi.ErrDenied)
 	require.Empty(t, table.approved, "a refused approval reached the registration table")
 	require.Empty(t, table.admittedBy)

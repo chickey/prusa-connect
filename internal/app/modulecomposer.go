@@ -156,12 +156,11 @@ func sameLocked(held moduledeps.Installed, locked moduledeps.LockedModule) bool 
 }
 
 // verifyLockedSource checks a release on this server's filesystem against the
-// digest the lock records for it, because reachable checks only a fetched
-// release. A URL is checked when it is fetched. A directory has no single
-// digest to check, so a lock that records one for a directory is refused.
+// digest the lock records for it. A URL is checked when it is fetched. A
+// directory has no single digest to check, so a lock that records one for a
+// directory is refused.
 func verifyLockedSource(source, digest string) error {
-	lower := strings.ToLower(strings.TrimSpace(source))
-	if digest == "" || strings.HasPrefix(lower, httpsPrefix) || strings.HasPrefix(lower, httpPrefix) {
+	if digest == "" || isRemote(source) {
 		return nil
 	}
 
@@ -174,12 +173,12 @@ func verifyLockedSource(source, digest string) error {
 		return fmt.Errorf("the lock records a digest for %s, which is a directory and has none to check", source)
 	}
 
-	got, err := fileSHA256(source)
+	got, ok, err := matchesArchive(source, digest)
 	if err != nil {
 		return err
 	}
 
-	if !strings.EqualFold(got, digest) {
+	if !ok {
 		return fmt.Errorf("%s hashes to %s and the lock records %s", source, got, digest)
 	}
 

@@ -1,2 +1,0 @@
-### Changed
-- A flash or an upgrade now always names a firmware file, so the server never sends the printer a bare `M997`, which the printer firmware crashes on. The `path` argument of `core.command.flash` and `core.command.upgrade` was optional, and a request without it was sent as `M997` with no file. It is now required, and a request without it is refused with `core.validation/ARGUMENT_MISSING`. A path the printer cannot flash, such as an empty one, is refused too, and nothing is sent. Callers must send the firmware file's `path`.

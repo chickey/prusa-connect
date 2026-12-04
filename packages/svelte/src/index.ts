@@ -8,6 +8,7 @@ export * from './slots';
 // a module reads the card contract from the slots entry under its own name.
 export type { CardProps } from './primitives';
 export type { CardProps as DashboardCardProps } from './slots';
+export { CORE_STORAGE_KEYS, CORE_STORAGE_PREFIXES } from './core-storage';
 export { browserStorage, forgetRemembered } from './remembered';
 export {
   applyTheme,

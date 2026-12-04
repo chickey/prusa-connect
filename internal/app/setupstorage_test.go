@@ -71,7 +71,7 @@ func TestAReadOnlyFolderIsRefused(t *testing.T) {
 	under := checkStorage(filepath.Join(dir, "uploads"))
 	require.False(t, under.Writable, "a folder under a read-only one was judged writable")
 
-	_, err := storageRootOf(dir)
+	_, err := storageRootOf(dir, ownedPaths{})
 	require.Error(t, err, "the confirm took a folder it cannot write")
 }
 

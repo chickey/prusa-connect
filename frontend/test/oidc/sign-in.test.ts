@@ -18,6 +18,12 @@
 //   PCL_OIDC_ADMIN_USER, _PASSWORD, _SUB, _NAME, _EMAIL   the administrator
 //   PCL_OIDC_VIEWER_USER, _PASSWORD, _SUB, _NAME, _EMAIL  a person with no rights
 //
+// Every page of the core this run opens must also obey the Content-Security-
+// Policy the server sends it. The browser reports each refusal, and the last
+// case fails the run when it saw one. The unit tests hash a synthetic document,
+// so only a real browser against the embedded app shows an import map or a file
+// the policy refuses.
+//
 // The server keeps none of the provider's tokens: the callback trades the code
 // for an ID token once and sets a session of its own. So there is no refresh
 // to check here. A session ends when the person signs out or when it expires.
@@ -76,6 +82,62 @@ const issuerOrigin = new URL(issuer).origin;
 const wrongIssuer = `${issuerOrigin}/no-such-issuer`;
 
 const signIn = signInAt(provider);
+
+/** What the browser reports when a page breaks the policy it was sent. */
+interface Violation {
+  readonly directive: string;
+  readonly blockedURI: string;
+  readonly documentURI: string;
+}
+
+/** The address the control image asks for. No policy of the core allows it. */
+const PROBE = 'https://policy-probe.invalid/x.png';
+
+/** The violations the core's own pages reported, in the order they came. */
+const violations: string[] = [];
+
+/**
+ * Called in the page for each `securitypolicyviolation`. It runs in every frame
+ * of every page of a context, so it can use nothing outside its own body.
+ */
+const reportPolicyViolations = (): void => {
+  document.addEventListener('securitypolicyviolation', (event) => {
+    (
+      window as unknown as { pclPolicyViolation: (report: Violation) => void }
+    ).pclPolicyViolation({
+      directive: event.violatedDirective,
+      blockedURI: event.blockedURI,
+      documentURI: event.documentURI,
+    });
+  });
+};
+
+/**
+ * Whether a report comes from a page of the core. A document address that does
+ * not parse counts as the core's: a report is never dropped for being odd.
+ */
+const isCoreDocument = (documentURI: string): boolean => {
+  try {
+    return new URL(documentURI).origin === new URL(base).origin;
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * Collects the violations of the core's pages in a context. The provider's own
+ * pages have policies of their own and are not counted.
+ */
+const watchPolicy = async (on: BrowserContext): Promise<void> => {
+  await on.exposeBinding('pclPolicyViolation', (_source, report: Violation) => {
+    if (isCoreDocument(report.documentURI)) {
+      violations.push(
+        `${report.directive} blocked ${report.blockedURI || '(inline)'} on ${report.documentURI}`,
+      );
+    }
+  });
+  await on.addInitScript(reportPolicyViolations);
+};
 
 let browser: Browser;
 let context: BrowserContext;
@@ -195,6 +257,7 @@ beforeAll(async () => {
   // Playwright waits for ever by default. A step that hangs fails here, with
   // the step's name, before the case's own budget runs out.
   context.setDefaultTimeout(60_000);
+  await watchPolicy(context);
   page = await context.newPage();
 }, 180_000);
 
@@ -416,6 +479,7 @@ describe(`the sign-in at ${provider}`, () => {
   it("signs a second person in without the administrator's rights", async () => {
     const second = await browser.newContext(CONTEXT);
     second.setDefaultTimeout(60_000);
+    await watchPolicy(second);
     const other = await second.newPage();
     try {
       await other.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
@@ -433,5 +497,40 @@ describe(`the sign-in at ${provider}`, () => {
     } finally {
       await second.close();
     }
+  });
+
+  it("breaks no rule of the core's content security policy", async () => {
+    // A run that sees no violation proves nothing when the server sent no
+    // policy, so the page is read for its policy first.
+    const entry = await page.goto(`${base}/`, {
+      waitUntil: 'domcontentloaded',
+    });
+    const policy = entry?.headers()['content-security-policy'] ?? '';
+    expect(policy, 'the page was sent with no enforced policy').toContain(
+      "default-src 'self'",
+    );
+    expect(policy).toContain("'sha256-");
+    expect(policy).toContain("worker-src 'none'");
+
+    // A control: an image from another origin is refused by every policy that
+    // works, so its report must arrive. A run in which it never does has a
+    // collector that sees nothing, and would pass whatever the page broke.
+    await page.evaluate((address: string) => {
+      const image = new Image();
+      image.src = address;
+      document.body.append(image);
+    }, PROBE);
+    await expect
+      .poll(() => violations.some((each) => each.includes(PROBE)), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+
+    const others = violations.filter((each) => !each.includes(PROBE));
+    expect(
+      others,
+      `the core's pages broke their policy:\n${others.join('\n')}`,
+    ).toEqual([]);
+    say('no page of the core broke the policy it was sent, and a probe did');
   });
 });

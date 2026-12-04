@@ -623,8 +623,22 @@ func rawSum(t *testing.T, path string) string {
 func (p *process) installDatabaseModule(t *testing.T, release string) string {
 	t.Helper()
 
+	index, err := json.Marshal(map[string]any{"modules": []map[string]string{
+		{"module": "github.com/acme/notes", "version": "1.0.0", "source": release},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules := filepath.Join(p.dir, "modules")
+	if err = os.MkdirAll(modules, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(modules, "index.json"), index, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	answer := p.call(t, http.MethodPost, "/api/v1/modules", map[string]any{
-		"module": "github.com/acme/notes", "version": "1.0.0", "from": release,
+		"module": "github.com/acme/notes", "version": "1.0.0",
 		"approve": true, "database": map[string]any{"mode": "sqlite"},
 	})
 	if answer.status != http.StatusCreated {

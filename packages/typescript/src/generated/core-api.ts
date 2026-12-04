@@ -1472,7 +1472,7 @@ export interface paths {
         get: operations["list-device-verb-grants"];
         /**
          * Confer one dangerous verb on one subject
-         * @description Writes the row that reaches a dangerous verb. Two rules decide it, and they are the rules a tuple grant is under: the caller administers the device, and the caller already reaches that verb there. There is no level to fall back on, because no level confers a dangerous verb, so what makes a first grant possible is ownership: the owner of a machine reaches every dangerous verb of its kind, computed and not stored, and is therefore who hands them out. A verb the device's kind does not declare is refused, and so is a verb nothing marked dangerous: that one is already conferred by its class, and a second path to one permission is a second revocation story for it.
+         * @description Writes the row that reaches a dangerous verb. Two rules decide it, and they are the rules a tuple grant is under: the caller administers the device, and the caller already reaches that verb there. There is no level to fall back on, because no level confers a dangerous verb, so what makes a first grant possible is ownership: the owner of a machine reaches every dangerous verb of its kind, computed and not stored, and is therefore who hands them out. A verb the device's kind does not declare is refused, and so is a verb nothing marked dangerous: that one is already conferred by its class, and a second path to one permission is a second revocation story for it. A module instance (a sink or history subject) is never given a dangerous verb: the write is refused with 422 MODULE_GRANT_TOO_WIDE.
          */
         put: operations["write-device-verb-grant"];
         post?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
         put?: never;
         /**
          * Write a grant
-         * @description Adds one tuple to the authorization graph. It answers 201 when the graph did not already hold it, which is also when the permissions epoch moved and every live event subscription re-scoped, and 200 when it did. Two rules decide it: the caller administers the object, and the grant confers nothing the caller does not already hold there. The second is what stops a caller granting themselves more than they have. On an org both rules read wider. Administering an org is holding the admin role on it, and an org tuple lands on every printer and every resource kind the org holds, so it is refused unless it confers nothing the caller lacks on each of them. One org tuple is how a fleet-wide grant is written, and org:<org>#viewer@sink:<name> is the whole of what feeds an event sink a fleet, including a printer admitted afterwards. The admin role itself cannot be conferred here: an org's first administrator is written at bootstrap.
+         * @description Adds one tuple to the authorization graph. It answers 201 when the graph did not already hold it, which is also when the permissions epoch moved and every live event subscription re-scoped, and 200 when it did. Two rules decide it: the caller administers the object, and the grant confers nothing the caller does not already hold there. The second is what stops a caller granting themselves more than they have. A third applies to a module instance (a sink or history subject): manager or owner on a device and manager on a resource kind are refused with 422 MODULE_GRANT_TOO_WIDE. On an org the first two rules read wider. Administering an org is holding the admin role on it, and an org tuple lands on every printer and every resource kind the org holds, so it is refused unless it confers nothing the caller lacks on each of them. One org tuple is how a fleet-wide grant is written, and org:<org>#viewer@sink:<name> is the whole of what feeds an event sink a fleet, including a printer admitted afterwards. The admin role itself cannot be conferred here: an org's first administrator is written at bootstrap.
          */
         post: operations["write-grant"];
         /**
@@ -1833,7 +1833,7 @@ export interface paths {
          *
          *     The install takes effect at once. This server reads the declaration it has just written and converges on it: a module that was switched on starts here, its routes and its bundle are served, and list-resources carries the new instance with its `ui` object, so a page that reads the listing again draws the module's sidebar entry without anybody restarting anything. The answer waits a few seconds for the module to start. `state` says what it reached: `ready` when it is serving, `failed` with the cause in `reason` when it did not start, and `starting` when the start was still going when the wait ended. A module whose settings are missing or refused is `failed`, and the install itself still succeeded: write the settings with put-resource, which starts the module again. `running` is true only when the module is serving, and `restart` is true only when this server still has to be restarted to pick the declaration up.
          *
-         *     With no `from`, the release is the one the configured marketplace offers for `module` at exactly `version`, and its digest is the marketplace's. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the stated digest, before anything is unpacked. A `from` URL takes `sha256`. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.
+         *     The release is the one this server's own catalogue names for `module` and `version`: the local index file and core.modules_local first, then the configured marketplace, which is asked for exactly `version`. The address and the digest come from that row. `from` and `sha256` are optional claims, and a request whose values differ from the row's is refused with MODULE_SOURCE_NOT_LISTED before anything is read or downloaded. A row this server cannot install from is refused with MODULE_NOT_OFFERED, and an index file that cannot be read fails the install as it fails the listing. A local archive is refused with MODULE_DIGEST_MISMATCH when the row lists a digest and the archive has another. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the row's digest, before anything is unpacked. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.
          *
          *     With `approve`, the manifest is held to what the operator was shown: what the marketplace lists for the release, and `expect` when the request carries it. A manifest asking for anything beyond either is refused with MODULE_REQUESTS_CHANGED. A release whose name another module already holds is refused with MODULE_NAME_TAKEN.
          *
@@ -1843,7 +1843,7 @@ export interface paths {
          *
          *     A reinstall takes back each grant the old declaration justified and the new manifest no longer asks for, and it is refused before anything is written when the caller could not take one back. The graph does not record who wrote a grant, so a grant an administrator wrote by hand that is the same as one of those is taken back too. Installs and removals of modules run one at a time.
          *
-         *     Installing over an installed module is the update: the running process is stopped before its files are replaced. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.
+         *     Installing over an installed module is the update: the running process is stopped before its files are replaced. A release older than the installed one is refused with MODULE_DOWNGRADE_REFUSED unless the request carries `allow_downgrade`; the same release again is not a downgrade. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.
          *
          *     An update is kept only when the new release starts. The release it replaces is kept aside until then, and the answer waits up to a minute, because a module may migrate a database of its own before it reports ready. A new release that fails to start, such as one whose migration failed or one older than its database allows, is taken back: the old files, declaration and grants return, the old release runs again, and the answer is MODULE_UPDATE_ROLLED_BACK with the cause in reason. A migration that fails is undone whole, so the database is as it was. `schema_version` and `migrations` say what a start that succeeded did to the module's own database.
          *
@@ -1907,7 +1907,7 @@ export interface paths {
         };
         /**
          * The modules this deployment can install
-         * @description One row per module an operator can install: what it is called, what it does, the release on offer, where that release's bytes are, and whether this deployment already has it. `source` is what install-module takes as `from`, so a card installs what it shows. When `requests_known` is true, `permissions`, `events`, `check_absent_people`, `list_people` and `records_mib` are every request of the release, and a page sends them back as `expect`; when it is false, a page installs without `approve` first and reads the answer's `requests`.
+         * @description One row per module an operator can install: what it is called, what it does, the release on offer, where that release's bytes are, and whether this deployment already has it. install-module takes the release's address from this row by module and version, and a `from` in the request must equal `source`. When `requests_known` is true, `permissions`, `events`, `check_absent_people`, `list_people` and `records_mib` are every request of the release, and a page sends them back as `expect`; when it is false, a page installs without `approve` first and reads the answer's `requests`.
          *
          *     The rows come from the index file in the modules directory and then from the marketplace core.marketplace.url names, for this build's version and platform. The marketplace is read in the background of a request and kept for a few minutes, so a page that opens this list does not wait on it each time; a marketplace that does not answer leaves its last copy, or no rows, and the local rows are still served. `marketplace` says which. A deployment pointing at neither answers an empty list, which is the honest answer for a server with nothing to offer rather than an error a page has to handle. It takes configure_resource on a resource kind, because reading what can be installed is part of administering what is installed. While the operator's core.modules_enabled is false it answers MODULES_DISABLED and reads nothing. In safe mode it answers SAFE_MODE.
          */
@@ -6252,7 +6252,7 @@ export interface components {
             requires?: components["schemas"]["ResourceRequirement"][] | null;
             /** @description The SHA-256 of the release archive, which an install from this row is checked against. */
             sha256?: string;
-            /** @description Where that release's bytes are, which an install passes back as from. */
+            /** @description Where that release's bytes are. An install takes the address from this row by module and version, and from, when a request sends it, must equal this value. */
             source: string;
             /** @description The routes whose request body the release's manifest asks the server to write into its data directory, each with the largest body it asks for. */
             staged_routes?: components["schemas"]["ModuleStagedRoute"][] | null;
@@ -6398,7 +6398,7 @@ export interface components {
             requires?: components["schemas"]["ResourceRequirement"][] | null;
             /** @description The SHA-256 of the release archive, which an install from this row is checked against. */
             sha256?: string;
-            /** @description Where that release's bytes are, which an install passes back as from. */
+            /** @description Where that release's bytes are. An install takes the address from this row by module and version, and from, when a request sends it, must equal this value. */
             source: string;
             /** @description The routes whose request body the release's manifest asks the server to write into its data directory, each with the largest body it asks for. */
             staged_routes?: components["schemas"]["ModuleStagedRoute"][] | null;
@@ -6435,6 +6435,8 @@ export interface components {
             items: components["schemas"]["ModuleReason"][] | null;
         };
         ModuleRelease: {
+            /** @description Whether to replace an installed module with an older release. Without it an install of a release older than the installed one is refused with MODULE_DOWNGRADE_REFUSED. */
+            allow_downgrade?: boolean;
             /** @description Whether to write the permissions and the events the manifest asks for and switch the instance on. Without it the module is installed, switched off, and the answer says what it asked for. */
             approve?: boolean;
             /** @description With approve, also grant the ports the manifest lists under needs.listen. A port is reachable from the network, so it is approved apart from the other requests. Without it the module is installed without its ports, and requests lists each one. */
@@ -6445,7 +6447,7 @@ export interface components {
             dependencies?: components["schemas"]["ModuleReleaseRef"][] | null;
             /** @description With approve, the requests the page showed the operator before they approved, usually copied from the index row. An install whose manifest asks for anything beyond them is refused with MODULE_REQUESTS_CHANGED and nothing is written. Omitted, only a marketplace install is held, to what the marketplace lists for the release. */
             expect?: components["schemas"]["ModuleRequests"];
-            /** @description Where the bytes are: an https URL of the release archive, which takes sha256, or a directory or .tar.gz on this server's own filesystem. Omitted, the release is the one the configured marketplace offers for this module and version, fetched from where it says and checked against its digest. Fetching a release from a repository by tag is not in this build. */
+            /** @description The address of the release as the catalogue lists it, which is the source of the module's row in the index. Optional: this server takes the address from its own catalogue, the local index and core.modules_local first and then the marketplace, by module and version. A request that names another address is refused with MODULE_SOURCE_NOT_LISTED. */
             from?: string;
             /** @description With approve_listen, the port to grant under each name the manifest lists, in place of the port it asks for. The network stays the one the manifest names. A name the manifest does not list is refused. */
             listen?: {
@@ -6467,9 +6469,9 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             };
-            /** @description The SHA-256 of the .tar.gz, as 64 hex digits. Required when from is a URL: a fetched release whose bytes hash to anything else is refused before it is unpacked. Ignored for a path on this server, whose checksums.txt is verified instead. */
+            /** @description The SHA-256 of the .tar.gz as the catalogue lists it, as 64 hex digits. Optional: this server takes the digest from its own catalogue. A digest that differs from the row's is refused with MODULE_SOURCE_NOT_LISTED. A row that lists none leaves nothing to compare, so the digest in the request is not used. */
             sha256?: string;
-            /** @description The release to accept, in the range grammar a module author already writes: 1.2.3 names one release, ^1.2.0 names a set, * takes whatever the manifest says. The manifest is held to it. */
+            /** @description The release to accept, in the range grammar a module author already writes: 1.2.3 names one release, ^1.2.0 names a set, * takes whatever the manifest says. The manifest is held to it. A row of the local index that states a version matches it exactly, so a range applies only to an index.json row that states none. A core.modules_local release always has the version its manifest states. */
             version: string;
         };
         ModuleReleaseRef: {
@@ -18709,9 +18711,8 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "from": "https://github.com/acme/spools/releases/download/v1.4.0/spools-1.4.0.tar.gz",
                  *       "module": "github.com/acme/spools",
-                 *       "version": "^1.4.0"
+                 *       "version": "1.4.0"
                  *     }
                  */
                 "application/json": components["schemas"]["ModuleRelease"];

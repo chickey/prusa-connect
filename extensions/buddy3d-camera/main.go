@@ -47,7 +47,7 @@ import (
 // changelog_test.go holds the three together.
 const (
 	name    = "buddy3d-camera"
-	release = extension.Version("0.10.3")
+	release = extension.Version("0.10.4")
 )
 
 // The name module.yaml gives the camera's port.
@@ -186,7 +186,18 @@ func (m *module) configure(ctx context.Context, sent Settings, grants wirerpc.Gr
 		Address:          sent.Address,
 		May:              m.may,
 		SnapshotInterval: interval,
+		DataGranted:      grants.Data != "",
 	}
+
+	// Every step is read before the first failing one stops the start, so the
+	// page can list each one.
+	if state.Address == "" {
+		state.Address = firstAddress()
+		state.AddressGuessed = state.Address != ""
+	}
+
+	grant, granted := grants.Listen[listenCamera]
+	state.PortGranted = granted
 
 	if grants.Data == "" {
 		state.Problem = "the operator granted no data directory, so no camera can be paired. Install it again with approve."
@@ -201,10 +212,6 @@ func (m *module) configure(ctx context.Context, sent Settings, grants wirerpc.Gr
 	}
 
 	state.Store = cameras
-
-	if state.Address == "" {
-		state.Address = firstAddress()
-	}
 
 	if state.Address == "" {
 		state.Problem = "this machine has no IPv4 address to give a camera. Set address in the module's settings."
@@ -225,7 +232,6 @@ func (m *module) configure(ctx context.Context, sent Settings, grants wirerpc.Gr
 	service := device.New(cameras, m.frames, uint32(interval), m.log)
 	state.Device = service
 
-	grant, granted := grants.Listen[listenCamera]
 	if !granted {
 		state.Problem = "the operator granted no port for cameras. Install the module again with approve_listen."
 		m.state = state

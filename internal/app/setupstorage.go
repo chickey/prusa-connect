@@ -124,10 +124,16 @@ func probeWrite(dir string) error {
 
 // storageRootOf is the storage folder as an absolute path. It creates the
 // folder and writes to it, so a folder the server cannot write is refused
-// while the person can still pick another one.
-func storageRootOf(root string) (string, error) {
+// while the person can still pick another one. A folder that overlaps one of
+// owned is refused before anything is created.
+func storageRootOf(root string, owned ownedPaths) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", nil
+	}
+
+	if err := owned.overlap(strings.TrimSpace(root)); err != nil {
+		return "", httpfault.RequestInvalid("body.storage.root",
+			"a folder apart from the ones this server keeps its own files in", err.Error())
 	}
 
 	check := checkStorage(root)

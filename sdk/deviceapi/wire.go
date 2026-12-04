@@ -201,8 +201,8 @@ var (
 	// ErrDenied reports a call the host refused to make as the principal it
 	// named: one the host never handed this module in a request it is still
 	// serving, or the module's own work outside what its instance was granted.
-	// Reading the fleet and deciding who joins it are separate grants: a module
-	// granted the whole fleet still cannot admit a device.
+	// Deciding who joins the fleet takes admit_device, which reading the fleet
+	// does not carry and which the grant routes do not give a module.
 	ErrDenied = errors.New("deviceapi: the instance may not do that")
 	// ErrNoFile reports a storage this server does not declare and a file that
 	// storage does not hold. They are one refusal, for the reason ErrNoDevice
@@ -824,14 +824,15 @@ func (c *Client) Command(ctx context.Context, params CommandParams) (Result, err
 
 // Approve admits one device that is waiting to be let onto this server.
 //
-// It takes a permission of its own, which reading the fleet does not carry: an
-// instance granted every device still answers ErrDenied here until an operator
-// grants it admit_device on the driver resource kind. Deciding who may join a
-// fleet is a larger thing than reading one.
+// It takes admit_device on the driver resource kind, which reading the fleet
+// does not carry. Only the manager role carries it, and the grant routes refuse
+// a module instance that role, so an approval naming no principal answers
+// ErrDenied. An approval naming a person the module is serving is decided for
+// that person.
 //
-// An approval naming no principal is the module's own. The instance is
-// recorded as what admitted the machine, and no person is: a device this
-// server already knows keeps its id and its owner.
+// Where the graph holds that grant for the instance, an approval naming no
+// principal records the instance as what admitted the machine, and no person:
+// a device this server already knows keeps its id and its owner.
 //
 // A code no connector holds is ErrNoRegistration, and so is one already
 // rejected. Approving an approved code answers the same registration again.

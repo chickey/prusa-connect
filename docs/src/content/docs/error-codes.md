@@ -392,6 +392,26 @@ The permissions epoch row is missing.
 - **parameters** none
 - **what to do** Nothing the caller can do. Quote the trace id when reporting it.
 
+### `core.auth/MODULE_GRANT_TOO_WIDE` {#core-auth-module-grant-too-wide}
+
+A module may not be given that role.
+
+- **status** `422`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `object`, `relation`, `name`, `subject`
+- **what to do** Give the module operator on each printer it should act on. Manager or owner on a printer, manager on a resource kind and a dangerous verb are not written for a module.
+
+### `core.auth/MODULE_SERVICE_WORKER_REFUSED` {#core-auth-module-service-worker-refused}
+
+A module's address does not serve a service worker.
+
+- **status** `403`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `path`
+- **what to do** Register no service worker from a module's address. Draw the module's page in its bundle, which the app loads as a script.
+
 ### `core.auth/PAGE_SESSION_LIMITED` {#core-auth-page-session-limited}
 
 This app opened too many page sessions from this address.
@@ -1306,7 +1326,7 @@ The marketplace is switched off on this server.
 - **retryable** no
 - **occurrence detail** shown
 - **parameters** `source`
-- **what to do** Switch the marketplace on again in the Extensions settings, or install the release from a path or an address in from. Modules already installed from it keep running.
+- **what to do** Switch the marketplace on again in the Extensions settings, or install the release from the local index. Modules already installed from it keep running.
 
 ### `core.resource/MARKETPLACE_UNREACHABLE` {#core-resource-marketplace-unreachable}
 
@@ -1316,7 +1336,7 @@ The marketplace did not answer, so this server cannot say what it offers.
 - **retryable** yes
 - **occurrence detail** shown
 - **parameters** `source`
-- **what to do** Try again in a moment. If it keeps failing, check that core.marketplace.url is right and that this server reaches it, or install the release from a path or an address in from.
+- **what to do** Try again in a moment. If it keeps failing, check that core.marketplace.url is right and that this server reaches it, or install the release from the local index.
 
 ### `core.resource/MODULES_DISABLED` {#core-resource-modules-disabled}
 
@@ -1378,6 +1398,16 @@ A module the install needs is in no index this server reads.
 - **parameters** `resource`, `requires`
 - **what to do** requires names each missing module and its range. Install it from a release file first, add it to the index in the modules directory or to core.modules_local, or switch the marketplace on.
 
+### `core.resource/MODULE_DOWNGRADE_REFUSED` {#core-resource-module-downgrade-refused}
+
+The release is older than the one installed.
+
+- **status** `409`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `name`, `version`
+- **what to do** Install a release that is not older than the installed one, or send allow_downgrade to replace the module with the older release.
+
 ### `core.resource/MODULE_DOWNLOAD_FAILED` {#core-resource-module-download-failed}
 
 This server could not download the release.
@@ -1386,7 +1416,7 @@ This server could not download the release.
 - **retryable** yes
 - **occurrence detail** shown
 - **parameters** `source`
-- **what to do** Try again in a moment. If it keeps failing, the release's address is not one this server downloads from: it answered with an error, or it leads to this machine or the local network. Install the release from a path on this server instead.
+- **what to do** Try again in a moment. If it keeps failing, the release's address is not one this server downloads from: it answered with an error, or it leads to this machine or the local network. The operator can list the release in index.json in the modules directory by a path on this server, or run prusa-connect module add -from with that path.
 
 ### `core.resource/MODULE_FILES_HELD` {#core-resource-module-files-held}
 
@@ -1457,6 +1487,16 @@ Other installed modules require this module.
 - **occurrence detail** shown
 - **parameters** `resource`, `requires`
 - **what to do** requires names each module that requires this one and its range. Remove or switch off those modules first, or update them to releases that work with the change.
+
+### `core.resource/MODULE_SOURCE_AMBIGUOUS` {#core-resource-module-source-ambiguous}
+
+The local index lists this release more than once with different sources.
+
+- **status** `409`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `name`, `version`
+- **what to do** Edit index.json in the modules directory so the module and version appear once, or with the same source and sha256 each time.
 
 ### `core.resource/MODULE_UPDATE_ROLLED_BACK` {#core-resource-module-update-rolled-back}
 
@@ -1744,7 +1784,7 @@ The path exists but publishes no operation for that method.
 
 ### `core.validation/MODULE_DIGEST_MISMATCH` {#core-validation-module-digest-mismatch}
 
-The downloaded release is not the one the request or the marketplace names.
+The downloaded release is not the one this server's catalogue lists.
 
 - **status** `400`
 - **retryable** no
@@ -1754,13 +1794,13 @@ The downloaded release is not the one the request or the marketplace names.
 
 ### `core.validation/MODULE_NOT_OFFERED` {#core-validation-module-not-offered}
 
-The marketplace offers no such release for this server.
+No catalogue this server reads offers such a release for this server.
 
 - **status** `400`
 - **retryable** no
 - **occurrence detail** shown
 - **parameters** `name`, `version`
-- **what to do** Read the module index again and install a version a row offers, or name the release's address in from. The marketplace lists only releases built for this server's platform and accepting its version.
+- **what to do** Read the module index again and install a version a row offers. The index file, core.modules_local and the marketplace are the only sources. The marketplace lists only releases built for this server's platform and accepting its version.
 
 ### `core.validation/MODULE_NOT_SERVING` {#core-validation-module-not-serving}
 
@@ -1771,6 +1811,16 @@ A module claims this address and is not serving on it.
 - **occurrence detail** shown
 - **parameters** `resource`, `mount`
 - **what to do** Read the instance at /api/v1/resources to see where it stands. A module that is switched on and whose files are not installed is installed with `prusa-connect module add`; one that is switched off is started by declaring it enabled.
+
+### `core.validation/MODULE_SOURCE_NOT_LISTED` {#core-validation-module-source-not-listed}
+
+The release's address or digest is not one this server's catalogue names.
+
+- **status** `400`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `name`, `version`
+- **what to do** An install takes the address and the digest of a release from the local index, core.modules_local or the marketplace, and a request that names another one is refused. Leave from and sha256 out, or copy them from the module's row in the index.
 
 ### `core.validation/PRECONDITION_REQUIRED` {#core-validation-precondition-required}
 

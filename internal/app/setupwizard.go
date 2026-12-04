@@ -179,7 +179,9 @@ func (f *firstRun) recordForRestart(
 		pending.Modules = append(pending.Modules, pendingModule(module))
 	}
 
-	if pending.StorageRoot, err = storageRootOf(decision.StorageRoot); err != nil {
+	owned := serverOwnedPaths(core, f.configPath)
+
+	if pending.StorageRoot, err = storageRootOf(decision.StorageRoot, owned); err != nil {
 		return httpapi.SetupResult{}, err
 	}
 
@@ -718,6 +720,11 @@ const (
 	wizardHistoryFile = "history.db"
 )
 
+// wizardHistoryPath is the history file beside the wizard's configuration file.
+func wizardHistoryPath(configPath string) string {
+	return filepath.Join(filepath.Dir(config.SetupFile(configPath)), wizardHistoryFile)
+}
+
 // historyOf checks how long the wizard keeps history and names the file, so a
 // retention the provider would refuse is refused while the person is here.
 func historyOf(history *httpapi.SetupHistory, configPath string) (*pendingHistory, error) {
@@ -732,7 +739,7 @@ func historyOf(history *httpapi.SetupHistory, configPath string) (*pendingHistor
 		}
 	}
 
-	path, err := filepath.Abs(filepath.Join(filepath.Dir(config.SetupFile(configPath)), wizardHistoryFile))
+	path, err := filepath.Abs(wizardHistoryPath(configPath))
 	if err != nil {
 		return nil, fmt.Errorf("name the history file: %w", err)
 	}

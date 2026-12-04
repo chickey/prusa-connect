@@ -370,6 +370,14 @@ func (h *Host) buildBuiltin(
 		return nil, settingsFailure(instance, settingsErr)
 	}
 
+	if h.cfg.Refuse != nil {
+		if refused := h.cfg.Refuse(ctx, instance, spec.Type, spec.Config); refused != nil {
+			return nil, pluginSettings.New("the instance's config block names something this server does not allow").
+				With(fault.StringParam("resource", instance.String())).
+				Wrap(refused)
+		}
+	}
+
 	return registry.Construct[any](ctx, h.cfg.Registry, instance.Kind(), handle, spec)
 }
 

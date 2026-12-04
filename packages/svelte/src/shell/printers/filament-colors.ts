@@ -8,6 +8,9 @@ import {
   writeRemembered,
 } from '../../remembered';
 
+/** What the `localStorage` keys of the filament colours, materials and favourites start with. */
+export const FILAMENT_KEY_PREFIX = 'prusa.prusa-connect.filament-';
+
 export const FILAMENT_COLORS = [
   ['red', '#BD013C', 'printerDetailInfo.filament.color.red'],
   ['brown', '#703C31', 'printerDetailInfo.filament.color.brown'],
@@ -51,7 +54,7 @@ export const filamentPreview = (): PreviewFilaments | undefined =>
 
 const colors = new SvelteMap<string, FilamentColor | null>();
 const keyOf = (device: string, tool: string): string =>
-  `prusa.prusa-connect.filament-color:${JSON.stringify([device, tool])}`;
+  `${FILAMENT_KEY_PREFIX}color:${JSON.stringify([device, tool])}`;
 
 export const filamentColorOf = (
   device: string,

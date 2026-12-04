@@ -721,7 +721,7 @@ Nothing is written until every check has passed, so a refusal leaves the deploym
 
 The install takes effect at once. This server reads the declaration it has just written and converges on it: a module that was switched on starts here, its routes and its bundle are served, and list-resources carries the new instance with its `ui` object, so a page that reads the listing again draws the module's sidebar entry without anybody restarting anything. The answer waits a few seconds for the module to start. `state` says what it reached: `ready` when it is serving, `failed` with the cause in `reason` when it did not start, and `starting` when the start was still going when the wait ended. A module whose settings are missing or refused is `failed`, and the install itself still succeeded: write the settings with put-resource, which starts the module again. `running` is true only when the module is serving, and `restart` is true only when this server still has to be restarted to pick the declaration up.
 
-With no `from`, the release is the one the configured marketplace offers for `module` at exactly `version`, and its digest is the marketplace's. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the stated digest, before anything is unpacked. A `from` URL takes `sha256`. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.
+The release is the one this server's own catalogue names for `module` and `version`: the local index file and core.modules_local first, then the configured marketplace, which is asked for exactly `version`. The address and the digest come from that row. `from` and `sha256` are optional claims, and a request whose values differ from the row's is refused with MODULE_SOURCE_NOT_LISTED before anything is read or downloaded. A row this server cannot install from is refused with MODULE_NOT_OFFERED, and an index file that cannot be read fails the install as it fails the listing. A local archive is refused with MODULE_DIGEST_MISMATCH when the row lists a digest and the archive has another. Every fetched release is hashed while it is written and refused with MODULE_DIGEST_MISMATCH when it differs from the row's digest, before anything is unpacked. A download is https, and so is every redirect it follows. It never connects to this machine or the local network, except to the port of a marketplace configured on loopback for local development. A download that fails answers MODULE_DOWNLOAD_FAILED, with the same detail whatever the address answered.
 
 With `approve`, the manifest is held to what the operator was shown: what the marketplace lists for the release, and `expect` when the request carries it. A manifest asking for anything beyond either is refused with MODULE_REQUESTS_CHANGED. A release whose name another module already holds is refused with MODULE_NAME_TAKEN.
 
@@ -731,7 +731,7 @@ With `approve`, the install writes the module's grants into the authorization gr
 
 A reinstall takes back each grant the old declaration justified and the new manifest no longer asks for, and it is refused before anything is written when the caller could not take one back. The graph does not record who wrote a grant, so a grant an administrator wrote by hand that is the same as one of those is taken back too. Installs and removals of modules run one at a time.
 
-Installing over an installed module is the update: the running process is stopped before its files are replaced. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.
+Installing over an installed module is the update: the running process is stopped before its files are replaced. A release older than the installed one is refused with MODULE_DOWNGRADE_REFUSED unless the request carries `allow_downgrade`; the same release again is not a downgrade. With `approve`, an update keeps what the operator decided: a permission or an event they took away stays away, a records room they set is kept unless `records_mib` names another, and `added` lists what the release asks for that the one before did not.
 
 An update is kept only when the new release starts. The release it replaces is kept aside until then, and the answer waits up to a minute, because a module may migrate a database of its own before it reports ready. A new release that fails to start, such as one whose migration failed or one older than its database allows, is taken back: the old files, declaration and grants return, the old release runs again, and the answer is MODULE_UPDATE_ROLLED_BACK with the cause in reason. A migration that fails is undone whole, so the database is as it was. `schema_version` and `migrations` say what a start that succeeded did to the module's own database.
 
@@ -749,18 +749,16 @@ curl -X POST "http://127.0.0.1:8080/api/v1/modules" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "from": "https://github.com/acme/spools/releases/download/v1.4.0/spools-1.4.0.tar.gz",
     "module": "github.com/acme/spools",
-    "version": "^1.4.0"
+    "version": "1.4.0"
   }'
 ```
 
 ```ts
 await client.installModule({
   body: {
-    from: "https://github.com/acme/spools/releases/download/v1.4.0/spools-1.4.0.tar.gz",
     module: "github.com/acme/spools",
-    version: "^1.4.0",
+    version: "1.4.0",
   },
 });
 ```
@@ -946,7 +944,7 @@ The server answers `200`:
 
 `GET /api/v1/modules/index`. The modules this deployment can install.
 
-One row per module an operator can install: what it is called, what it does, the release on offer, where that release's bytes are, and whether this deployment already has it. `source` is what install-module takes as `from`, so a card installs what it shows. When `requests_known` is true, `permissions`, `events`, `check_absent_people`, `list_people` and `records_mib` are every request of the release, and a page sends them back as `expect`; when it is false, a page installs without `approve` first and reads the answer's `requests`.
+One row per module an operator can install: what it is called, what it does, the release on offer, where that release's bytes are, and whether this deployment already has it. install-module takes the release's address from this row by module and version, and a `from` in the request must equal `source`. When `requests_known` is true, `permissions`, `events`, `check_absent_people`, `list_people` and `records_mib` are every request of the release, and a page sends them back as `expect`; when it is false, a page installs without `approve` first and reads the answer's `requests`.
 
 The rows come from the index file in the modules directory and then from the marketplace core.marketplace.url names, for this build's version and platform. The marketplace is read in the background of a request and kept for a few minutes, so a page that opens this list does not wait on it each time; a marketplace that does not answer leaves its last copy, or no rows, and the local rows are still served. `marketplace` says which. A deployment pointing at neither answers an empty list, which is the honest answer for a server with nothing to offer rather than an error a page has to handle. It takes configure_resource on a resource kind, because reading what can be installed is part of administering what is installed. While the operator's core.modules_enabled is false it answers MODULES_DISABLED and reads nothing. In safe mode it answers SAFE_MODE.
 

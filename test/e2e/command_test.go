@@ -170,28 +170,17 @@ func TestACommandIsReadableFromTheStoredPast(t *testing.T) {
 
 	_, listed := server.attachPrinter(t, "MK4")
 
-	// The provider is a principal of its own type and holds exactly what it was
-	// granted. ADR-20260901-b2z rule 34 makes this grant at bootstrap and confers
-	// observe and view_audit on the fleet; until that action exists the grant
-	// that carries audit sight is manager, and the vocabulary caps a history
-	// provider at viewer on the org deliberately, so it is written per device
-	// here. That difference is the seam, and it is real: with view_audit
-	// defined, the fleet-wide org grant carries audit sight without making a
-	// store a manager of anything.
-	grant := server.do(t, http.MethodPost, "/api/v1/grants/device/"+listed.ID,
-		`{"relation":"manager","subject":"history:past"}`, nil)
-	if grant.status != http.StatusOK && grant.status != http.StatusCreated {
-		t.Fatalf("granting the provider answered %d: %s", grant.status, grant.body)
-	}
+	// The provider's sight comes from the bootstrap grant of org viewer
+	// (ADR-20260901-b2z rule 34), and the projection adds view_audit for a
+	// provider that observes a device.
 
 	// The command is sent inside the wait, not before it, and that is the point
 	// rather than a convenience. The provider is an ordinary subscriber: it is
 	// delivered what is published while it holds sight of the origin, and a
-	// frame published in the window between the grant and the provider's next
-	// re-authorization reaches it never, because nothing replays a frame a
-	// subscriber was not given. So the case keeps issuing commands until one of
-	// them lands whole in the store, which is also what an operator granting a
-	// store mid-flight actually sees.
+	// frame published in the window between the printer's admission and the
+	// provider's next re-authorization reaches it never, because nothing
+	// replays a frame a subscriber was not given. So the case keeps issuing
+	// commands until one of them lands whole in the store.
 	var (
 		commandID string
 		stored    map[string]any

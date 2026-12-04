@@ -31,7 +31,7 @@ func TestACoreUpgradeResolvesTheReleasesItBrings(t *testing.T) {
 	require.NoError(t, err)
 
 	deployment := aLiveDeployment(t)
-	_, err = deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 		Module: "example.test/spools", Version: "1.0.0", From: oldSpools, Approve: true,
 	})
 	require.NoError(t, err)

@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { Modules } from '@prusa/connect-ui/data';
-import { type ModuleContributes, SlotRegistry } from '@prusa/connect-ui/slots';
+import { Fleet, Modules } from '@prusa/connect-ui/data';
+import {
+  createModuleLoader,
+  type ModuleContributes,
+  SlotRegistry,
+} from '@prusa/connect-ui/slots';
 
 import { appContext } from '../../test/app-context';
 import {
@@ -166,6 +170,51 @@ describe('the Extensions room', () => {
     await expect
       .element(page.getByText('library-mismatch'))
       .toBeInTheDocument();
+  });
+
+  // The room lists and removes modules, so it never runs one: a module that
+  // misbehaves cannot hide its own row here.
+  it('reads the listing for refusals without importing any module bundle', async () => {
+    const { client } = stubClient({
+      'GET /api/v1/resources': json(200, {
+        items: [
+          instance(),
+          {
+            ...instance(),
+            name: 'old',
+            namespace: `${NAMESPACE}.old`,
+            ui: { ...instance().ui, library: '>=9.0.0 <10.0.0' },
+          },
+        ],
+      }),
+      'GET /api/v1/principal': json(200, { principal: 'user:demo' }),
+    });
+    const registry = new SlotRegistry();
+    const importModule = vi.fn(() => Promise.resolve({ default: vi.fn() }));
+    const loader = createModuleLoader({
+      client,
+      registry,
+      fleet: new Fleet(client),
+      importModule,
+      storage: null,
+    });
+
+    await render(WithSlots, {
+      props: {
+        registry,
+        loader,
+        screen: Extensions,
+        ctx: appContext(
+          { 'GET /api/v1/modules/index': json(200, { items: [] }) },
+          { modules: await listed([instance()]) },
+        ),
+      },
+    });
+
+    await expect
+      .element(page.getByText('library-mismatch'))
+      .toBeInTheDocument();
+    expect(importModule).not.toHaveBeenCalled();
   });
 });
 
@@ -1392,6 +1441,28 @@ describe('a link from the marketplace', () => {
         }),
       )
       .toBeVisible();
+  });
+
+  it('says when the link names an older release than the one installed, and asks nothing', async () => {
+    await openLink(`?install=${encodeURIComponent(PARTS)}&version=1.0.0`, {
+      'GET /api/v1/modules/index': json(200, {
+        items: [
+          partsOffer({
+            version: '2.0.0',
+            installed: true,
+            installed_version: '2.0.0',
+          }),
+        ],
+        marketplace: marketplace(),
+      }),
+    });
+
+    await expect
+      .element(
+        page.getByText(/asks for release 1.0.0 of Parts, which is older/u),
+      )
+      .toBeVisible();
+    expect(page.getByRole('alertdialog').elements()).toHaveLength(0);
   });
 
   it('says when this server offers no such module', async () => {

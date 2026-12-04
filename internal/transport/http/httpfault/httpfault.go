@@ -110,6 +110,15 @@ var (
 			paramNamePath,
 		))
 
+	moduleServiceWorkerRefused = fault.Register(
+		fault.DomainAuth(), "MODULE_SERVICE_WORKER_REFUSED", http.StatusForbidden, fault.Document(
+			"A module's address does not serve a service worker",
+			"Register no service worker from a module's address. Draw the module's page in its bundle, which the app loads as a script.",
+			fault.RetryNever,
+			fault.ShowDetail,
+			paramNamePath,
+		))
+
 	hostRefused = fault.Register(
 		fault.DomainAuth(), "HOST_REFUSED", http.StatusForbidden, fault.Document(
 			"This server serves no request with no credential to a name it does not know",
@@ -565,6 +574,14 @@ func CrossOriginRefused(method, path string) *fault.Fault {
 	)
 }
 
+// ModuleServiceWorkerRefused reports a request a browser sent to fetch a
+// service worker script from a module's address.
+func ModuleServiceWorkerRefused(path string) *fault.Fault {
+	return moduleServiceWorkerRefused.New("a module's address serves no service worker").With(
+		fault.StringParam(paramNamePath, path),
+	)
+}
+
 // HostRefused reports a request served with no credential whose Host header
 // names something an attacker's DNS could answer for.
 func HostRefused(host string) *fault.Fault {
@@ -795,6 +812,10 @@ func CodeRouteNotFound() fault.Code { return routeNotFound.Code() }
 
 // CodeCrossOriginRefused names a write a page on another origin sent.
 func CodeCrossOriginRefused() fault.Code { return crossOriginRefused.Code() }
+
+// CodeModuleServiceWorkerRefused names a request for a service worker script
+// from a module's address.
+func CodeModuleServiceWorkerRefused() fault.Code { return moduleServiceWorkerRefused.Code() }
 
 // CodeHostRefused names a request with no credential sent to an unknown name.
 func CodeHostRefused() fault.Code { return hostRefused.Code() }

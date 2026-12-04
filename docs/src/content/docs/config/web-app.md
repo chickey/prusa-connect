@@ -24,6 +24,35 @@ under Settings, Appearance.
 page is the list of printers, or the printer's own page when there is only
 one. See [Dashboards](../dashboards.md).
 
+## The page's Content-Security-Policy
+
+The server sends the web app's page with a Content-Security-Policy. The
+browser then loads scripts, images, fonts and frames only from the server's own
+origin, and sends requests only there. It starts no worker, so a Web Worker, a
+shared worker and a service worker are refused. The one other origin is the
+portal in `core.diagnostics.send_url`, where the browser uploads a
+diagnostics bundle. The page names the portal only while `core.diagnostics.enabled`
+is on. An install with open access that does not offer the bundle still names
+it, because the server reads that choice while it runs and builds the policy
+once. A module's code runs in that page, so it
+is held to the same rule. A module that loads something from another origin
+stops working with the default value, `core.frontend.content_security_policy:
+enforce`.
+
+The policy is defence in depth. A module can still open another site in the
+window, and the address it opens can carry data. The policy lowers what a
+faulty or hostile module can do, and it is no promise.
+
+Every other answer that the server's handlers write, and that has no policy of
+its own, carries `default-src 'none'; sandbox`. A browser that opens one in a
+frame, a pop-up or a tab runs no script in it and loads nothing through it.
+This holds for both values of `core.frontend.content_security_policy`.
+
+To see what an installed module still loads from another origin, set
+`report-only`. The browser then loads the resource and writes the violation in
+its console. Switch back to `enforce` when the console is clean. The setting is
+read at start, so restart the server after you change it.
+
 The setup wizard sets the name, the language and the theme on its basic path,
 and the rest on its advanced one.
 
@@ -42,6 +71,7 @@ Every key has a working default, so a file with no `core:` block starts a server
 | <a id="key-core-frontend-default-language"></a>`core.frontend.default_language` | text | `en` | no | The language the page falls back to: en, cs, de, es, fr, it or pl. |
 | <a id="key-core-frontend-theme"></a>`core.frontend.theme` | text | `system` | no | The palette the page opens in: system, light or dark. system follows the operating system. |
 | <a id="key-core-frontend-support-url"></a>`core.frontend.support_url` | text | - | no | Where the app's Support link points. Empty keeps the assistant on the beta portal. |
+| <a id="key-core-frontend-content-security-policy"></a>`core.frontend.content_security_policy` | text | `enforce` | no | How the browser treats the app page's Content-Security-Policy. enforce refuses what it forbids. report-only loads it and logs the violation in the console. |
 | <a id="key-core-dashboards-enabled"></a>`core.dashboards.enabled` | true or false | `true` | no | Serve the dashboards the home page draws. Off, the home page is the printer list, or the printer's page when there is one. `make build` leaves them out. |
 
 <!-- end generated -->

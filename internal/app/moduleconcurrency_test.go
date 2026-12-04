@@ -24,7 +24,7 @@ func TestTwoInstallsOfOneModuleAtOnceTakeTurns(t *testing.T) {
 
 	for i := range errs {
 		group.Go(func() {
-			_, errs[i] = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+			_, errs[i] = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 				Module: theModulePath, Version: "1.0.0", Approve: true,
 			})
 		})

@@ -140,7 +140,7 @@ func aLiveDeploymentOver(t *testing.T, configPath string, core config.Core) live
 func (d liveDeployment) install(t *testing.T, approve bool) httpapi.ModuleInstallation {
 	t.Helper()
 
-	installed, err := d.installer.Install(t.Context(), d.principal, httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), d.installer, d.principal, httpapi.ModuleRelease{
 		Module:  theBundlePath,
 		Version: theBundleVersion,
 		From:    aRelease(t, bundleOnlyManifest(), false),

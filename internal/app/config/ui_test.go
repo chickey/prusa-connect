@@ -181,3 +181,25 @@ func quoted(body string) []string {
 
 	return slices.Compact(out)
 }
+
+// TestTheAppPolicyIsEnforcedUnlessTheOperatorAsksToOnlyReportIt is the switch
+// of ADR-20261201-ptp: enforce is the default, report-only is the one other
+// value, and any other word is refused at startup.
+func TestTheAppPolicyIsEnforcedUnlessTheOperatorAsksToOnlyReportIt(t *testing.T) {
+	t.Parallel()
+
+	for file, want := range map[string]string{
+		"core:\n  frontend:\n    title: Workshop\n":                      config.CSPEnforce,
+		"core:\n  frontend:\n    content_security_policy: report-only\n": config.CSPReportOnly,
+		"core:\n  frontend:\n    content_security_policy: enforce\n":     config.CSPEnforce,
+	} {
+		core, err := config.Load(write(t, file))
+		require.NoError(t, err)
+		require.Equal(t, want, core.Frontend.ContentSecurityPolicy)
+		require.NoError(t, core.Validate())
+	}
+
+	core, err := config.Load(write(t, "core:\n  frontend:\n    content_security_policy: off\n"))
+	require.NoError(t, err)
+	require.ErrorContains(t, core.Validate(), "content_security_policy")
+}

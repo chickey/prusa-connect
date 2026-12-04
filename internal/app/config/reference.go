@@ -144,6 +144,11 @@ var Keys = map[string]Key{
 		Doc:       "Where the app's Support link points. Empty keeps the assistant on the beta portal.",
 		DependsOn: "core.frontend.enabled",
 	},
+	"core.frontend.content_security_policy": {
+		Doc: "How the browser treats the app page's Content-Security-Policy. enforce refuses what it forbids. " +
+			"report-only loads it and logs the violation in the console.",
+		DependsOn: "core.frontend.enabled",
+	},
 	"core.dashboards.enabled": {
 		Doc: "Serve the dashboards the home page draws. Off, the home page is the printer list, or the " +
 			"printer's page when there is one. `make build` leaves them out.",
@@ -156,8 +161,8 @@ var Keys = map[string]Key{
 			"it out. The minimal build never carries it. With no sign-in, off unless true.",
 	},
 	"core.diagnostics.send_url": {
-		Doc: "The portal Settings sends the diagnostics bundle to. The browser uploads it, never the " +
-			"server. Empty hides Send to Prusa.",
+		Doc: "The portal the browser sends the diagnostics bundle to. Empty hides Send to Prusa. The host " +
+			"is letters, digits, hyphens and dots, in punycode if not ASCII, compared in lowercase.",
 		DependsOn: "core.diagnostics.enabled",
 	},
 	"core.discovery.enabled": {

@@ -149,21 +149,23 @@ func bundleUI(root *os.Root, namespace string) (*httpapi.ResourceUI, error) {
 		return nil, fmt.Errorf("read the bundle's %s: %w", manifestFile, err)
 	}
 
-	declared, err := manifest.Parse(manifestFile, content, yaml.Unmarshal)
+	// The install checked the whole manifest, and the digest proves the file
+	// is unchanged since, so only the block drawn here is read again.
+	declared, err := manifest.ParseUI(manifestFile, content, yaml.Unmarshal)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the refusal already names the file and the key.
 	}
 
-	if declared.UI == nil {
+	if declared == nil {
 		return nil, nil //nolint:nilnil // a module that declares no ui block draws nothing.
 	}
 
 	return &httpapi.ResourceUI{
-		EntryURL:    httpapi.ModuleUIPath(namespace) + declared.UI.Entry,
-		Library:     declared.UI.Library,
-		Contributes: contributesOf(declared.UI.Contributes),
-		Exports:     exportsOf(declared.UI.Exports),
-		Imports:     importsOf(declared.UI.Imports),
+		EntryURL:    httpapi.ModuleUIPath(namespace) + declared.Entry,
+		Library:     declared.Library,
+		Contributes: contributesOf(declared.Contributes),
+		Exports:     exportsOf(declared.Exports),
+		Imports:     importsOf(declared.Imports),
 	}, nil
 }
 

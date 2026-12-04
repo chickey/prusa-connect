@@ -37,7 +37,7 @@ func anInstalledModule(
 
 	installer, configPath := theInstallerOver(t, true, plane)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, bothHalvesManifest(), true),
 		Approve: true,
 	})

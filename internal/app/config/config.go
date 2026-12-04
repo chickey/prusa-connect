@@ -698,6 +698,8 @@ func Default() Core {
 			Title:           DefaultTitle,
 			DefaultLanguage: DefaultLanguage,
 			Theme:           DefaultTheme,
+
+			ContentSecurityPolicy: CSPEnforce,
 		},
 		Diagnostics: Diagnostics{SendURL: new(DefaultDiagnosticsSendURL)},
 		Auth: Auth{

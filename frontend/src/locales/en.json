@@ -202,6 +202,7 @@
   "app.settings.extensions.link.localOnly": "The link asks for release {version} of {name}. This server offers only {latest}, from its own list.",
   "app.settings.extensions.link.missing": "This server offers no extension {module}. It may not be built for this server's version or platform, or the marketplace is switched off.",
   "app.settings.extensions.link.modulesOff": "The link asks to install {module}, and nothing can be installed here.",
+  "app.settings.extensions.link.older": "The link asks for release {version} of {name}, which is older than the {installed} installed here. An older release is not installed over a newer one from this page.",
   "app.settings.extensions.link.safeMode": "The link asks to install {module}, and nothing can be installed in safe mode. Restart normally allows it again.",
   "app.settings.extensions.link.refused": "The link asks to install {module}. Only an administrator can install extensions on this server.",
   "app.settings.extensions.link.community": "{name} is a community extension from an author outside Prusa Research. To install it, switch on Show community extensions in the marketplace settings.",

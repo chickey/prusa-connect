@@ -8,7 +8,7 @@ import {
 
 import { requiredByOf, shortNameOf } from './dependencies';
 import type { ExtensionRow } from './rows';
-import { stopText } from './stops';
+import { stopText, stopTold } from './stops';
 
 /**
  * What a row's switch does. A module installed without approval is switched
@@ -185,7 +185,8 @@ const FAULT_MESSAGE = /^([a-z][a-z0-9.-]*\/[A-Z][A-Z0-9_]*): ([\s\S]+)$/;
  * host's own decision. Otherwise a missing dependency comes first, because it
  * names what the operator has to add and an older stop would hide it; then the
  * last stop, then any other condition that holds the module back, rendered by
- * its code.
+ * its code. A stop that can only name its result, such as start-error, gives
+ * way to a condition that carries a fault code, which says what went wrong.
  */
 export const whyOf = (
   instance: ResourceInstance,
@@ -226,6 +227,11 @@ export const whyOf = (
   };
   if (observed === 'stopped') return stopFault();
   if (dependency !== undefined) return faultOf(dependency);
+  const coded = held.find((condition) =>
+    FAULT_MESSAGE.test(condition.message ?? ''),
+  );
+  if (coded !== undefined && stop !== undefined && !stopTold(stop))
+    return faultOf(coded);
   if (observed !== 'degraded' && observed !== 'starting') {
     const fromStop = stopFault();
     if (fromStop !== undefined) return fromStop;

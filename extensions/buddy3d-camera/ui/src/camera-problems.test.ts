@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PairedCamera } from './api';
-import { cameraProblems } from './camera-problems';
+import type { PairedCamera, Status } from './api';
+import { cameraProblems, setupBlocked, setupChecks } from './camera-problems';
 const camera = (): PairedCamera => ({
   name: 'one',
   printer: 'printer',
@@ -94,10 +94,99 @@ describe('camera problem summary', () => {
           address: '',
           port: 0,
           srv_cfg: '',
+          data_granted: false,
+          port_granted: false,
+          address_guessed: false,
           snapshot_interval: 30,
         },
         true,
       ).map((p) => p.id),
     ).toEqual(['buddy-read', 'buddy-module']);
+  });
+});
+describe('setupBlocked', () => {
+  const status = (over: Partial<Status>): Status => ({
+    ready: true,
+    address: '10.0.0.2',
+    port: 8443,
+    listening: true,
+    srv_cfg: 'IMG_SRV=custom\n',
+    data_granted: true,
+    port_granted: true,
+    address_guessed: false,
+    snapshot_interval: 30,
+    ...over,
+  });
+  it('says nothing once srv_cfg is there, and why when it is not', () => {
+    expect(setupBlocked(status({}), false)).toBeUndefined();
+    expect(
+      setupBlocked(
+        status({ srv_cfg: '', port_granted: false, port: 0, listening: false }),
+        false,
+      ),
+    ).toEqual({ key: 'buddy3d.check.port.failed' });
+    expect(setupBlocked(status({ srv_cfg: '' }), false)).toEqual({
+      key: 'buddy3d.problemModule',
+    });
+    expect(setupBlocked(undefined, true)).toEqual({
+      key: 'buddy3d.problemStatus',
+    });
+  });
+});
+describe('setupChecks', () => {
+  const status = (over: Partial<Status>): Status => ({
+    ready: true,
+    address: '10.0.0.2',
+    port: 9443,
+    listening: true,
+    srv_cfg: 'IMG_SRV=custom\n',
+    data_granted: true,
+    port_granted: true,
+    address_guessed: false,
+    snapshot_interval: 30,
+    ...over,
+  });
+  const failed = (value: Status): string[] =>
+    setupChecks(value)
+      .filter((check) => !check.ok)
+      .map((check) => check.id);
+  it('lists only the settings step until the settings arrive', () => {
+    expect(failed(status({ ready: false }))).toEqual(['ready']);
+  });
+  it('names every failing step, not only the first', () => {
+    expect(failed(status({}))).toEqual([]);
+    expect(
+      failed(
+        status({
+          data_granted: false,
+          port_granted: false,
+          port: 0,
+          listening: false,
+        }),
+      ),
+    ).toEqual(['data', 'port']);
+    expect(
+      failed(
+        status({
+          data_granted: false,
+          port_granted: true,
+          port: 0,
+          listening: false,
+        }),
+      ),
+    ).toEqual(['data']);
+    expect(failed(status({ listening: false }))).toEqual(['listening']);
+    expect(failed(status({ address: '' }))).toEqual(['address']);
+  });
+  it('hints at a guessed address without failing it', () => {
+    const address = setupChecks(status({ address_guessed: true })).find(
+      (check) => check.id === 'address',
+    );
+    expect(address).toMatchObject({
+      ok: true,
+      values: { address: '10.0.0.2:9443' },
+      hint: 'buddy3d.check.address.guessed',
+    });
+    expect(setupChecks(status({})).some((check) => check.fix)).toBe(false);
   });
 });

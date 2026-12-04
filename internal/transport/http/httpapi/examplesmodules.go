@@ -24,8 +24,7 @@ func moduleInstallExamples() map[string]operationExample {
 			Status: createdCode,
 			Request: ModuleRelease{
 				Module:  exampleModulePath,
-				Version: "^1.4.0",
-				From:    exampleModuleSource,
+				Version: "1.4.0",
 			},
 			Response: ModuleInstallation{
 				Instance:  "sink:spools",

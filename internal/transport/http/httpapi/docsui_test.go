@@ -40,12 +40,28 @@ func TestTheReferencePageStaysOnThisOrigin(t *testing.T) {
 	// The bundle builds a module worker from a blob URL, and worker-src falls
 	// back to script-src, which does not carry blob:. Without this the feature
 	// is blocked on a page nobody had loaded.
-	require.Contains(t, csp, "worker-src 'self' blob:")
+	require.Contains(t, strings.Split(csp, "; "), "worker-src blob:")
 
 	// Every URL the page names must be same-origin. Huma's own docs route fails
 	// this: it hardcodes an unpkg script tag that its CSP is written around.
 	for _, url := range regexp.MustCompile(`(?:src|href|data-url)="([^"]+)"`).FindAllStringSubmatch(rec.Body.String(), -1) {
 		require.Truef(t, strings.HasPrefix(url[1], "/"), "%s is not same-origin", url[1])
+	}
+}
+
+// TestTheReferencePageStartsAWorkerFromABlobOnly is rule 11 of ADR-20261201-ptp
+// on the core's page and on a module's page: no file of this origin is a worker
+// script there.
+func TestTheReferencePageStartsAWorkerFromABlobOnly(t *testing.T) {
+	t.Parallel()
+
+	server, _ := referenceServer(t, "user:operator", true)
+
+	for _, target := range []string{docsPath, docsPath + "?module=" + moduleNamespace} {
+		csp := readReference(server, target, false).Header().Get("Content-Security-Policy")
+
+		require.Contains(t, strings.Split(csp, "; "), "worker-src blob:", target)
+		require.NotContains(t, csp, "worker-src 'self'", target)
 	}
 }
 

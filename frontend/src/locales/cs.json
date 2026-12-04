@@ -203,6 +203,7 @@
   "app.settings.extensions.link.localOnly": "Odkaz žádá vydání {version} rozšíření {name}. Tento server nabízí ze svého seznamu jen {latest}.",
   "app.settings.extensions.link.missing": "Tento server nenabízí rozšíření {module}. Možná není sestavené pro verzi nebo platformu tohoto serveru, nebo je tržiště vypnuté.",
   "app.settings.extensions.link.modulesOff": "Odkaz žádá instalaci {module} a nic se tu nedá nainstalovat.",
+  "app.settings.extensions.link.older": "Odkaz žádá vydání {version} rozšíření {name}, které je starší než zde nainstalované {installed}. Starší vydání se z této stránky přes novější neinstaluje.",
   "app.settings.extensions.link.safeMode": "Odkaz žádá instalaci {module} a v nouzovém režimu se nedá nic nainstalovat. Normální restart to znovu umožní.",
   "app.settings.extensions.link.refused": "Odkaz žádá instalaci {module}. Rozšíření na tomto serveru může instalovat jen správce.",
   "app.settings.extensions.link.community": "{name} je komunitní rozšíření od autora mimo Prusa Research. Chceš-li ho nainstalovat, zapni v nastavení tržiště Zobrazit komunitní rozšíření.",

@@ -171,6 +171,29 @@ const entrySuffix = ".js"
 // label, which is legal in a URL path and in an element attribute.
 const maxLabel = 63
 
+// ParseUI reads only the ui block of one module.yaml, and answers nil for a
+// module that draws nothing. A host that serves an installed bundle uses it in
+// place of Parse. Parse checked the whole manifest when the module was
+// installed, and a rule a later version adds for new releases must not stop a
+// module that is already installed. name is what a refusal calls the file.
+func ParseUI(name string, document []byte, decode Decode) (*UI, error) {
+	tree, err := decodeTree(name, document, decode)
+	if err != nil {
+		return nil, err
+	}
+
+	if tree == nil {
+		return nil, fmt.Errorf("%w: %s: the document is empty", ErrInvalid, name)
+	}
+
+	held, err := readUI(tree)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+
+	return held, nil
+}
+
 // readUI reads the ui block, and answers nil for a module that draws nothing.
 func readUI(tree map[string]any) (*UI, error) {
 	block, declared, err := node(tree, "", "ui")

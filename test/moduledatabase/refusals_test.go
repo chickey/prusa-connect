@@ -51,8 +51,10 @@ func TestARefusedDatabaseInstallsNothing(t *testing.T) {
 
 		srv.install(t, release090, "", true).want(t, http.StatusCreated)
 
+		srv.list(t, release100)
+
 		body, err := json.Marshal(map[string]any{
-			"module": modulePath, "version": release100.version, "from": releaseDir(t, release100),
+			"module": modulePath, "version": release100.version,
 			"approve": true, "expect": map[string]any{},
 		})
 		if err != nil {

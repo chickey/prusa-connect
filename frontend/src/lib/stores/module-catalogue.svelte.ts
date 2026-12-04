@@ -183,8 +183,9 @@ const NO_REQUESTS: ModuleRequests = {
   records_mib: 0,
 };
 
-// The release an install asks for. A marketplace row names no address, so the
-// server takes the release and its digest from the marketplace itself.
+// The release an install asks for. No row names an address or a digest: the
+// server takes the release and its digest from its own catalogue, by module
+// and version.
 const releaseOf = (
   offer: ModuleOffer,
   version: string,
@@ -194,8 +195,6 @@ const releaseOf = (
   database?: DatabaseChoice,
   dependencies: readonly ModulePlanned[] = [],
 ): components['schemas']['ModuleRelease'] => {
-  const fromMarketplace = offer.origin === 'marketplace';
-
   return {
     module: offer.module,
     version,
@@ -212,8 +211,6 @@ const releaseOf = (
     ...(expect?.database === true && database !== undefined
       ? { database: { ...database } }
       : {}),
-    ...(fromMarketplace ? {} : { from: offer.source }),
-    ...(!fromMarketplace && offer.sha256 ? { sha256: offer.sha256 } : {}),
     // The modules the plan the person was shown adds (ADR-20261027-e6k rule
     // 15), each pinned to the bytes the plan named and held to the requests
     // it showed. A row that did not list its requests showed none, so the

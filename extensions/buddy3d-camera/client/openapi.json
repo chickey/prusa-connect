@@ -24,6 +24,9 @@
           "port",
           "listening",
           "srv_cfg",
+          "data_granted",
+          "port_granted",
+          "address_guessed",
           "snapshot_interval"
         ],
         "properties": {
@@ -46,6 +49,18 @@
           "srv_cfg": {
             "type": "string",
             "description": "The srv_cfg file a camera's SD card holds."
+          },
+          "data_granted": {
+            "type": "boolean",
+            "description": "Whether the operator granted the module a data directory."
+          },
+          "port_granted": {
+            "type": "boolean",
+            "description": "Whether the operator granted the module a port for cameras."
+          },
+          "address_guessed": {
+            "type": "boolean",
+            "description": "Whether the address is this machine's first IPv4 address, since the settings name none."
           },
           "snapshot_interval": {
             "type": "integer",

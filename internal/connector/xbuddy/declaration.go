@@ -162,6 +162,16 @@ func doc() extension.Doc {
 					"every other command until it finishes, so this also bounds how long the next " +
 					"command is held while a G-code command runs.",
 			},
+			{
+				Key:     "start_print_deadline",
+				Type:    extension.OptionDuration,
+				Default: DefaultStartPrintDeadline.String(),
+				Summary: "How long a print start waits for the printer to answer it. The firmware answers " +
+					"only once it has taken the start, and sends nothing until then, so the connection is " +
+					"not ended for that silence while the start waits. Raise it when a printer is " +
+					"logged answering a start late and close to this value. A value under " +
+					"command_deadline takes command_deadline.",
+			},
 		},
 	}
 }

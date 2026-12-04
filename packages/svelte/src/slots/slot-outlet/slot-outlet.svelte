@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
 
   import { t } from '../../i18n';
   import { Card, CardContent, CardHeader, CardTitle } from '../../primitives';
@@ -73,8 +73,16 @@
   // Activation is lazy: the bundle is imported when its first slot first
   // renders (ADR-20260911-4p6 rule 25). The loader runs once however many outlets
   // ask, so every outlet on the screen may call this.
-  onMount(() => {
-    void loaderInUse?.activate();
+  // An outlet that names one module imports that module's bundle and no
+  // other. The effect runs again when the name changes, and the loader skips
+  // a module it has already tried.
+  $effect(() => {
+    const only = props.namespace;
+    untrack(() => {
+      void (only === undefined
+        ? loaderInUse?.activate()
+        : loaderInUse?.activateFor([only]));
+    });
   });
 
   const dropped = (namespace: string, error: unknown) => {

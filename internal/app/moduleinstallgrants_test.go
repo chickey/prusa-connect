@@ -47,7 +47,7 @@ func installManifestOverHTTP(
 
 	installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 
-	return installer.Install(t.Context(), principal, httpapi.ModuleRelease{
+	return installAt(t.Context(), installer, principal, httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From: aRelease(t, document, true), Approve: approve,
 	})
@@ -247,7 +247,7 @@ func TestAnInstallThatWroteNoGrantSaysItWithheldThePermission(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	installed, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From: aRelease(t, bothHalvesManifest(), true), Approve: true,
 	})
@@ -325,4 +325,29 @@ func TestApprovingACeilingWithNoGrantStillNeedsTheOrganization(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// The admin check comes before the catalogue is read, so a person who holds
+// nothing on the organization learns nothing about what the catalogue lists,
+// and an address no catalogue names is refused only for an administrator.
+func TestTheAdminCheckComesBeforeTheCatalogue(t *testing.T) {
+	t.Parallel()
+
+	configPath, core := installConfig(t)
+
+	host, closeHost, err := openGraph(t.Context(), core, "", quiet())
+	require.NoError(t, err)
+
+	defer closeHost()
+
+	installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
+	unlisted := httpapi.ModuleRelease{
+		Module: theModulePath, Version: "1.0.0", From: aRelease(t, bothHalvesManifest(), true),
+	}
+
+	_, err = installer.Install(t.Context(), aKindAdmin(t, core), unlisted)
+	requireInstallDenied(t, err)
+
+	_, err = installer.Install(t.Context(), "user:"+core.Principal, unlisted)
+	requireCode(t, err, httpfault.CodeModuleSourceNotListed())
 }

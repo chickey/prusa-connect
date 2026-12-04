@@ -64,7 +64,7 @@ func TestTheAPIAndTheCommandWriteTheSameSettings(t *testing.T) {
 		aRelease(t, requiredShelfManifest(), true), "-settings", file)
 
 	installer, apiPath := theInstaller(t, true)
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From:     aRelease(t, requiredShelfManifest(), true),
 		Settings: httpapi.ResourceConfig(settings),
@@ -95,7 +95,7 @@ func TestAnInstallCarryingTheRequiredSettingStartsTheModule(t *testing.T) {
 			deployment := aLiveDeployment(t)
 			deployment.installer.settle = settle
 
-			installed, err := deployment.installer.Install(t.Context(), deployment.principal,
+			installed, err := installAt(t.Context(), deployment.installer, deployment.principal,
 				httpapi.ModuleRelease{
 					Module: theModulePath, Version: "1.0.0",
 					From:     aReleaseOfSpools(t, requiredShelfManifest()),
@@ -120,7 +120,7 @@ func TestSettingsThatAreNotAnObjectStopTheInstall(t *testing.T) {
 
 	installer, configPath := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From:     aRelease(t, requiredShelfManifest(), true),
 		Settings: httpapi.ResourceConfig(`[1, 2]`),
@@ -153,7 +153,7 @@ func TestAReinstallKeepsTheStoredCredential(t *testing.T) {
 	installer, configPath := theInstaller(t, true)
 
 	install := func(settings string) error {
-		_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+		_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0",
 			From:     aRelease(t, secretManifest(), true),
 			Settings: httpapi.ResourceConfig(settings),
@@ -207,14 +207,14 @@ func TestAReinstallDoesNotCarryACredentialPastItsMask(t *testing.T) {
 
 			installer, configPath := theInstaller(t, true)
 
-			_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+			_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 				Module: theModulePath, Version: "1.0.0",
 				From:     aRelease(t, secretManifest(), true),
 				Settings: httpapi.ResourceConfig(`{"shelf_size":20,"token":"` + credential + `"}`),
 			})
 			require.NoError(t, err)
 
-			_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+			_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 				Module: tc.module, Version: "1.0.0",
 				From:     aRelease(t, tc.document, true),
 				Settings: httpapi.ResourceConfig(tc.settings),

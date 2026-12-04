@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/prusa3d/prusa-connect/internal/kernel/httporigin"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpfault"
+	"github.com/prusa3d/prusa-connect/sdk/fault"
 )
 
 // Fetching a release over the network. A fetched release is somebody else's
@@ -42,6 +45,13 @@ const (
 	httpsPrefix     = "https://"
 	httpPrefix      = "http://"
 	schemeSeparator = "://"
+)
+
+// The catalogues an install reads a row from, as a log names them.
+const (
+	indexCatalogue  = "index.json in the modules directory"
+	localCatalogue  = "core.modules_local"
+	marketCatalogue = "the marketplace"
 )
 
 // errRedirect is a redirect this server does not follow.
@@ -97,36 +107,46 @@ type releaseSource struct {
 	authorized bool
 }
 
-// addressOf is where an install's bytes are and the digest they must have. A
-// request that names no address installs what the marketplace offers for that
-// module and version.
+// addressOf is where an install's bytes are and the digest they must have,
+// taken from the catalogue this server reads and never from the request. The
+// local index and core.modules_local come first, then the marketplace, which
+// is asked for exactly the version named. A from or a sha256 in the request is
+// only a claim about what the catalogue says, and one that differs is refused.
 func (m *moduleInstaller) addressOf(ctx context.Context, release httpapi.ModuleRelease) (releaseSource, error) {
-	from := strings.TrimSpace(release.From)
-	if from != "" {
-		return releaseSource{address: from, digest: strings.ToLower(strings.TrimSpace(release.Sha256))}, nil
-	}
+	module, version := strings.TrimSpace(release.Module), strings.TrimSpace(release.Version)
+	claim := strings.TrimSpace(release.From)
 
-	if m.market == nil {
-		return releaseSource{}, httpfault.RequestInvalid("body.from", "the release's address",
-			"name where the release is; this server reads no marketplace it could take it from")
-	}
-
-	on, err := m.marketplaceOn()
+	offer, catalogue, err := m.localRelease(ctx, module, version)
 	if err != nil {
 		return releaseSource{}, err
 	}
 
-	if !on {
-		return releaseSource{}, httpfault.MarketplaceDisabled(m.market.base)
+	if catalogue != "" {
+		source := releaseSource{address: strings.TrimSpace(offer.Source), digest: lowerDigest(offer.Sha256)}
+		if claim == "" || claim == source.address {
+			if err = m.installable(ctx, catalogue, module, version, source); err != nil {
+				return releaseSource{}, err
+			}
+
+			return checkedClaim(source, release)
+		}
+
+		return releaseSource{}, httpfault.ModuleSourceNotListed(module, version)
 	}
 
-	offered, err := m.market.release(ctx, strings.TrimSpace(release.Module), strings.TrimSpace(release.Version))
+	notListed := httpfault.ModuleSourceNotListed(module, version)
+
+	if err = m.marketplaceReadable(claim != "", notListed, module, version); err != nil {
+		return releaseSource{}, err
+	}
+
+	offered, err := m.market.release(ctx, module, version)
 	if err != nil {
 		return releaseSource{}, err
 	}
 
 	if offered.DownloadURL == "" || offered.Sha256 == "" {
-		return releaseSource{}, httpfault.ModuleNotOffered(release.Module, release.Version)
+		return releaseSource{}, httpfault.ModuleNotOffered(module, version)
 	}
 
 	listed := offered.asks()
@@ -134,7 +154,141 @@ func (m *moduleInstaller) addressOf(ctx context.Context, release httpapi.ModuleR
 	source := m.marketSource(offered.DownloadURL, offered.Sha256)
 	source.listed, source.channel = &listed, offered.channel()
 
+	if claim != "" && claim != source.address {
+		return releaseSource{}, notListed
+	}
+
+	if err = m.installable(ctx, marketCatalogue, module, version, source); err != nil {
+		return releaseSource{}, err
+	}
+
+	return checkedClaim(source, release)
+}
+
+// installable is nil when the row a catalogue gave names a release this server
+// can install from. A row it cannot install from is a row nobody offers, and
+// the log says which row and why.
+func (m *moduleInstaller) installable(
+	ctx context.Context, catalogue, module, version string, source releaseSource,
+) error {
+	if _, flaw := usableSource(source.address, source.digest); flaw != nil {
+		m.log.WarnContext(ctx, "a catalogue row names a release this server cannot install from",
+			"catalogue", catalogue, "module", module, "version", version,
+			"source", loggable(source.address), "reason", flaw.reason)
+
+		return httpfault.ModuleNotOffered(module, version)
+	}
+
+	return nil
+}
+
+// marketplaceReadable is nil when the marketplace can name the release. With
+// a claim in the request, a marketplace that is absent or switched off leaves
+// the claim unlisted.
+func (m *moduleInstaller) marketplaceReadable(claimed bool, notListed *fault.Fault, module, version string) error {
+	if m.market == nil {
+		if claimed {
+			return notListed
+		}
+
+		return httpfault.ModuleNotOffered(module, version)
+	}
+
+	on, err := m.marketplaceOn()
+	if err != nil {
+		return err
+	}
+
+	if !on {
+		if claimed {
+			return notListed
+		}
+
+		return httpfault.MarketplaceDisabled(m.market.base)
+	}
+
+	return nil
+}
+
+// checkedClaim refuses a request whose sha256 differs from the digest the
+// catalogue lists. A row that lists none has nothing to compare, and the
+// request's digest is not used.
+func checkedClaim(source releaseSource, release httpapi.ModuleRelease) (releaseSource, error) {
+	claim := lowerDigest(release.Sha256)
+	if claim != "" && source.digest != "" && claim != source.digest {
+		return releaseSource{}, httpfault.ModuleSourceNotListed(
+			strings.TrimSpace(release.Module), strings.TrimSpace(release.Version))
+	}
+
 	return source, nil
+}
+
+func lowerDigest(digest string) string { return strings.ToLower(strings.TrimSpace(digest)) }
+
+// localRelease is the row of the local index or core.modules_local that
+// offers the module at exactly the requested version, as the marketplace
+// lookup matches, and the name of the catalogue the row came from. That name is
+// empty when no row offers it. A row that states no version offers whatever its
+// manifest says, which is held to the request's range once it is read. An
+// index file that cannot be read fails the install, as it fails the listing.
+func (m *moduleInstaller) localRelease(
+	ctx context.Context, module, version string,
+) (httpapi.ModuleOffer, string, error) {
+	rows, err := readModuleIndex(filepath.Join(m.core.Modules, moduleIndexName))
+	if err != nil {
+		return httpapi.ModuleOffer{}, "", err
+	}
+
+	var found httpapi.ModuleOffer
+
+	listed := false
+
+	offers := m.localModuleOffers(ctx, rows)
+
+	for _, row := range offers {
+		if row.Module != module || strings.TrimSpace(row.Source) == "" {
+			continue
+		}
+
+		if row.Version == version {
+			found, listed = row, true
+
+			break
+		}
+
+		if !listed && row.Version == "" {
+			found, listed = row, true
+		}
+	}
+
+	if !listed {
+		return httpapi.ModuleOffer{}, "", nil
+	}
+
+	// The same module and version listed again must name the same bytes.
+	for _, row := range offers {
+		if row.Module == module && row.Version == found.Version && found.Version != "" &&
+			strings.TrimSpace(row.Source) != "" &&
+			(strings.TrimSpace(row.Source) != strings.TrimSpace(found.Source) ||
+				lowerDigest(row.Sha256) != lowerDigest(found.Sha256)) {
+			return httpapi.ModuleOffer{}, "", httpfault.ModuleSourceAmbiguous(module, found.Version)
+		}
+	}
+
+	catalogue := localCatalogue
+	if slices.ContainsFunc(rows, func(row httpapi.ModuleOffer) bool { return row.Module == module }) {
+		catalogue = indexCatalogue
+	}
+
+	return found, catalogue, nil
+}
+
+// isRemote reports a source that is fetched over the network, which needs a
+// digest.
+func isRemote(address string) bool {
+	lower := strings.ToLower(strings.TrimSpace(address))
+
+	return strings.HasPrefix(lower, httpsPrefix) || strings.HasPrefix(lower, httpPrefix)
 }
 
 // marketSource is a release the marketplace selected, at its address and
@@ -155,6 +309,73 @@ func (m *moduleInstaller) marketSource(address, digest string) releaseSource {
 	}
 }
 
+// usableSource is the address as a URL, nil for a path, when this server can
+// install a release from it with this digest. An error says what is missing.
+//
+// The two prefixes and not url.Parse's scheme tell a URL from a path. On
+// Windows a path begins with a drive letter and a colon, which parses as a
+// scheme, so asking the parser what this is answers "the c scheme" for
+// C:\releases\spools.
+//
+// A URL is held to remoteAllowed and takes the digest that pins its bytes,
+// because a fetched release has no checksum file this server trusts. An archive
+// on this server may take a digest. A directory has no single digest to check.
+func usableSource(address, digest string) (*url.URL, *sourceFlaw) {
+	address = strings.TrimSpace(address)
+
+	if !isRemote(address) {
+		if scheme, _, found := strings.Cut(address, schemeSeparator); found && len(scheme) > 1 {
+			return nil, &sourceFlaw{field: "body.from", what: "the release's address",
+				reason: "name an https URL of a " + archiveSuffix + ", or a path on this server"}
+		}
+
+		if digest != "" && !strings.HasSuffix(strings.ToLower(address), archiveSuffix) {
+			return nil, &sourceFlaw{field: "body.sha256", what: "the release's digest",
+				reason: "a directory has no single digest, so only a " + archiveSuffix + " archive takes one"}
+		}
+
+		return nil, nil
+	}
+
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return nil, &sourceFlaw{field: "body.from", what: "the release's address",
+			reason: "the address is not a valid URL"}
+	}
+
+	if !remoteAllowed(parsed) {
+		return nil, &sourceFlaw{field: "body.from", what: "the release's address",
+			reason: "a release is fetched over https, and only a loopback host may be reached over http"}
+	}
+
+	if digest == "" {
+		return nil, &sourceFlaw{field: "body.sha256", what: "the release's digest",
+			reason: "a release fetched from a URL takes its SHA-256, so this server installs exactly those bytes"}
+	}
+
+	return parsed, nil
+}
+
+// sourceFlaw is what usableSource found wrong, with the request field and the
+// words the request-invalid answer names it by.
+type sourceFlaw struct{ field, what, reason string }
+
+// loggable names a source in a log without a credential or a query: the scheme,
+// host and path of a URL, and a path as it is.
+func loggable(address string) string {
+	address = strings.TrimSpace(address)
+	if !strings.Contains(address, schemeSeparator) {
+		return address
+	}
+
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return "an address that does not parse"
+	}
+
+	return sourceOf(parsed)
+}
+
 // reachable turns what the caller named into a path on this machine, and
 // returns what to call when the install is over.
 //
@@ -164,44 +385,44 @@ func (m *moduleInstaller) marketSource(address, digest string) releaseSource {
 // the install should know whether the bytes arrived over a network.
 func (m *moduleInstaller) reachable(ctx context.Context, source releaseSource) (string, func(), error) {
 	from := strings.TrimSpace(source.address)
-	digest := source.digest
 
-	// The two prefixes and not url.Parse's scheme. On Windows a path begins
-	// with a drive letter and a colon, which parses as a scheme, so asking the
-	// parser what this is answers "the c scheme" for C:\releases\spools.
-	lower := strings.ToLower(from)
-	if !strings.HasPrefix(lower, httpsPrefix) && !strings.HasPrefix(lower, httpPrefix) {
-		if scheme, _, found := strings.Cut(from, schemeSeparator); found && len(scheme) > 1 {
-			return "", nil, httpfault.RequestInvalid("body.from", "the release's address",
-				"name an https URL of a "+archiveSuffix+", or a path on this server")
+	parsed, flaw := usableSource(from, source.digest)
+	if flaw != nil {
+		return "", nil, httpfault.RequestInvalid(flaw.field, flaw.what, flaw.reason)
+	}
+
+	if parsed == nil {
+		if source.digest != "" {
+			found, ok, err := matchesArchive(from, source.digest)
+			if err != nil {
+				return "", nil, err
+			}
+
+			if !ok {
+				return "", nil, httpfault.ModuleDigestMismatch(from, source.digest, found)
+			}
 		}
 
 		return from, func() {}, nil
 	}
 
-	parsed, err := url.Parse(from)
-	if err != nil {
-		return "", nil, httpfault.RequestInvalid("body.from", "the release's address", err.Error())
-	}
-
-	if !remoteAllowed(parsed) {
-		return "", nil, httpfault.RequestInvalid("body.from", "the release's address",
-			"a release is fetched over https, and only a loopback host may be reached over http")
-	}
-
-	// A fetched release has no checksum file this server trusts, so the digest
-	// is what pins its bytes.
-	if digest == "" {
-		return "", nil, httpfault.RequestInvalid("body.sha256", "the release's digest",
-			"a release fetched from a URL takes its SHA-256, so this server installs exactly those bytes")
-	}
-
-	staged, err := m.fetch(ctx, parsed, digest, source.authorized)
+	staged, err := m.fetch(ctx, parsed, source.digest, source.authorized)
 	if err != nil {
 		return "", nil, err
 	}
 
 	return staged, func() { _ = os.Remove(staged) }, nil
+}
+
+// matchesArchive hashes the archive at path, and reports the digest it has and
+// whether that is the digest wanted.
+func matchesArchive(path, digest string) (string, bool, error) {
+	found, err := fileSHA256(path)
+	if err != nil {
+		return "", false, err
+	}
+
+	return found, strings.EqualFold(found, digest), nil
 }
 
 // fetch downloads one release archive into a file this server owns, hashing it

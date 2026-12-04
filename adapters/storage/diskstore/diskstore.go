@@ -36,9 +36,10 @@ func Doc(kind, label string) extension.Doc {
 		Stability: extension.StabilityStable,
 		Options: []extension.Option{
 			{
-				Key:     "path",
-				Type:    extension.OptionString,
-				Summary: "The directory this instance owns. It is created when it does not exist.",
+				Key:  "path",
+				Type: extension.OptionString,
+				Summary: "The directory this instance owns. It is created when it does not exist. It cannot be a " +
+					"directory the server keeps its own files in, one above it, or one inside it.",
 			},
 			{
 				Key:     "name",

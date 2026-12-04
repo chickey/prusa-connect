@@ -265,7 +265,9 @@ func registerWriteVerbGrant(api huma.API, store VerbGrantStore) {
 			"therefore who hands them out. " +
 			"A verb the device's kind does not declare is refused, and so is a verb nothing marked " +
 			"dangerous: that one is already conferred by its class, and a second path to one " +
-			"permission is a second revocation story for it.",
+			"permission is a second revocation story for it. " +
+			"A module instance (a sink or history subject) is never given a dangerous verb: " +
+			"the write is refused with 422 MODULE_GRANT_TOO_WIDE.",
 		Tags:          []string{"grants"},
 		DefaultStatus: http.StatusCreated,
 		Errors:        grantErrors,

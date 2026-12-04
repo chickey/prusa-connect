@@ -50,6 +50,27 @@ func TestATakenPortIsTriedAgain(t *testing.T) {
 	waitFor(t, func() bool { return m.current().Listening && m.current().Problem == "" })
 }
 
+// A missing data directory still leaves the other setup steps read, so the
+// page can list each one.
+func TestEverySetupStepIsRead(t *testing.T) {
+	t.Parallel()
+
+	m := &module{frames: noFrames{}, log: slog.New(slog.DiscardHandler)}
+	t.Cleanup(m.stop)
+
+	err := m.configure(t.Context(), Settings{Address: "10.0.0.2"}, wirerpc.Grants{
+		Listen: map[string]wirerpc.ListenGrant{listenCamera: {Network: "tcp", Port: 9443}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := m.current()
+	if got.DataGranted || !got.PortGranted || got.Address != "10.0.0.2" || got.AddressGuessed || got.Port != 0 {
+		t.Fatalf("state %+v", got)
+	}
+}
+
 // The routes fragment is one the host accepts.
 func TestTheOpenAPIFragmentIsAccepted(t *testing.T) {
 	t.Parallel()

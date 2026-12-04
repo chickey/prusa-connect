@@ -79,7 +79,9 @@ func TestTheTabsPageIsSentIsolated(t *testing.T) {
 
 	asked := &askedTabs{}
 	handler := tabApp(t, asked.isolatedTab)
-	tag := etagOf(appDigest(os.DirFS("testdata/appbundle")) + appIsolatedSuffix)
+	bundle := os.DirFS("testdata/appbundle")
+	tag := etagOf(appDigest(bundle) + appPolicyTagPrefix + policyTag(appPolicyHeader(AppOptions{})+appPolicy(bundle)) +
+		appIsolatedSuffix)
 
 	for _, path := range []string{isolatedTabPage, "/printers/a%2Fb/" + isolatedNamespace + "." + isolatedTabID} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {

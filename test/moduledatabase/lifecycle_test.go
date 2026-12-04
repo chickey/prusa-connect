@@ -149,13 +149,36 @@ type installed struct {
 	DatabaseLeft  string   `json:"database_left"`
 }
 
+// list puts the release in the index file of the modules directory, which is
+// where the server reads the release's address from.
+func (s *server) list(t *testing.T, one release) {
+	t.Helper()
+
+	index, err := json.Marshal(map[string]any{"modules": []map[string]string{
+		{"module": modulePath, "version": one.version, "source": releaseDir(t, one)},
+	}})
+	if err != nil {
+		t.Fatalf("encode the index: %v", err)
+	}
+
+	dir := filepath.Join(s.dir, "modules")
+	if err = os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatalf("make the modules directory: %v", err)
+	}
+
+	if err = os.WriteFile(filepath.Join(dir, "index.json"), index, 0o600); err != nil {
+		t.Fatalf("write the index: %v", err)
+	}
+}
+
 // install installs one release. database is the database block of the
 // request, and empty for none.
 func (s *server) install(t *testing.T, one release, database string, approve bool) answer {
 	t.Helper()
 
-	body := map[string]any{"module": modulePath, "version": one.version, "from": releaseDir(t, one),
-		"approve": approve}
+	s.list(t, one)
+
+	body := map[string]any{"module": modulePath, "version": one.version, "approve": approve}
 
 	if database != "" {
 		body["database"] = json.RawMessage(database)

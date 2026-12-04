@@ -39,7 +39,7 @@ func installSlicer(
 
 	installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 
-	return installer.Install(t.Context(), "user:"+core.Principal, httpapi.ModuleRelease{
+	return installAt(t.Context(), installer, "user:"+core.Principal, httpapi.ModuleRelease{
 		Module: slicerPath, Version: "2.1.0", From: aRelease(t, document, false), Approve: approve,
 	})
 }
@@ -113,7 +113,7 @@ func TestAnOriginThePageDidNotShowIsRefused(t *testing.T) {
 
 	installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 
-	_, err = installer.Install(t.Context(), "user:"+core.Principal, httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:"+core.Principal, httpapi.ModuleRelease{
 		Module: slicerPath, Version: "2.1.0", Approve: true,
 		From:   aRelease(t, originManifest(slicerOrigin, "https://other.example"), false),
 		Expect: &httpapi.ModuleRequests{AllowedOrigins: []string{slicerOrigin}},

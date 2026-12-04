@@ -37,7 +37,8 @@ func filesystemDoc() extension.Doc {
 				Key:      "root",
 				Type:     extension.OptionString,
 				Required: true,
-				Summary:  "The directory this instance owns. It is created when it does not exist.",
+				Summary: "The directory this instance owns. It is created when it does not exist. It cannot be a " +
+					"directory the server keeps its own files in, one above it, or one inside it.",
 			},
 			{
 				Key:  "allowed_extensions",

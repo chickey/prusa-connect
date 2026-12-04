@@ -97,7 +97,7 @@ func TestAnInstallFromASwitchedOffMarketplaceIsRefused(t *testing.T) {
 	market := newFakeMarketplace(t, archiveBytes(t, bothHalvesManifest()), "1.0.0")
 	installer := switchedInstaller(t, market.server.URL, &memorySwitch{enabled: false, recorded: true})
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: "github.com/acme/spools", Version: "1.0.0", Approve: true,
 	})
 

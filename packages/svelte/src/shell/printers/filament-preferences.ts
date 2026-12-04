@@ -11,6 +11,7 @@ import {
   filamentColorOf,
   type FilamentColor,
   type PreviewFilaments,
+  FILAMENT_KEY_PREFIX,
 } from './filament-colors';
 import type { PrinterRow } from './types';
 
@@ -27,7 +28,7 @@ export interface FavoriteFilament extends MaterialChoice {
 
 const choices = new SvelteMap<string, MaterialChoice | null>();
 const materialKey = (device: string, tool: string): string =>
-  `prusa.prusa-connect.filament-material:${JSON.stringify([device, tool])}`;
+  `${FILAMENT_KEY_PREFIX}material:${JSON.stringify([device, tool])}`;
 
 const parse = (key: string): unknown => {
   const stored = readRemembered(browserStorage(), key);
@@ -68,7 +69,7 @@ export const setMaterialOverride = (
   writeRemembered(browserStorage(), key, JSON.stringify(choice ?? null));
 };
 
-const FAVORITES_KEY = 'prusa.prusa-connect.filament-favorites';
+const FAVORITES_KEY = `${FILAMENT_KEY_PREFIX}favorites`;
 const favorites = new SvelteMap<string, readonly FavoriteFilament[]>();
 const isFavorite = (value: unknown): value is FavoriteFilament =>
   isChoice(value) &&

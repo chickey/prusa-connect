@@ -65,7 +65,7 @@ func TestAModuleThatRefusesItsSettingsIsAnsweredAsFailed(t *testing.T) {
 	deployment := aLiveDeployment(t)
 	deployment.installer.settle = settle
 
-	installed, err := deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From: aReleaseOfSpools(t, refusedSettingsManifest()), Approve: true,
 	})
@@ -106,7 +106,7 @@ func TestAModuleMissingARequiredSettingIsAnsweredAsFailed(t *testing.T) {
 	deployment := aLiveDeployment(t)
 	deployment.installer.settle = settle
 
-	installed, err := deployment.installer.Install(t.Context(), deployment.principal, httpapi.ModuleRelease{
+	installed, err := installAt(t.Context(), deployment.installer, deployment.principal, httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 		From: aRelease(t, missingSettingManifest(), true), Approve: true,
 	})

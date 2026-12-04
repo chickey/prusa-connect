@@ -173,14 +173,9 @@ var manifestKeys = []string{
 // Parse reads one module.yaml with the decoder the caller brings. name is what
 // a refusal calls the file.
 func Parse(name string, document []byte, decode Decode) (Manifest, error) {
-	if decode == nil {
-		return Manifest{}, fmt.Errorf("%w: %s: no decoder was passed", ErrInvalid, name)
-	}
-
-	var tree map[string]any
-
-	if err := decode(document, &tree); err != nil {
-		return Manifest{}, fmt.Errorf("%w: %s: %w", ErrInvalid, name, err)
+	tree, err := decodeTree(name, document, decode)
+	if err != nil {
+		return Manifest{}, err
 	}
 
 	held, err := FromTree(tree)
@@ -189,6 +184,21 @@ func Parse(name string, document []byte, decode Decode) (Manifest, error) {
 	}
 
 	return held, nil
+}
+
+// decodeTree decodes one module.yaml into the tree the readers walk.
+func decodeTree(name string, document []byte, decode Decode) (map[string]any, error) {
+	if decode == nil {
+		return nil, fmt.Errorf("%w: %s: no decoder was passed", ErrInvalid, name)
+	}
+
+	var tree map[string]any
+
+	if err := decode(document, &tree); err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrInvalid, name, err)
+	}
+
+	return tree, nil
 }
 
 // FromTree reads a manifest from a tree another reader already decoded.

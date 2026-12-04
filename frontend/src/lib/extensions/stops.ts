@@ -25,6 +25,20 @@ export const windowText = (seconds: number): string =>
       })
     : formatDuration(seconds);
 
+// The results stopText has a sentence for. Any other result, such as
+// start-error, it can only name.
+const TOLD = new Set([
+  'over-memory',
+  'not-responding',
+  'exited',
+  'signal',
+  'stopped-by-operator',
+  'switched-off-by-host',
+]);
+
+/** Whether stopText says why the stop happened, and does not only name its result. */
+export const stopTold = (stop: ResourceStop): boolean => TOLD.has(stop.result);
+
 /**
  * The reason of one stop. `memory` is the status the stop belongs to; the
  * switch-off sentence reads its record and window, and without them says only

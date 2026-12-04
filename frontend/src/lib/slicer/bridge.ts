@@ -84,6 +84,8 @@ export interface BridgeOptions {
   endSession: () => Promise<void>;
   /** Runs a timer. A test hands in its own. */
   schedule?: Schedule;
+  /** The page session ended under the person on the page this one replaced. */
+  refusedBefore?: boolean;
 }
 
 const timer: Schedule = (run, ms) => {
@@ -130,11 +132,17 @@ export class SlicerBridge {
   // A request of the page met a 401 since the page session was last
   // confirmed.
   #refused = false;
+  // The page this one replaced lost its session to a 401. It makes the page
+  // stale when the slicer holds no session, and unlike `#refused` it does not
+  // ask for a reload once a session appears: this page drew nothing for the
+  // person who lost it.
+  #refusedBefore: boolean;
   // The slicer answered a REQUEST_CONFIG after a 401 and the page still has
   // no person: the slicer holds nothing this server takes, and the person
   // signs in again from the slicer.
   #stale = false;
   readonly #onStale = new Set<() => void>();
+  #onLogout: (() => Promise<void> | void) | undefined;
   // A REQUEST_CONFIG is out and the slicer has not answered yet. Calling it
   // stops waiting for the answer.
   #cancelAsk: (() => void) | undefined;
@@ -148,6 +156,7 @@ export class SlicerBridge {
     this.#options = options;
     this.#host = host;
     this.#schedule = options.schedule ?? timer;
+    this.#refusedBefore = options.refusedBefore ?? false;
   }
 
   /**
@@ -243,6 +252,15 @@ export class SlicerBridge {
   }
 
   /**
+   * Calls `listener` when the slicer logs out a signed-in page. The listener
+   * ends the session itself. With none registered, the bridge ends the page
+   * session and reloads.
+   */
+  onLogout(listener: () => Promise<void> | void): void {
+    this.#onLogout = listener;
+  }
+
+  /**
    * Tells the bridge whether a person is signed in on the page now, and how
    * to ask the core again after the slicer set a new cookie.
    */
@@ -305,13 +323,14 @@ export class SlicerBridge {
     if (!signedIn) {
       // Only an answer to a 401 says the slicer has nothing: on a first
       // visit the slicer may still be pairing, and the page waits.
-      if (this.#refused) this.#markStale();
+      if (this.#refused || this.#refusedBefore) this.#markStale();
 
       return;
     }
 
     const wasRefused = this.#refused;
     this.#refused = false;
+    this.#refusedBefore = false;
     this.#stale = false;
     this.#cancelRefresh?.();
     this.#cancelRefresh = this.#schedule(() => {
@@ -335,6 +354,11 @@ export class SlicerBridge {
     const had = this.#signedIn();
     this.#cancelRefresh?.();
     this.#cancelRefresh = undefined;
+    if (had && this.#onLogout) {
+      await this.#onLogout();
+
+      return;
+    }
     await this.#options.endSession();
     // A page that drew for a person drops what it holds for them.
     if (had) this.#options.reload();

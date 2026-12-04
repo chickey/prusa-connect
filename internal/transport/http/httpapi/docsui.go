@@ -38,7 +38,9 @@ const (
 // worker-src is here because the bundle builds a module worker from
 // URL.createObjectURL(new Blob([...])). worker-src falls back to script-src,
 // which does not carry blob:, so without this line both branches of that code
-// are blocked and the feature that uses it fails silently.
+// are blocked and the feature that uses it fails silently. It names blob: and
+// not 'self': a file of this origin is never a worker script of this page,
+// which also keeps a service worker from being registered through it.
 //
 // 'unsafe-inline' is there for Scalar, which injects style elements at
 // runtime. 'unsafe-eval' is absent. The bundle calls Function( only to test
@@ -52,7 +54,7 @@ var referenceCSP = strings.Join([]string{
 	"img-src 'self' data: blob:",
 	"font-src 'self'",
 	"script-src 'self'",
-	"worker-src 'self' blob:",
+	"worker-src blob:",
 	"style-src 'self' 'unsafe-inline'",
 	"frame-ancestors 'none'",
 	"form-action 'none'",

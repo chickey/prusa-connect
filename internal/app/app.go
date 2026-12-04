@@ -233,10 +233,9 @@ func serve(
 		hub,
 		metrics,
 		moduleDataRoot(core),
-		!core.ModulesOn(),
-		core.SafeMode,
-		core.ModulesSwitchOff,
+		!core.ModulesOn(), core.SafeMode, core.ModulesSwitchOff,
 		opts.Reaper,
+		storageGuard{core: core, configPath: opts.ConfigPath, log: logger}.refuse,
 	)
 	if err != nil {
 		return err
@@ -279,12 +278,13 @@ func serveOver(
 	}
 
 	store, err := resource.New(resource.Config{
-		Paths:    resource.Paths{File: opts.ConfigPath, Overlay: core.Overlay},
-		Plane:    supervision.host,
-		Graph:    graph,
-		Org:      bootstrapOrg,
-		Declared: declaredSettings{types: supervision.types},
-		Logger:   logger,
+		Paths:     resource.Paths{File: opts.ConfigPath, Overlay: core.Overlay},
+		Plane:     supervision.host,
+		Graph:     graph,
+		Org:       bootstrapOrg,
+		Declared:  declaredSettings{types: supervision.types},
+		Logger:    logger,
+		Validator: storageGuard{core: core, configPath: opts.ConfigPath, log: logger, types: supervision.types},
 
 		ModulesOff: !core.ModulesOn(),
 		SafeMode:   core.SafeMode,
@@ -545,7 +545,7 @@ func serveOver(
 	// Where the web app stands, decided once: this build either carries it or
 	// does not, and core.frontend.enabled was read from the file at load. The
 	// readiness report and the startup line below both say the same word.
-	mounts, appState := withCoreApp(built.mounts, core.Frontend,
+	mounts, appState := withCoreApp(built.mounts, core.Frontend, core.Diagnostics,
 		modulePlane{host: supervision.host, store: store}.IsolatedTab, opts.appMounter())
 
 	// What this server tells the local network about itself. It is built here

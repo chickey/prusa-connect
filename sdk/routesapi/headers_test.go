@@ -53,6 +53,7 @@ func TestAModuleCannotSetTheCoresHeaders(t *testing.T) {
 			"Set-Cookie":                          {"session=planted; Path=/"},
 			"Content-Security-Policy":             {"default-src *"},
 			"Content-Security-Policy-Report-Only": {"default-src *"},
+			"Service-Worker-Allowed":              {"/"},
 			"Strict-Transport-Security":           {"max-age=0"},
 			"Access-Control-Allow-Origin":         {"*"},
 			"Access-Control-Allow-Credentials":    {"true"},

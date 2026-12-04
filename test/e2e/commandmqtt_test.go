@@ -14,22 +14,16 @@ import (
 
 // The MQTT half of the durable command record, driven against a real broker.
 //
-// ADR-20260901-atx rules 12 and 13 name two transports for the audit frame, the live
-// stream and the history read, and both are covered elsewhere in this package
-// and in internal/. An MQTT sink is a third path out of this server, and the
-// question a live test has to answer is not whether the gate is written there
-// but whether anything reaches it at all.
+// An MQTT sink is a path out of this server for the command lifecycle. The
+// sink here holds viewer on one printer, so it receives the requested and
+// settled command frames for it. This case holds that those frames reach the
+// broker under a root of their own, v1/events/, and that none of them appears
+// under v1/devices/printers. That subtree is frozen contract that existing
+// subscribers read, so it stays exactly as wide as it shipped.
 //
-// It did not, and now it does. A sink was fed through sdk/eventsapi, which
-// carried five domain facts and no envelope, and internal/app's sinkFeed
-// forwarded one event type, printer.telemetry.sampled at /state: no command
-// frame had a fact that meant it, so the topic namespace carried none. The
-// contract now carries a generic fact, and the command lifecycle reaches a sink
-// like every other durable frame.
-//
-// What this case holds is where it arrives. The v1/devices/printers subtree is
-// frozen contract that existing subscribers read today, so the facts go under a root of their own and that subtree stays exactly as wide as
-// it shipped.
+// The authorized frame is the audit frame. Reading it takes view_audit. A sink
+// at viewer does not hold it, and the grant routes refuse a sink the role that
+// carries it (ADR-20261201-qc4 rule 8), so this case does not expect it.
 //
 // The case is written the way adapters/events/mqtt's own broker cases are: it
 // skips when nothing answers on the fixture address, because a developer with
@@ -90,7 +84,7 @@ func TestACommandLifecycleReachesTheBrokerOutsideTheFrozenNamespace(t *testing.T
 	// granted. Without this it subscribes to nothing and the case would pass
 	// for the wrong reason.
 	grant := server.do(t, http.MethodPost, "/api/v1/grants/device/"+listed.ID,
-		`{"relation":"manager","subject":"sink:bus"}`, nil)
+		`{"relation":"viewer","subject":"sink:bus"}`, nil)
 	if grant.status != http.StatusOK && grant.status != http.StatusCreated {
 		t.Fatalf("granting the sink answered %d: %s", grant.status, grant.body)
 	}
@@ -155,8 +149,8 @@ func TestACommandLifecycleReachesTheBrokerOutsideTheFrozenNamespace(t *testing.T
 		}
 	}
 
-	// Three commands, so the run publishes requested, authorized and settled
-	// frames more than once.
+	// Three commands, so the run publishes requested and settled frames
+	// more than once.
 	for range 3 {
 		answer := server.do(t, http.MethodPost, "/api/v1/devices/"+listed.ID+"/commands",
 			`{"verb":"`+sendInfo+`"}`, nil)

@@ -186,6 +186,11 @@ type Config struct {
 	// wrote 0s asked for a connector that answers every command before it is
 	// sent.
 	CommandDeadline string `json:"command_deadline,omitempty"`
+	// StartPrintDeadline is how long START_PRINT waits for the printer to
+	// answer it, read as CommandDeadline is. Empty takes
+	// DefaultStartPrintDeadline. A value under command_deadline takes
+	// command_deadline.
+	StartPrintDeadline string `json:"start_print_deadline,omitempty"`
 	// Listener is the device-facing socket this dialect asks the host for: its
 	// address, its certificate and its handshake budget. An absent block, which
 	// is the shipping default, asks for no socket, and printers then dial the
@@ -202,6 +207,7 @@ type Driver struct {
 	chunkCeiling    int
 	live            Liveness
 	commandDeadline time.Duration
+	startDeadline   time.Duration
 	listener        connectorapi.DeviceListener
 	log             *slog.Logger
 	upgrader        websocket.Upgrader
@@ -267,6 +273,11 @@ func New(spec connectorapi.Spec) (connectorapi.Driver, error) {
 		return nil, err
 	}
 
+	startDeadline, err := parsePositive("start_print_deadline", cfg.StartPrintDeadline, DefaultStartPrintDeadline)
+	if err != nil {
+		return nil, err
+	}
+
 	// The socket this dialect asks the host for, read and checked here rather
 	// than by the host: the certificate has to satisfy this firmware, and the
 	// dialect is the only thing that knows what this firmware accepts.
@@ -277,7 +288,7 @@ func New(spec connectorapi.Spec) (connectorapi.Driver, error) {
 
 	return NewDriver(mode, depth, grace, cfg.DefaultStorage, spec.Logger,
 		WithLiveness(live), WithMaxRegistrations(cfg.MaxRegistrations),
-		WithChunkWriteCeiling(ceiling), WithCommandDeadline(deadline),
+		WithChunkWriteCeiling(ceiling), WithCommandDeadline(deadline), WithStartPrintDeadline(startDeadline),
 		WithDeviceListener(listener)), nil
 }
 
@@ -358,6 +369,13 @@ func WithChunkWriteCeiling(ceiling int) Option {
 // every command it sent.
 func WithCommandDeadline(deadline time.Duration) Option {
 	return func(d *Driver) { d.commandDeadline = deadline }
+}
+
+// WithStartPrintDeadline bounds how long START_PRINT waits for the printer to
+// answer it. Zero takes DefaultStartPrintDeadline, and a value under the
+// command deadline takes the command deadline.
+func WithStartPrintDeadline(deadline time.Duration) Option {
+	return func(d *Driver) { d.startDeadline = deadline }
 }
 
 // WithMaxRegistrations bounds the registration table. Zero takes
@@ -773,6 +791,7 @@ func (d *Driver) join(
 		grace:           d.grace,
 		live:            d.live,
 		commandDeadline: d.commandDeadline,
+		startDeadline:   d.startDeadline,
 		log:             d.log,
 		onClose:         func() { d.forget(fingerprint) },
 		onFirmware:      d.refilesFirmware(r, fingerprint),

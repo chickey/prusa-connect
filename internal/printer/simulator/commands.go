@@ -3,9 +3,11 @@ package simulator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -210,7 +212,73 @@ func (p *Printer) serveJSON(ctx context.Context, conn *websocket.Conn, f frame) 
 		return p.reject(conn, f.id, reason)
 	}
 
+	if definition.Name == "START_PRINT" {
+		if stallErr := p.stallStart(ctx, conn); stallErr != nil {
+			return stallErr
+		}
+	}
+
 	return p.dispatch(ctx, conn, f.id, jsonCommand{Command: definition.Name, Kwargs: command.Kwargs})
+}
+
+// stallStart holds the printer for the stall SetStartStall set. The path
+// checks ran before it, as the firmware checks a path before it starts.
+func (p *Printer) stallStart(ctx context.Context, conn *websocket.Conn) error {
+	p.mu.Lock()
+	stall, frameFirst := p.startStall, p.stallFrame
+	p.mu.Unlock()
+
+	if stall <= 0 {
+		return nil
+	}
+
+	if frameFirst {
+		if err := p.writeText(conn, p.telemetryFrame()); err != nil {
+			return fmt.Errorf("telemetry: %w", err)
+		}
+	}
+
+	p.setStalled(true)
+	defer p.setStalled(false)
+
+	wait(ctx, stall)
+
+	return nil
+}
+
+func (p *Printer) setStalled(on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.stalled = on
+}
+
+// isQuiet reports whether the printer sends nothing now: during a stalled
+// start, or while SetSilent holds.
+func (p *Printer) isQuiet() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.stalled || p.silent
+}
+
+// pingHandler answers a ping as gorilla's own handler does, and not while the
+// printer is quiet.
+func (p *Printer) pingHandler(conn *websocket.Conn) func(string) error {
+	return func(payload string) error {
+		if p.isQuiet() {
+			return nil
+		}
+
+		err := conn.WriteControl(websocket.PongMessage, []byte(payload), time.Now().Add(time.Second))
+
+		var timeout net.Error
+		if errors.Is(err, websocket.ErrCloseSent) || (errors.As(err, &timeout) && timeout.Timeout()) {
+			return nil
+		}
+
+		return err //nolint:wrapcheck // gorilla reads its own error back from the handler.
+	}
 }
 
 // waitListing takes ListingDelay when the path names a folder. A file's own

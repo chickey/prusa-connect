@@ -30,8 +30,8 @@ func TestTheAppIsMountedOnlyWhereTheConfigurationAsksForIt(t *testing.T) {
 	off := on
 	off.Enabled = new(false)
 
-	mountedOn, stateOn := withCoreApp(beside, on, nil, httpapi.AppMount)
-	mountedOff, stateOff := withCoreApp(beside, off, nil, httpapi.AppMount)
+	mountedOn, stateOn := withCoreApp(beside, on, config.Diagnostics{}, nil, httpapi.AppMount)
+	mountedOff, stateOff := withCoreApp(beside, off, config.Diagnostics{}, nil, httpapi.AppMount)
 
 	require.Len(t, mountedOff, len(beside), "the app was mounted on a deployment that switched it off")
 
@@ -96,4 +96,26 @@ func TestAnEmptySendAddressHidesSendToPrusa(t *testing.T) {
 	own := appSettings(config.Default().Frontend,
 		config.Diagnostics{SendURL: new("https://support.example/")}, httpapi.AppServed)
 	require.Equal(t, "https://support.example", own.DiagnosticsSendURL)
+}
+
+// TestTheAppPolicySwitchReachesTheMount holds that the configuration value is
+// what decides the header the app's page is sent with.
+func TestTheAppPolicySwitchReachesTheMount(t *testing.T) {
+	t.Parallel()
+
+	for value, reportOnly := range map[string]bool{config.CSPEnforce: false, config.CSPReportOnly: true} {
+		frontend := config.Default().Frontend
+		frontend.ContentSecurityPolicy = value
+
+		var got httpapi.AppOptions
+
+		withCoreApp(nil, frontend, config.Diagnostics{}, nil, func(opts httpapi.AppOptions) (httpapi.Mount, bool) {
+			got = opts
+
+			return httpapi.Mount{}, false
+		})
+
+		require.Equal(t, reportOnly, got.PolicyReportOnly, value)
+		require.Equal(t, []string{"https://beta.prusa3d.com"}, got.ConnectOrigins)
+	}
 }

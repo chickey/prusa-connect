@@ -118,6 +118,7 @@ func startPlane(
 	modulesOff, safe bool,
 	switchOff install.SwitchOff,
 	reaper *procgroup.Reaper,
+	refuse func(context.Context, ref.Ref, string, json.RawMessage) error,
 ) (*plane, error) {
 	types, err := builtin.Registry()
 	if err != nil {
@@ -158,6 +159,7 @@ func startPlane(
 	host, err := resourcehost.New(resourcehost.Config{
 		Registry: types,
 		HostKeys: builtin.HostKeys,
+		Refuse:   refuse,
 		Logger:   logger,
 		Metrics:  metrics.binder(),
 		OnStatus: announce(logger, hub, feed, lists, past, metrics, offs),

@@ -51,7 +51,7 @@ func TestPlainHttpToAnotherHostIsRefusedBeforeAnythingIsFetched(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: "http://plugins.example/spools-1.0.0.tar.gz",
 	})
 	requireCode(t, err, httpfault.CodeRequestInvalid())
@@ -75,7 +75,7 @@ func TestARedirectIsHeldToTheSameRule(t *testing.T) {
 	installer, _ := marketInstaller(t, server.URL)
 
 	for _, path := range []string{"/elsewhere.tar.gz", "/loop.tar.gz"} {
-		_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+		_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0", From: server.URL + path, Sha256: strings.Repeat("ab", 32),
 		})
 		requireCode(t, err, httpfault.CodeModuleDownloadFailed())
@@ -94,7 +94,7 @@ func TestAReleaseMayCarryTheAuthorsSignature(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(release, checksumsName+".sig"),
 		[]byte("c2lnbmF0dXJl\n"), 0o600))
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: anArchiveOf(t, release), Approve: true,
 	})
 	require.NoError(t, err)
@@ -115,7 +115,7 @@ func TestAReleaseCarryingAFileItsChecksumsDoNotListIsRefused(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(release, "ui", "extra.js"),
 		[]byte("alert(1)\n"), 0o600))
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: release, Approve: true,
 	})
 	require.ErrorContains(t, err, "ui/extra.js")
@@ -160,7 +160,7 @@ func TestAnArchiveCarryingAppleDoubleFilesInstallsWithoutThem(t *testing.T) {
 			[]byte("name: not-this-module\n"), 0o600))
 	}
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: anArchiveOf(t, release), Approve: true,
 	})
 	require.NoError(t, err)
@@ -180,7 +180,7 @@ func TestAReleaseWithNoChecksumFileIsInstalledUnchecked(t *testing.T) {
 
 	installer, _ := theInstaller(t, true)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", From: aRelease(t, bothHalvesManifest(), true), Approve: true,
 	})
 	require.NoError(t, err)
@@ -202,7 +202,7 @@ func TestAnUpdateStopsTheRunningProcessBeforeItReplacesTheFiles(t *testing.T) {
 	install := func(version string) {
 		t.Helper()
 
-		_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+		_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 			Module: theModulePath, Version: version,
 			From: aRelease(t, versionedManifest(version), true), Approve: true,
 		})
@@ -258,7 +258,7 @@ func TestAnUpdateIsReconciledAfterTheStop(t *testing.T) {
 	installer.configured = reloads
 
 	for _, version := range []string{"0.1.0", "0.2.0"} {
-		held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+		held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 			Module: theModulePath, Version: version,
 			From: aRelease(t, versionedManifest(version), true), Approve: true,
 		})

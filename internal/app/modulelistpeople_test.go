@@ -82,7 +82,7 @@ func TestAnInstallOverHTTPSaysItGaveListPeople(t *testing.T) {
 		installer := newModuleInstaller(core, configPath, host.graph, nil, nil, host.graph, discard())
 		release := aRelease(t, listingManifest(), true)
 
-		held, err := installer.Install(t.Context(), "user:"+core.Principal, httpapi.ModuleRelease{
+		held, err := installAt(t.Context(), installer, "user:"+core.Principal, httpapi.ModuleRelease{
 			Module: theModulePath, Version: "1.0.0", From: release, Approve: approve,
 		})
 		closeHost()

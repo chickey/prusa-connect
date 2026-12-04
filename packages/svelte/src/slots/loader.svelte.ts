@@ -127,6 +127,10 @@ export class ModuleLoader {
   // loads one twice. Nothing draws it, so it is a plain set.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   #attempted = new Set<string>();
+  // The modules a named run asked for, kept from the call so a reload repeats
+  // the request even before the run reached them.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  #requested = new Set<string>();
   // The tail of the calls that load modules, which run one after another.
   #chain: Promise<void> = Promise.resolve();
   // Counts the resets. A run that started before a reset admits nothing.
@@ -205,6 +209,7 @@ export class ModuleLoader {
     // A lookup this call reads and drops, never state a component reads.
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const wanted = new Set(namespaces);
+    for (const namespace of namespaces) this.#requested.add(namespace);
 
     return this.#queue((namespace) => wanted.has(namespace));
   }
@@ -225,12 +230,16 @@ export class ModuleLoader {
    * so a reload does not leave two copies of a page in the sidebar.
    */
   reload(): Promise<void> {
+    // A run that imported no bundle is read again without importing one.
+    const everything = this.#flight !== undefined;
+    const named = [...this.#requested];
     this.#end();
     this.#loaded = [];
     this.#ready = false;
     this.#flight = undefined;
+    if (everything) return this.activate();
 
-    return this.activate();
+    return named.length > 0 ? this.activateFor(named) : this.discover();
   }
 
   /**
@@ -263,6 +272,7 @@ export class ModuleLoader {
     this.#discovered = false;
     this.#unread = false;
     this.#attempted.clear();
+    this.#requested.clear();
     this.#chain = Promise.resolve();
   }
 

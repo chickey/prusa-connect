@@ -182,6 +182,11 @@ type verb struct {
 	// socket before it can answer, so a connection that ends after the frame
 	// is on the wire is how a restart that worked looks.
 	restarts bool
+	// answersLate marks a verb the firmware answers only once it has taken the
+	// work the verb asks for, and not when it reads the frame. Its connection loop sends
+	// nothing while it waits, so the verb gets the start deadline and the
+	// connection is not ended for that silence. See Session.deadlineFor.
+	answersLate bool
 	// settlesOnWrite marks a verb the firmware carries out without answering.
 	// M997 resets the board within milliseconds of reading it and the socket
 	// is left half open, so nothing ends the wait before the printer dials
@@ -216,7 +221,9 @@ var wireTable = map[connectorapi.Capability]verb{
 	VerbSendJobInfo: {frame: frameJSON, command: "SEND_JOB_INFO", args: map[string]connectorapi.Value{
 		"job_id": boundedInteger(0, maxUint16),
 	}},
-	VerbStartPrint: {frame: frameJSON, command: "START_PRINT", args: map[string]connectorapi.Value{
+	// The firmware answers START_PRINT once it has taken the start, which a
+	// Buddy printer was measured to take up to 94s for.
+	VerbStartPrint: {frame: frameJSON, command: "START_PRINT", answersLate: true, args: map[string]connectorapi.Value{
 		"path":         text(true, 0),
 		"tool_mapping": {Flag: true, Kind: connectorapi.KindOpaque},
 	}},

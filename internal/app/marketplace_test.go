@@ -338,7 +338,7 @@ func TestAnInstallWithNoAddressTakesTheMarketplaceRelease(t *testing.T) {
 	market := newFakeMarketplace(t, archiveBytes(t, bothHalvesManifest()), "1.0.0")
 	installer, _ := marketInstaller(t, market.server.URL)
 
-	held, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	held, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	require.NoError(t, err)
@@ -358,7 +358,7 @@ func TestAReleaseWithAnotherDigestIsRefusedBeforeItIsUnpacked(t *testing.T) {
 
 	installer, configPath := marketInstaller(t, market.server.URL)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 	})
 	requireCode(t, err, httpfault.CodeModuleDigestMismatch())
@@ -375,14 +375,14 @@ func TestADigestTheCallerStatesIsHeldToo(t *testing.T) {
 	market := newFakeMarketplace(t, archiveBytes(t, bothHalvesManifest()), "1.0.0")
 	installer, _ := marketInstaller(t, market.server.URL)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 		From:   market.server.URL + "/storage/spools.tar.gz",
 		Sha256: strings.Repeat("CD", sha256.Size),
 	})
 	requireCode(t, err, httpfault.CodeModuleDigestMismatch())
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0", Approve: true,
 		From:   market.server.URL + "/storage/spools.tar.gz",
 		Sha256: strings.ToUpper(market.digest),
@@ -396,26 +396,26 @@ func TestAVersionTheMarketplaceDoesNotOfferIsRefused(t *testing.T) {
 	market := newFakeMarketplace(t, archiveBytes(t, bothHalvesManifest()), "1.0.0")
 	installer, _ := marketInstaller(t, market.server.URL)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "9.9.9",
 	})
 	requireCode(t, err, httpfault.CodeModuleNotOffered())
 
-	_, err = installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err = installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: "github.com/acme/elsewhere", Version: "1.0.0",
 	})
 	requireCode(t, err, httpfault.CodeModuleNotOffered())
 }
 
-func TestAnInstallWithNoAddressAndNoMarketplaceIsRefused(t *testing.T) {
+func TestAnInstallOfAReleaseNoCatalogueNamesIsRefused(t *testing.T) {
 	t.Parallel()
 
 	installer, _ := theInstaller(t, true)
 
-	_, err := installer.Install(t.Context(), "user:operator", httpapi.ModuleRelease{
+	_, err := installAt(t.Context(), installer, "user:operator", httpapi.ModuleRelease{
 		Module: theModulePath, Version: "1.0.0",
 	})
-	requireCode(t, err, httpfault.CodeRequestInvalid())
+	requireCode(t, err, httpfault.CodeModuleNotOffered())
 }
 
 // requireCode holds an error to one registered code.

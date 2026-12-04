@@ -157,6 +157,11 @@ func (s *Store) WriteVerbGrant(ctx context.Context, who Subject, grant VerbGrant
 		return false, err
 	}
 
+	if isModuleInstance(grant.subject) {
+		return false, moduleGrantTooWide.New("a module instance is not given a dangerous verb").
+			With(paramObject(grant.object), paramName(grant.verb), paramSubject(grant.subject))
+	}
+
 	var wrote bool
 
 	err := s.mutate(ctx, func(ctx context.Context, tx *sql.Tx, moved *scope) (int64, error) {

@@ -42,12 +42,13 @@ export const APP_CATALOGUES: ReadonlyMap<string, Messages> = new Map(
 /** The namespace this application's own texts are merged under. */
 export const APP_NAMESPACE = 'app';
 
-const SETTING = 'prusa-connect.locale';
+/** The `localStorage` key the chosen language is kept under. */
+export const LOCALE_STORAGE_KEY = 'prusa-connect.locale';
 
 /** What the person chose, when this browser remembers a choice. */
 const stored = (): string | undefined => {
   try {
-    return globalThis.localStorage.getItem(SETTING) ?? undefined;
+    return globalThis.localStorage.getItem(LOCALE_STORAGE_KEY) ?? undefined;
   } catch {
     // A browser with storage switched off is a browser with no setting.
     return undefined;
@@ -57,7 +58,7 @@ const stored = (): string | undefined => {
 /** Keeps the choice for the next page. */
 const remember = (tag: LocaleTag): void => {
   try {
-    globalThis.localStorage.setItem(SETTING, tag);
+    globalThis.localStorage.setItem(LOCALE_STORAGE_KEY, tag);
   } catch {
     // Nothing to do: the language is still set for this page.
   }
@@ -65,7 +66,7 @@ const remember = (tag: LocaleTag): void => {
 
 const forget = (): void => {
   try {
-    globalThis.localStorage.removeItem(SETTING);
+    globalThis.localStorage.removeItem(LOCALE_STORAGE_KEY);
   } catch {
     // Nothing to do: a setting nothing could write is not there to forget.
   }

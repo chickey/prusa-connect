@@ -509,9 +509,13 @@ func New(cfg Config) (*Server, error) {
 	}
 
 	mux := chi.NewMux()
-	// First, and on this router only. A preflight is answered here before it
-	// is counted, traced or routed, and the device router never sees the
-	// allow-list; see corsMiddleware.
+	// First, and on this router only: the device and the metrics routers are
+	// other origins. It wraps every answer a handler or a middleware of this
+	// router writes, a preflight and a recovered panic included. net/http's own
+	// refusal of a request it cannot parse does not pass through it.
+	mux.Use(inertByDefault)
+	// A preflight is answered here before it is counted, traced or routed,
+	// and the device router never sees the allow-list; see corsMiddleware.
 	mux.Use(corsMiddleware(cfg.Origins))
 	mux.Use(middlewareStack(cfg)...)
 	// After the stack, so a refused write is logged, traced and counted like

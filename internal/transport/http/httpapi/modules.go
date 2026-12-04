@@ -208,7 +208,7 @@ func (s *Server) moduleHandler(cfg Config) http.Handler {
 		// own answer about who is calling and the module does not read a
 		// header the caller wrote. The scopes are on it too, so the plane
 		// limits what the module asks for on this person's behalf to them.
-		surface.Handler.ServeHTTP(w, inner.WithContext(withCaller(inner.Context(), caller)))
+		inertModuleAnswers(surface.Handler).ServeHTTP(w, inner.WithContext(withCaller(inner.Context(), caller)))
 	})
 }
 

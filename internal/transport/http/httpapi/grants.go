@@ -213,7 +213,9 @@ func registerWriteGrant(api huma.API, store GrantStore) {
 			"Two rules decide it: the caller administers the object, and the grant confers nothing " +
 			"the caller does not already hold there. The second is what stops a caller granting " +
 			"themselves more than they have. " +
-			"On an org both rules read wider. Administering an org is holding the admin role on it, " +
+			"A third applies to a module instance (a sink or history subject): manager or owner on a " +
+			"device and manager on a resource kind are refused with 422 MODULE_GRANT_TOO_WIDE. " +
+			"On an org the first two rules read wider. Administering an org is holding the admin role on it, " +
 			"and an org tuple lands on every printer and every resource kind the org holds, so it is " +
 			"refused unless it confers nothing the caller lacks on each of them. One org tuple is how " +
 			"a fleet-wide grant is written, and org:<org>#viewer@sink:<name> is the whole of what " +

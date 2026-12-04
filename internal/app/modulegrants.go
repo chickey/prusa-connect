@@ -61,8 +61,10 @@ type moduleGrant struct {
 type moduleGrantPlan struct {
 	write []moduleGrant
 	// apart is each action the organization cannot confer on a module's own
-	// principal. A module holds the viewer role on the organization and no role
-	// above it, so an operator writes anything above that on each printer.
+	// principal. A module holds viewer on the organization and no role above
+	// it. Operator on a printer is written per printer through the grant
+	// routes. An action only manager or owner carries is not grantable to a
+	// module (ADR-20261201-qc4).
 	apart []authz.Action
 	// unplanned is each permission this cannot turn into a grant at all: a name
 	// the authorization graph does not hold, and an action no role reaches.

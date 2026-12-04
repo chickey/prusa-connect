@@ -106,10 +106,6 @@ var twinsAllowed = map[string]twin{
 		why:  testScaffoldingOnly,
 		note: "both may import kernel, so the law does not forbid it. An external test package exporting nothing is why it was never lifted, and a non-test package both import is the answer",
 	},
-	"internal/connector/xbuddy/simulator_test.go#*pipeListener.dial = internal/printer/simulator/host_test.go#*pipeListener.dial": {
-		why:  testScaffoldingOnly,
-		note: "connector may import a domain, so internal/printer/simulator could publish this pipe listener",
-	},
 	"sdk/cameraapi/cameraapitest/contract_violation_test.go#runChild = sdk/connectorapi/connectorapitest/contract_violation_test.go#runChild = sdk/eventsapi/eventsapitest/contract_violation_test.go#runChild": {
 		why:  testScaffoldingOnly,
 		note: "re-running the test binary as a child, in three conformance suites. sdk/ has no internal/ directory; one would hold this without touching the published surface",
@@ -157,7 +153,7 @@ var twinsAllowed = map[string]twin{
 //
 // Raising it is not a fix. It is the same move as raising minTwinSize, one
 // level up.
-const twinsAllowedCeiling = 22
+const twinsAllowedCeiling = 21
 
 // twinReason is why one copy is allowed to stay: a closed set, so that a row
 // cannot be argued in with a sentence nobody can check.

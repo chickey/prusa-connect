@@ -125,8 +125,16 @@ const refused: Fixture = {
 const report = (): Element | null =>
   document.querySelector('a[href="/settings/diagnostics"][class~="underline"]');
 
+// The person the recorded fixtures describe.
+const RECORDED_PERSON = 'user:operator';
+
 beforeEach(() => {
   serve();
+  localStorage.clear();
+  sessionStorage.clear();
+  // This browser held that person last, so a sign-in clears nothing the
+  // test stored.
+  localStorage.setItem('pcl.person.last', RECORDED_PERSON);
   screen.mounts = 0;
   screen.registry = undefined;
   screen.failing = false;
@@ -514,5 +522,347 @@ describe('the settings of this deployment', () => {
       .toBeInTheDocument();
     expect(calls['GET /api/v1/ui']).toBe(2);
     expect(locale.current).toBe('cs');
+  });
+});
+
+describe('the page around a sign-in', () => {
+  const startPage = vi.fn<(address: string) => void>();
+
+  // A core that knows nobody until a password is posted, and then knows the
+  // person the recorded fixtures describe.
+  const serveSigningIn = (accepts: boolean): void => {
+    let signedIn = false;
+    const table = fixtures as Record<string, Fixture>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: Request | string, init?: RequestInit) => {
+        const href = typeof input === 'string' ? input : input.url;
+        const method =
+          typeof input === 'string' ? (init?.method ?? 'GET') : input.method;
+        const key = `${method} ${new URL(href, location.href).pathname}`;
+        if (key === 'POST /api/v1/auth/login') {
+          signedIn = accepts;
+
+          return Promise.resolve(
+            new Response(accepts ? '{}' : refused.body, {
+              status: accepts ? 200 : 401,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+        }
+        const row =
+          key === 'GET /api/v1/principal' && !signedIn ? refused : table[key];
+
+        return Promise.resolve(
+          new Response(row?.body ?? '{}', {
+            status: row?.status ?? 404,
+            headers: { 'content-type': row?.type ?? 'application/json' },
+          }),
+        );
+      }),
+    );
+  };
+
+  beforeEach(() => {
+    startPage.mockClear();
+    history.replaceState(null, '', '/');
+  });
+
+  it('draws the sign-in without reading which modules to load', async () => {
+    serveSigningIn(true);
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { startPage } });
+    await expect.element(page.getByLabelText('Username')).toBeVisible();
+
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([input]) =>
+          new URL(
+            typeof input === 'string' ? input : (input as Request).url,
+            location.href,
+          ).pathname,
+      );
+    expect(asked).not.toContain('/api/v1/resources');
+  });
+
+  const signIn = async (): Promise<void> => {
+    await page.getByLabelText('Username').fill('operator');
+    await page.getByLabelText('Password').fill('secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  };
+
+  // A listing of databases the test settles itself, so the clearing is held
+  // for as long as the test wants.
+  const holdClearing = (): { release: () => void } => {
+    let release: () => void = () => undefined;
+    vi.spyOn(indexedDB, 'databases').mockReturnValue(
+      new Promise((resolve) => {
+        release = () => {
+          resolve([]);
+        };
+      }),
+    );
+
+    return { release };
+  };
+
+  // Long enough for the module listing to have been read and a screen drawn.
+  const tick = (): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, 300));
+
+  it('clears before any screen draws when a password signs in on a browser that held nobody', async () => {
+    const held = holdClearing();
+    localStorage.removeItem('pcl.person.last');
+    localStorage.setItem('acme.notes', 'x');
+    serveSigningIn(true);
+    const { default: App } = await import('./app.svelte');
+    await render(App, { props: { startPage } });
+
+    await signIn();
+
+    await expect.poll(() => localStorage.getItem('acme.notes')).toBeNull();
+    expect(localStorage.getItem('pcl.person.last')).toBe(RECORDED_PERSON);
+    await tick();
+    expect(screen.mounts).toBe(0);
+    held.release();
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+    expect(startPage).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the page and what a module stored when the same person signs in again', async () => {
+    localStorage.setItem('acme.notes', 'x');
+    serveSigningIn(true);
+    const { default: App } = await import('./app.svelte');
+    await render(App, { props: { startPage } });
+
+    await signIn();
+
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+    expect(startPage).not.toHaveBeenCalled();
+    expect(localStorage.getItem('acme.notes')).toBe('x');
+  });
+
+  it('clears before any screen draws when the page arrives signed in as another person', async () => {
+    const held = holdClearing();
+    history.replaceState(null, '', '/printers/one');
+    localStorage.setItem('pcl.person.last', 'user:grace');
+    localStorage.setItem('acme.notes', 'x');
+    serve();
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { startPage } });
+
+    await expect.poll(() => localStorage.getItem('acme.notes')).toBeNull();
+    expect(localStorage.getItem('pcl.person.last')).toBe(RECORDED_PERSON);
+    await tick();
+    expect(screen.mounts).toBe(0);
+    held.release();
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+    expect(startPage).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('still ends at the address a sign-in through a provider carried, after it cleared', async () => {
+    localStorage.setItem('pcl.person.last', 'user:grace');
+    sessionStorage.setItem('pcl.signin.return', '?next=/jobs');
+    serve();
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { startPage } });
+
+    await expect.poll(() => location.pathname).toBe('/jobs');
+    expect(sessionStorage.getItem('pcl.signin.return')).toBeNull();
+    history.replaceState(null, '', '/');
+  });
+
+  it('says the session ended on the page that replaces one whose session expired', async () => {
+    serveSigningIn(true);
+    const { default: App } = await import('./app.svelte');
+
+    await render(App, { props: { startPage, endedBefore: true } });
+
+    await expect.element(page.getByLabelText('Username')).toBeVisible();
+    await expect.element(page.getByRole('alert')).toBeVisible();
+  });
+});
+
+describe('the page when another person is signed in', () => {
+  const startPage = vi.fn<(address: string) => void>();
+
+  it('loads a new document and does not draw the screen again for the new person in this one', async () => {
+    startPage.mockClear();
+    history.replaceState(null, '', '/printers/one');
+    let who = 'operator';
+    let expired = false;
+    const table = fixtures as Record<string, Fixture>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: Request | string, init?: RequestInit) => {
+        const href = typeof input === 'string' ? input : input.url;
+        const method =
+          typeof input === 'string' ? (init?.method ?? 'GET') : input.method;
+        const key = `${method} ${new URL(href, location.href).pathname}`;
+        if (key === 'GET /api/v1/resources' && expired) {
+          expired = false;
+
+          return Promise.resolve(
+            new Response(refused.body, {
+              status: 401,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+        }
+        const row = table[key];
+        const body =
+          key === 'GET /api/v1/principal'
+            ? (row?.body ?? '{}').replaceAll('user:operator', `user:${who}`)
+            : (row?.body ?? '{}');
+
+        return Promise.resolve(
+          new Response(body, {
+            status: row?.status ?? 404,
+            headers: { 'content-type': row?.type ?? 'application/json' },
+          }),
+        );
+      }),
+    );
+    const { default: App } = await import('./app.svelte');
+    const { client } = await import('./lib/client');
+    await render(App, { props: { startPage } });
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+    const mounted = screen.mounts;
+    who = 'grace';
+    expired = true;
+    await client.listResources().catch(() => undefined);
+
+    await expect.poll(() => startPage.mock.calls.length).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.mounts).toBe(mounted);
+    expect(localStorage.getItem('pcl.person.last')).toBe('user:grace');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('the page when the session ends', () => {
+  const startPage = vi.fn<(address: string) => void>();
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('draws nothing of the old document while the origin is cleared, and loads the new one after the wait', async () => {
+    startPage.mockClear();
+    // A database deletion that never answers.
+    vi.spyOn(indexedDB, 'databases').mockReturnValue(
+      new Promise(() => undefined),
+    );
+    let ended = false;
+    const table = fixtures as Record<string, Fixture>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: Request | string, init?: RequestInit) => {
+        const href = typeof input === 'string' ? input : input.url;
+        const method =
+          typeof input === 'string' ? (init?.method ?? 'GET') : input.method;
+        const key = `${method} ${new URL(href, location.href).pathname}`;
+        const row =
+          ended &&
+          (key === 'GET /api/v1/principal' || key === 'GET /api/v1/resources')
+            ? refused
+            : table[key];
+
+        return Promise.resolve(
+          new Response(row?.body ?? '{}', {
+            status: row?.status ?? 404,
+            headers: { 'content-type': row?.type ?? 'application/json' },
+          }),
+        );
+      }),
+    );
+    const { default: App } = await import('./app.svelte');
+    const { client } = await import('./lib/client');
+    await render(App, { props: { startPage } });
+    await expect
+      .element(page.getByTestId('counting-screen'))
+      .toBeInTheDocument();
+
+    ended = true;
+    await client.listResources().catch(() => undefined);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect
+      .element(page.getByLabelText('Username'))
+      .not.toBeInTheDocument();
+    expect(startPage).not.toHaveBeenCalled();
+    await expect
+      .poll(() => startPage.mock.calls.length, { timeout: 4000 })
+      .toBe(1);
+    await expect
+      .element(page.getByLabelText('Username'))
+      .not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not undo a leave that began while the earlier person was being cleared', async () => {
+    startPage.mockClear();
+    let release: () => void = () => undefined;
+    vi.spyOn(indexedDB, 'databases').mockReturnValue(
+      new Promise((resolve) => {
+        release = () => {
+          resolve([]);
+        };
+      }),
+    );
+    localStorage.setItem('pcl.person.last', 'user:grace');
+    let ended = false;
+    const table = fixtures as Record<string, Fixture>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: Request | string, init?: RequestInit) => {
+        const href = typeof input === 'string' ? input : input.url;
+        const method =
+          typeof input === 'string' ? (init?.method ?? 'GET') : input.method;
+        const key = `${method} ${new URL(href, location.href).pathname}`;
+        const row =
+          ended &&
+          (key === 'GET /api/v1/principal' || key === 'GET /api/v1/resources')
+            ? refused
+            : table[key];
+
+        return Promise.resolve(
+          new Response(row?.body ?? '{}', {
+            status: row?.status ?? 404,
+            headers: { 'content-type': row?.type ?? 'application/json' },
+          }),
+        );
+      }),
+    );
+    const { default: App } = await import('./app.svelte');
+    const { client } = await import('./lib/client');
+    await render(App, { props: { startPage } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    ended = true;
+    await client.listResources().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+
+    await expect.poll(() => startPage.mock.calls.length).toBe(1);
+    await expect
+      .element(page.getByLabelText('Username'))
+      .not.toBeInTheDocument();
+    expect(screen.mounts).toBe(0);
+    vi.unstubAllGlobals();
   });
 });

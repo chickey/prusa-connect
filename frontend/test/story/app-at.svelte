@@ -12,6 +12,8 @@
   import { SvelteMap } from 'svelte/reactivity';
 
   import App from '../../src/app.svelte';
+  import { rememberPerson } from '../../src/lib/stores/browser-state';
+  import fixtures from '../ux/fixtures/api.json';
   import { type FleetSize, installApi, type Overrides } from './api';
   import { devicePreviewOf } from './device-previews';
   import { installModules, selectedModules } from './modules';
@@ -32,6 +34,15 @@
 
   // Called from the key below, so the stub is installed before App requests.
   const serve = (fleet: FleetSize, at: string, selection: string): string => {
+    // The story core's person is the one the browser last held, so the app
+    // does not clear the preview's storage and databases.
+    rememberPerson(
+      (
+        JSON.parse(fixtures['GET /api/v1/principal'].body) as {
+          principal: string;
+        }
+      ).principal,
+    );
     restore = installApi(
       fleet,
       installModules(overrides, { selection, modules: modules.modules }),

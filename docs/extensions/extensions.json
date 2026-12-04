@@ -117,6 +117,13 @@
           "required": false,
           "default": "1m0s",
           "summary": "How long one command waits for the printer to answer it, counted from the moment its frame is written. A printer that reports telemetry and answers nothing keeps its connection healthy, so this is the only thing that ends that wait. A G-code command is answered when the printer accepts it, and the printer refuses every other command until it finishes, so this also bounds how long the next command is held while a G-code command runs."
+        },
+        {
+          "key": "start_print_deadline",
+          "type": "duration",
+          "required": false,
+          "default": "2m0s",
+          "summary": "How long a print start waits for the printer to answer it. The firmware answers only once it has taken the start, and sends nothing until then, so the connection is not ended for that silence while the start waits. Raise it when a printer is logged answering a start late and close to this value. A value under command_deadline takes command_deadline."
         }
       ],
       "kind": "connector",
@@ -135,7 +142,7 @@
           "key": "root",
           "type": "string",
           "required": true,
-          "summary": "The directory this instance owns. It is created when it does not exist."
+          "summary": "The directory this instance owns. It is created when it does not exist. It cannot be a directory the server keeps its own files in, one above it, or one inside it."
         },
         {
           "key": "allowed_extensions",
@@ -160,7 +167,7 @@
           "key": "path",
           "type": "string",
           "required": false,
-          "summary": "The directory this instance owns. It is created when it does not exist."
+          "summary": "The directory this instance owns. It is created when it does not exist. It cannot be a directory the server keeps its own files in, one above it, or one inside it."
         },
         {
           "key": "name",
@@ -192,7 +199,7 @@
           "key": "path",
           "type": "string",
           "required": false,
-          "summary": "The directory this instance owns. It is created when it does not exist."
+          "summary": "The directory this instance owns. It is created when it does not exist. It cannot be a directory the server keeps its own files in, one above it, or one inside it."
         },
         {
           "key": "name",

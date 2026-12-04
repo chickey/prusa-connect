@@ -180,7 +180,7 @@ func keepCrashes(ctx context.Context, core config.Core, logger *slog.Logger) str
 		return ""
 	}
 
-	crashes := filepath.Join(filepath.Dir(core.Overlay), "crash.log")
+	crashes := crashLogPath(core)
 	if err := recordCrashes(crashes); err != nil {
 		logger.WarnContext(ctx, "a crash will not be kept for diagnostics", "error", err)
 	}

@@ -225,6 +225,12 @@ export interface components {
             problem?: string;
             /** @description The srv_cfg file a camera's SD card holds. */
             srv_cfg: string;
+            /** @description Whether the operator granted the module a data directory. */
+            data_granted: boolean;
+            /** @description Whether the operator granted the module a port for cameras. */
+            port_granted: boolean;
+            /** @description Whether the address is this machine's first IPv4 address, since the settings name none. */
+            address_guessed: boolean;
             /** @description The module's default interval, in seconds, for a camera with none of its own. */
             snapshot_interval: number;
         };

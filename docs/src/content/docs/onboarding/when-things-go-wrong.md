@@ -122,7 +122,10 @@ or send it to Prusa from the same page. The server never sends it on its own.
 
 Send to Prusa uploads to `core.diagnostics.send_url`, which is
 `https://beta.prusa3d.com` unless you change it. Write it empty to hide the
-button. The upload goes from your browser, so the browser has to reach the
+button. The host is a DNS name or an IPv4 address with an optional port, made of
+letters, digits, hyphens and dots, in punycode when it is not ASCII. The server
+reads it in lowercase. The
+upload goes from your browser, so the browser has to reach the
 portal. The server itself needs no internet access for it.
 
 The file holds recent server logs, the last crash, and the state of your
@@ -183,7 +186,10 @@ Defaults are at `internal/connector/xbuddy/inbound.go:29`, transcribed from the
 shipping connector rather than chosen. Detection lands between `read_deadline -
 ping_interval` and `read_deadline` after the printer goes quiet, because the
 deadline is armed by the last frame before it. On the defaults that is 6 s to
-60 s.
+60 s. While a print start waits for its answer, the allowed silence is
+`start_print_deadline` and `read_deadline` together. The firmware sends nothing,
+not even a pong, until it has taken the start. A printer that goes away during
+a start is noticed that much later.
 
 `ping_interval` must stay below `read_deadline`. Every frame the printer sends
 re-arms the deadline. A printer with nothing to report sends only its pong, so
@@ -256,13 +262,13 @@ the total written once as the connection ends
 speaking something else refuses every frame, and one record each is an
 operator's disk spent saying the same sentence.
 
-`Refused()` (`internal/connector/xbuddy/session.go:1082`) is the counter, and it
+`Refused()` (`internal/connector/xbuddy/session.go:1054`) is the counter, and it
 is what separates a deliberate drop from a silent one. A printer that is
 connected, is counting up there and is reporting no telemetry is one whose
 frames are all being refused, and no other observation separates that from a
 printer with nothing to say.
 
-`Dropped()` (`internal/connector/xbuddy/session.go:1062`) is the other counter:
+`Dropped()` (`internal/connector/xbuddy/session.go:1034`) is the other counter:
 state patches discarded because the host was not reading them. A dialog is never
 among them, because each dialog path holds a slot the backlog cannot evict, so
 this number counts the paths a later frame repeats and nothing else. Both are

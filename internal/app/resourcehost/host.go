@@ -6,6 +6,7 @@ package resourcehost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -171,6 +172,12 @@ type Config struct {
 	// and no type declares them, so the check against a type's declared
 	// options gets them here. Nil is a host that reads none.
 	HostKeys func(ref.Kind) []extension.Option
+
+	// Refuse is the caller's check of a declaration of a type compiled into
+	// this binary, made before the type is built, so nothing is created on
+	// disk for a declaration it refuses. An error keeps the instance in
+	// failed, and a retry does not repeat it. Nil checks nothing.
+	Refuse func(ctx context.Context, instance ref.Ref, typeName string, config json.RawMessage) error
 
 	// Beside is the patterns a deployment mounted next to the API, as
 	// httpapi.PatternsOf renders them: a frozen device wire, a connector

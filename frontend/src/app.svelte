@@ -70,6 +70,12 @@
   import { type AppContext, type AppScreen, screenFor } from './lib/screens';
   import { LiveUpdates } from './lib/stores/live-updates.svelte';
   import { debounced, moduleRefresh } from './lib/stores/module-refresh';
+  import {
+    forgetEarlierPerson,
+    lastPerson,
+    RETURN_KEY,
+    rememberPerson,
+  } from './lib/stores/browser-state';
   import { forgetThePerson, personStores } from './lib/stores/person-stores';
   import {
     addressAfterExpiry,
@@ -98,8 +104,17 @@
     useServerAppearance = false,
     deviceThumbnail = (deviceId, path) =>
       deviceThumbnailUrlOf(client, deviceId, path),
+    startPage = (address) => {
+      globalThis.location.replace(address);
+    },
+    endedBefore = false,
   }: {
     navigation?: RouterNavigation;
+    // Loads a new document at the address, which is what a person leaving
+    // does: nothing the old document ran survives it.
+    startPage?: (address: string) => void;
+    // The page that sign-out loaded left a note that the session ended.
+    endedBefore?: boolean;
     useServerAppearance?: boolean;
     deviceThumbnail?: NonNullable<AppContext['deviceThumbnail']>;
   } = $props();
@@ -198,6 +213,8 @@
       return session.status === 'signed-in';
     },
   );
+  // The slicer's logout is the page's own sign-out.
+  bridge?.onLogout(() => session.signOut());
   // The slicer holds nothing this server takes.
   let slicerStale = $state(bridge?.stale ?? false);
   bridge?.onStale(() => {
@@ -453,18 +470,47 @@
     void session.readSetup().then(() => session.read());
   });
 
+  // True once a person left this document, which a new one replaces. It is
+  // never reset, so nothing is drawn again for the next person here.
+  let leaving = $state(false);
+  // True while the storage an earlier person left is being cleared.
+  let clearing = $state(false);
+
+  // A person who signs in on a browser another person used last, or one with
+  // no recorded person, finds what the earlier person stored cleared before
+  // any signed-in screen is drawn. No module has run in this document yet, so
+  // it needs no new one. This runs once per document: a switch of person
+  // inside it is handled below.
+  let personChecked = false;
+  $effect.pre(() => {
+    if (personChecked || session.status !== 'signed-in') return;
+    const id = session.principal?.id;
+    if (id === undefined) return;
+    personChecked = true;
+    if (lastPerson() === id) return;
+    clearing = true;
+    void forgetEarlierPerson(id).then(() => {
+      clearing = false;
+    });
+  });
+
   // One person's data is never drawn for the next, and neither are the
   // modules admitted for them. This runs before the work below starts again
   // for the new person.
   forgetEachPerson(session, () => {
-    forgetThePerson({
+    // Nothing of this document is drawn again. On a switch the next person is
+    // recorded first, so their document does not clear again.
+    leaving = true;
+    if (session.principal !== undefined) rememberPerson(session.principal.id);
+    const refused = session.ended === 'refused';
+    void forgetThePerson({
       stores: person,
       loader,
-      router,
-      home:
-        session.ended === 'refused'
-          ? addressAfterExpiry(PATHS.home, router.path, router.search)
-          : PATHS.home,
+      home: refused
+        ? addressAfterExpiry(PATHS.home, router.path, router.search)
+        : PATHS.home,
+      refused,
+      load: startPage,
     });
     maintenance.reset();
   });
@@ -552,8 +598,6 @@
 
   // The issuer sends the browser back to `/`, so the address the sign-in was
   // carrying waits in sessionStorage across the round trip.
-  const RETURN_KEY = 'pcl.signin.return';
-
   const signInThroughProvider = (): void => {
     signInFailure = undefined;
     try {
@@ -650,6 +694,8 @@
   {#if !session.setupAsked || session.status === 'unknown' || (useServerAppearance && !settings.asked)}
     <!-- Neither question has been answered yet, or the language and the
          theme of this deployment are not known yet. -->
+  {:else if leaving || clearing}
+    <!-- A new document is loading, or the storage is being cleared. -->
   {:else if firstRun}
     <FirstRun
       flow={setupFlow}
@@ -681,7 +727,9 @@
     <SignInScreen
       {host}
       instanceName={settings.title}
-      ended={session.ended}
+      ended={session.ended === 'never' && endedBefore
+        ? 'refused'
+        : session.ended}
       busy={session.busy}
       failure={signInFailure}
       error={session.error}
