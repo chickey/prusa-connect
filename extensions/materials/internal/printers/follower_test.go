@@ -845,3 +845,92 @@ func TestATaggedSpoolWithNoWeightIsWeighedByTheNextReport(t *testing.T) {
 		t.Fatalf("the spool after the report: %+v %v", got, err)
 	}
 }
+
+// A person's spool on a tool the printer reports by a custom name stays when
+// the printer reports again, as after a stopped print.
+func TestAPersonsSpoolOverACustomNameStays(t *testing.T) {
+	custom := "ABS-PC"
+	stopped := printer("p1", map[connectorapi.ToolID]tool{"0": {material: &custom}})
+	stopped.State["/state"] = json.RawMessage(`"STOPPED"`)
+	w := follow(t, stopped)
+	w.start(t)
+
+	m, err := w.store.CreateCustom(w.ctx, "alice", stock.MaterialFields{
+		Name: "ABS-PC Signal White", Class: "FFF", Type: "PC", Abbreviation: "PC",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	added, err := w.store.AddSpools(
+		w.ctx,
+		"alice",
+		stock.SpoolDraft{MaterialUUID: m.UUID, RemainingWeightG: 727},
+		1,
+		1000,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = w.store.Assign(w.ctx, "alice", stock.Assignment{
+		DeviceID: "p1", ToolID: "0", SpoolID: &added[0].ID, By: stock.ByPerson,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.bus.send(t, busapi.Window{Events: []json.RawMessage{encode(event.Envelope{
+		Type: event.TypeDeviceRecordChanged, Subject: "device:p1", Class: event.ClassState,
+	})}})
+
+	if got := w.assignments(t, "p1")["0"]; got.SpoolID == nil || *got.SpoolID != added[0].ID ||
+		got.By != stock.ByPerson {
+		t.Fatalf("the printer's report took the person's spool off: %+v", got)
+	}
+}
+
+// A filament swapped while the module did not run leaves no empty report
+// between the two names. Another custom name is then another filament, and
+// the person's spool leaves the tool.
+func TestAnotherCustomNameAfterARestartReplacesThePersonsSpool(t *testing.T) {
+	custom := "ABS-PC"
+	w := follow(t, printer("p1", map[connectorapi.ToolID]tool{"0": {material: &custom}}))
+	w.start(t)
+
+	m, err := w.store.CreateCustom(w.ctx, "alice", stock.MaterialFields{
+		Name: "ABS-PC Signal White", Class: "FFF", Type: "PC", Abbreviation: "PC",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	draft := stock.SpoolDraft{MaterialUUID: m.UUID, RemainingWeightG: 727}
+
+	added, err := w.store.AddSpools(w.ctx, "alice", draft, 1, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = w.store.Assign(w.ctx, "alice", stock.Assignment{
+		DeviceID: "p1", ToolID: "0", SpoolID: &added[0].ID, By: stock.ByPerson,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The module restarts, and the tool now reports another custom name.
+	other := "MY-PETG"
+	restarted := &world{
+		fleet: &fleet{devices: map[string]deviceapi.Device{}},
+		bus:   &bus{windows: make(chan busapi.Window), applied: make(chan error)},
+		store: w.store,
+		ctx:   w.ctx,
+	}
+	restarted.fleet.set(printer("p1", map[connectorapi.ToolID]tool{"0": {material: &other}}))
+	restarted.follower = New(restarted.fleet, restarted.bus.subscribe, w.store, slog.New(slog.DiscardHandler))
+	restarted.start(t)
+
+	if got := w.assignments(t, "p1")["0"]; got.By != stock.ByPrinter || got.Abbreviation != other ||
+		got.SpoolID != nil {
+		t.Fatalf("the stale spool stayed on the tool: %+v", got)
+	}
+}

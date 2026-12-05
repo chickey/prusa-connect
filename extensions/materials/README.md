@@ -217,6 +217,10 @@ connected, offers Unassign instead. The module applies these rules:
   tool that does not report its material accepts the change.
 - A printer in a state the rules do not trust, such as ATTENTION, refuses it.
 - A tool that reports a loaded material accepts only a material that matches.
+  A name that is no known type, such as a custom filament name, accepts any
+  material, and the material stays when the printer reports the name again.
+  Another custom name puts the printer's material on the tool, because the
+  filament changed while the module did not see the tool empty.
 - A tool that reports itself empty refuses an assignment.
 - A tool whose spool the printer read off an NFC tag refuses an assignment.
   A person may still unassign it.

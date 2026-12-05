@@ -629,7 +629,7 @@ func (s *server) putReported(ctx context.Context, deviceID string, tool connecto
 		reported = *tool.Reported
 	}
 
-	report, err := stock.EncodeReport(reported)
+	report, err := stock.EncodeReport(reported, *tool.Material)
 	if err != nil {
 		return false, err
 	}

@@ -519,7 +519,7 @@ func (f *Follower) merge(ctx context.Context, deviceID string, tool connectorapi
 		reported = *tool.Reported
 	}
 
-	report, err := stock.EncodeReport(reported)
+	report, err := stock.EncodeReport(reported, *tool.Material)
 	if err != nil {
 		return err
 	}

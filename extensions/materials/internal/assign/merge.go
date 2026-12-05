@@ -23,7 +23,11 @@ type Outcome struct {
 //   - a tool whose material is not reported keeps its assignment;
 //   - a tool reported empty drops it;
 //   - a tool with no assignment, or one the reported material does not
-//     match, takes the printer's material;
+//     match, takes the printer's material. A custom name matches what a
+//     person assigned, as MayAssign lets a person put any material on it,
+//     while it is the name stored with the last report. Another custom
+//     name is another filament, loaded while the module did not see the
+//     tool empty;
 //   - a report that is another instance than the stored one replaces it;
 //   - anything else keeps it. The reported values then fill only what the
 //     assignment lacks.
@@ -54,7 +58,11 @@ func merge(stored *stock.Assignment, reported connectorapi.Tool) Outcome {
 		return Outcome{Keep: true}
 	case *reported.Material == connectorapi.NoMaterial:
 		return Outcome{Drop: true}
-	case stored == nil, !Matches(*reported.Material, Candidate{Abbreviation: stored.Abbreviation, Type: stored.Type}):
+	case stored == nil:
+		return Outcome{Replace: true}
+	case !Matches(*reported.Material, Candidate{Abbreviation: stored.Abbreviation, Type: stored.Type}) &&
+		(stored.By != stock.ByPerson || !isCustom(*reported.Material) ||
+			differs(stock.ReportedName(stored.Reported), *reported.Material)):
 		return Outcome{Replace: true}
 	case another(stored, *reported.Material, reported.Reported):
 		return Outcome{Replace: true}

@@ -61,9 +61,18 @@ type storedReport struct {
 	Properties        map[string]float64 `json:"properties,omitempty"`
 }
 
-// EncodeReport is the JSON an assignment keeps of a printer's report.
-func EncodeReport(r connectorapi.ReportedMaterial) (json.RawMessage, error) {
-	out, err := json.Marshal(storedReport(r))
+// reportRow is the JSON of a stored report, with the name the tool reported
+// beside it, which connectorapi.ReportedMaterial does not carry.
+type reportRow struct {
+	storedReport
+
+	Abbreviation string `json:"abbreviation,omitempty"`
+}
+
+// EncodeReport is the JSON an assignment keeps of a printer's report, and of
+// the name the tool reported with it.
+func EncodeReport(r connectorapi.ReportedMaterial, abbreviation string) (json.RawMessage, error) {
+	out, err := json.Marshal(reportRow{storedReport: storedReport(r), Abbreviation: abbreviation})
 	if err != nil {
 		return nil, fmt.Errorf("encode the report: %w", err)
 	}
@@ -74,14 +83,25 @@ func EncodeReport(r connectorapi.ReportedMaterial) (json.RawMessage, error) {
 // DecodeReport reads the report an assignment keeps. No report reads as an
 // empty one.
 func DecodeReport(raw json.RawMessage) (connectorapi.ReportedMaterial, error) {
-	var r storedReport
+	var r reportRow
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return connectorapi.ReportedMaterial{}, fmt.Errorf("decode the report: %w", err)
 		}
 	}
 
-	return connectorapi.ReportedMaterial(r), nil
+	return connectorapi.ReportedMaterial(r.storedReport), nil
+}
+
+// ReportedName answers the name the tool reported with the stored report. It
+// is empty for a report stored without one, and for one that does not decode.
+func ReportedName(raw json.RawMessage) string {
+	var r reportRow
+	if len(raw) > 0 && json.Unmarshal(raw, &r) == nil {
+		return r.Abbreviation
+	}
+
+	return ""
 }
 
 const assignmentColumns = `device_id, tool_id, material_uuid, material_source, material_name, brand_name, type,

@@ -13,6 +13,10 @@ refusal. Name the route and the setting key, never a function or a file.
 
 - On tools that report their material, operators can pick a material or spool while the printer loads filament. The picker keeps the choice open for confirmation when the printer is ready. A load that ends in STOPPED, as one after a stopped print, counts as finished.
 
+### Fixed
+
+- A spool assigned to a tool that reports a custom filament name stays on the tool while the printer reports the same name. Before, the printer's next report took it off within seconds, such as after a stopped print. Another custom name puts the printer's material on the tool, such as after a filament change while the module was not running.
+
 ## 0.3.2 - 2026-12-09
 
 ### Changed
