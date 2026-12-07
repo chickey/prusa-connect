@@ -245,7 +245,7 @@ a client can tell a set it cached from the one in force.
 ## A printer sends something unreadable
 
 The frame goes and the connection stays. `Session.refuse`
-(`internal/connector/xbuddy/inbound.go:473`) counts it and logs it at warn.
+(`internal/connector/xbuddy/inbound.go:504`) counts it and logs it at warn.
 
 A printer runs firmware this build does not control, so an unreadable frame is
 a key or a shape nobody here has seen rather than an attack. Hanging up on it
@@ -259,11 +259,15 @@ does not carry.
 A frame that is not a JSON object can still be the answer to a command. When it
 ends with the command id and the event name, which the firmware writes last in
 every event, the command with that id fails at once with `COMMAND_UNANSWERED`.
-It does not wait out the command deadline and hold the commands behind it.
+It does not wait out the command deadline and hold the commands behind it. A
+FILE_INFO is rebuilt first from the fields the firmware writes after the
+file's metadata, so the file is listed without its metadata and the command
+succeeds. That works during a print and with a dialog open too. The first on a connection
+is logged at warn, the rest at debug, and none is counted as a refusal.
 
 Only the first refusal on a connection is logged and the rest are counted, with
 the total written once as the connection ends
-(`summariseRefusals`, `internal/connector/xbuddy/inbound.go:488`). A firmware
+(`summariseRefusals`, `internal/connector/xbuddy/inbound.go:519`). A firmware
 speaking something else refuses every frame, and one record each is an
 operator's disk spent saying the same sentence.
 
