@@ -1096,7 +1096,7 @@
       },
       "Reason": {
         "type": "string",
-        "description": "Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty, nfc and load-interrupted.",
+        "description": "Why the change is refused, empty when it is allowed: printing, busy (which also covers a state the rules do not trust, such as ATTENTION), reported-loaded, reported-empty, nfc and load-interrupted. A choice made during a load can also be discarded with not-loaded (the tool never reported itself empty during the load, such as a filament change cancelled before the unload), spool-on-another-tool, spool-archived or not-found (the material or the spool was deleted).",
         "enum": [
           "",
           "printing",
@@ -1104,7 +1104,11 @@
           "reported-loaded",
           "reported-empty",
           "nfc",
-          "load-interrupted"
+          "load-interrupted",
+          "not-loaded",
+          "spool-on-another-tool",
+          "spool-archived",
+          "not-found"
         ]
       },
       "Printer": {
@@ -1298,6 +1302,10 @@
             "type": "string",
             "description": "Identifies the busy period when the material was picked for this tool. An interruption, a missing tool or a gap in reports ends it."
           },
+          "pending": {
+            "$ref": "#/components/schemas/PendingChoice",
+            "description": "The choice picked during a load, until the next load or until a person cancels it. An assigned choice stays until the next load."
+          },
           "tag_pending": {
             "type": "boolean",
             "description": "The printer read a tag and its stored assignment still reflects an earlier report."
@@ -1380,7 +1388,7 @@
           "after_load": {
             "type": "string",
             "minLength": 1,
-            "description": "The load_id seen when the operator picked the material. Require that same load and a connected printer in standby, STOPPED included, with a tool that reports its material."
+            "description": "The load_id of the tool, from GET /printers/{device}/tools, seen when the operator picked the material. While that load runs, the choice is kept for it. Once it finished, the change needs that same load and a connected printer in standby with a tool that reports its material."
           },
           "spool_id": {
             "type": "integer",
@@ -1389,6 +1397,47 @@
             "minimum": 1
           }
         }
+      },
+      "PendingChoice": {
+        "type": "object",
+        "description": "A material or a spool picked for the tool while the printer loaded filament, and what became of it.",
+        "properties": {
+          "load_id": {
+            "type": "string",
+            "description": "The load the choice waits for."
+          },
+          "material_uuid": {
+            "type": "string",
+            "description": "The material picked, absent for a spool."
+          },
+          "spool_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The spool picked, absent for a material."
+          },
+          "material_name": {
+            "type": "string",
+            "description": "The name of the material picked, or of the spool's material."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "assigned",
+              "discarded"
+            ],
+            "description": "waiting until the load finishes, then assigned, or discarded when the rules or the stock refused it, the load was interrupted, or the tool never reported itself empty during the load. An assigned choice stays until the next load."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason",
+            "description": "Why a discarded choice was refused. load-interrupted is a load that did not finish, such as a printer that disconnected or started printing. not-loaded is a load that finished while the tool never reported itself empty. Absent when the module failed to write the choice several times."
+          }
+        },
+        "required": [
+          "load_id",
+          "material_name",
+          "state"
+        ]
       },
       "MergeRequest": {
         "type": "object",
@@ -2403,7 +2452,7 @@
                       "properties": {
                         "load_finished": {
                           "type": "boolean",
-                          "description": "The busy period ended in standby. The operator can now confirm an untagged load."
+                          "description": "The busy period ended in standby, STOPPED included."
                         },
                         "tools": {
                           "type": "array",
@@ -2433,7 +2482,7 @@
       "put": {
         "operationId": "assign-tool",
         "summary": "Assign a material or a spool",
-        "description": "Puts a material, or a spool and its material, on the tool in place of what was there. The rules decide whether it may: a refusal is materials/TOOL_REFUSED with params.reason and params.state. A spool on another tool is materials/SPOOL_ON_ANOTHER_TOOL, and an archived one materials/SPOOL_ARCHIVED. A printer the caller may not observe is materials/NOT_FOUND, and one they observe and may not operate is materials/NOT_OPERATOR. The host takes operate_resource on the module's instance before this is called, and the module asks the host whether the caller may operate the printer.",
+        "description": "Puts a material, or a spool and its material, on the tool in place of what was there. With after_load while that load runs, the module keeps the choice, answers 202, and assigns it when the load finishes, by the same rules. It is written only when the tool reported itself empty at some point of that load, so a filament change cancelled before the unload writes nothing. A choice those rules or the stock refuse then, one whose load is interrupted, or one whose tool was never empty, is discarded, and the tools route shows why. An assign answered 200 drops any choice kept for the tool. The rules decide whether it may: a refusal is materials/TOOL_REFUSED with params.reason and params.state. A spool on another tool is materials/SPOOL_ON_ANOTHER_TOOL, and an archived one materials/SPOOL_ARCHIVED. A printer the caller may not observe is materials/NOT_FOUND, and one they observe and may not operate is materials/NOT_OPERATOR. The host takes operate_resource on the module's instance before this is called, and the module asks the host whether the caller may operate the printer.",
         "parameters": [
           {
             "name": "device",
@@ -2475,6 +2524,16 @@
               }
             }
           },
+          "202": {
+            "description": "The load still runs. The module keeps the choice until it finishes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingChoice"
+                }
+              }
+            }
+          },
           "default": {
             "$ref": "#/components/responses/Refused"
           }
@@ -2507,6 +2566,41 @@
         "responses": {
           "204": {
             "description": "Unassigned."
+          },
+          "default": {
+            "$ref": "#/components/responses/Refused"
+          }
+        }
+      }
+    },
+    "/api/v1/modules/com.github.aux.prusa3d.materials/printers/{device}/tools/{tool}/pending": {
+      "delete": {
+        "operationId": "dismiss-pending-tool",
+        "summary": "Cancel a choice made during a load",
+        "description": "Forgets the material or spool picked for the tool during a load: one that waits is not assigned, and one that was discarded is no longer shown. Answers 204 when the tool keeps no choice. A printer the caller may not observe is materials/NOT_FOUND, and one they observe and may not operate is materials/NOT_OPERATOR.",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "path",
+            "required": true,
+            "description": "The printer's device id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "in": "path",
+            "required": true,
+            "description": "The tool's id, counted from 0, with an MMU slot after a dot, such as 0.3.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The tool keeps no choice."
           },
           "default": {
             "$ref": "#/components/responses/Refused"

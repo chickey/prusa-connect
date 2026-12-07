@@ -61,6 +61,21 @@ func (f fleet) Printer(id string) (printers.Printer, bool) {
 // Listed is true: the test's fleet is listed whole from the start.
 func (fleet) Listed() bool { return true }
 
+func (f fleet) Choose(id string, tool connectorapi.ToolID, c printers.Pending) bool {
+	p := f[id]
+	load, kept := p.Choose(tool, c)
+	p.Load = load
+	f[id] = p
+
+	return kept
+}
+
+func (f fleet) Dismiss(id string, tool connectorapi.ToolID) {
+	p := f[id]
+	p.Load = p.Load.Without(tool)
+	f[id] = p
+}
+
 // Printers leaves the tools out, as the follower does.
 func (f fleet) Printers() []printers.Printer {
 	out := make([]printers.Printer, 0, len(f))
@@ -834,26 +849,126 @@ func TestAssignmentConfirmedAfterLoading(t *testing.T) {
 		connected bool
 		material  *string
 		want      int
+		reason    string
 	}{
-		{"IDLE", false, new("Custom"), http.StatusConflict},
-		{"BUSY", true, new("Custom"), http.StatusConflict},
-		{"IDLE", true, nil, http.StatusConflict},
-		{"IDLE", true, new(""), http.StatusConflict},
-		{"IDLE", true, new("PETG"), http.StatusConflict},
+		{"IDLE", false, new("Custom"), http.StatusConflict, "load-interrupted"},
+		{"BUSY", true, new("Custom"), http.StatusConflict, "busy"},
+		{"PRINTING", true, new("Custom"), http.StatusConflict, "printing"},
+		{"IDLE", true, nil, http.StatusConflict, "load-interrupted"},
+		{"IDLE", true, new(""), http.StatusConflict, "reported-empty"},
+		{"IDLE", true, new("PETG"), http.StatusConflict, "reported-loaded"},
 		// A load after a stopped print ends in STOPPED again.
-		{"STOPPED", true, new("Custom"), http.StatusOK},
-		{"READY", true, new("Custom"), http.StatusOK},
+		{"STOPPED", true, new("Custom"), http.StatusOK, ""},
+		{"READY", true, new("Custom"), http.StatusOK, ""},
 	} {
 		p := printer("d1", tc.state, tc.material)
-		p.Load = printers.Load{ID: "first", Finished: true}
+		p.Load = printers.Load{ID: "first", Finished: true}.WithEmptied("0")
 		p.Connected = tc.connected
 		h.fleet["d1"] = p
 		status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0", body)
 		if status != tc.want {
 			t.Errorf("%s connected=%t: got %d %v, want %d", tc.state, tc.connected, status, answer, tc.want)
 		}
+		if params, _ := answer["params"].(map[string]any); tc.reason != "" && params["reason"] != tc.reason {
+			t.Errorf("%s connected=%t: got %v, want reason %s", tc.state, tc.connected, answer, tc.reason)
+		}
 		if tc.want == http.StatusConflict && len(h.mustAssignments(t, "d1")) != 0 {
 			t.Fatal("a refused load changed the assignment")
+		}
+	}
+
+	// A load that never showed the tool empty, such as a filament change
+	// cancelled before the unload, refuses the choice even after it finished.
+	p := printer("d1", "READY", new("Custom"))
+	p.Load = printers.Load{ID: "first", Finished: true}
+	h.fleet["d1"] = p
+	status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0", body)
+	if params, _ := answer["params"].(map[string]any); status != http.StatusConflict ||
+		params["reason"] != "not-loaded" {
+		t.Errorf("a finished load that never emptied the tool answered %d %v", status, answer)
+	}
+}
+
+func TestAChoiceDuringALoadWaitsForItsEnd(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, nil)
+	h.seed(t, 0)
+
+	p := printer("d1", "BUSY", new("PLA"))
+	p.Load = printers.Load{ID: "first"}
+	h.fleet["d1"] = p
+
+	status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0",
+		`{"material_uuid":"m-1","after_load":"first"}`)
+	if status != http.StatusAccepted || answer["state"] != "waiting" || answer["load_id"] != "first" ||
+		answer["material_uuid"] != "m-1" || answer["material_name"] != "PLA" {
+		t.Fatalf("a choice during the load answered %d %v", status, answer)
+	}
+
+	if len(h.mustAssignments(t, "d1")) != 0 {
+		t.Fatal("a choice during the load was written")
+	}
+
+	kept, ok := h.fleet["d1"].Load.Pending("0")
+	if !ok || kept.By != "user:alice" {
+		t.Fatalf("the fleet keeps %+v", kept)
+	}
+
+	_, tools := h.send(t, "user:alice", http.MethodGet, "/printers/d1/tools", "")
+	if pending := tools["tools"].([]any)[0].(map[string]any)["pending"]; pending == nil ||
+		pending.(map[string]any)["state"] != "waiting" {
+		t.Fatalf("the tools show %v", tools)
+	}
+
+	if status, _ = h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0",
+		`{"material_uuid":"m-1","after_load":"second"}`); status != http.StatusConflict {
+		t.Errorf("a choice for another load answered %d", status)
+	}
+
+	h.access.grant("user:bob", "observe")
+
+	const cancel = "/printers/d1/tools/0/pending"
+	if status, _ = h.send(t, "user:bob", http.MethodDelete, cancel, ""); status != http.StatusForbidden {
+		t.Errorf("a cancel by an observer answered %d", status)
+	}
+
+	if status, _ = h.send(t, "user:alice", http.MethodDelete, cancel, ""); status != http.StatusNoContent {
+		t.Fatalf("the cancel answered %d", status)
+	}
+
+	_, tools = h.send(t, "user:alice", http.MethodGet, "/printers/d1/tools", "")
+	if pending := tools["tools"].([]any)[0].(map[string]any)["pending"]; pending != nil {
+		t.Fatalf("the cancelled choice is still shown: %v", tools)
+	}
+}
+
+// The follower writes a choice once the load finished, a moment after. An
+// assign a person makes in that moment drops the older choice, so the
+// follower does not write it over the newer one.
+func TestAnAssignAfterTheLoadDropsTheOlderChoice(t *testing.T) {
+	t.Parallel()
+
+	for _, body := range []string{
+		`{"material_uuid":"m-1","after_load":"first"}`,
+		`{"material_uuid":"m-1"}`,
+	} {
+		h := newHarness(t, nil)
+		h.seed(t, 0)
+
+		p := printer("d1", "IDLE", new("Custom"))
+		p.Load = printers.Load{ID: "first", Finished: true}.WithEmptied("0").With("0", printers.Pending{
+			MaterialUUID: "m-older", Name: "Older", By: "user:alice", LoadID: "first", State: printers.Waiting,
+		})
+		h.fleet["d1"] = p
+
+		status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/d1/tools/0", body)
+		if status != http.StatusOK {
+			t.Fatalf("%s answered %d %v", body, status, answer)
+		}
+
+		if kept, ok := h.fleet["d1"].Load.Pending("0"); ok {
+			t.Errorf("%s left the older choice %+v", body, kept)
 		}
 	}
 }
@@ -1256,6 +1371,25 @@ func TestAnMMUOffersItsSlotsAndNotItsHead(t *testing.T) {
 	}
 }
 
+// An MMU slot never reports itself empty on a load to the nozzle, so a
+// choice for a finished load goes on the slot.
+func TestAChoiceOnAnMMUSlotAfterTheLoad(t *testing.T) {
+	t.Parallel()
+
+	h := newHarness(t, nil)
+	h.seed(t, 0)
+
+	p := mmu("m1")
+	p.Tools.Tools["0.2"].Material = new("Custom")
+	p.Load = printers.Load{ID: "first", Finished: true}
+	h.fleet["m1"] = p
+
+	if status, answer := h.send(t, "user:alice", http.MethodPut, "/printers/m1/tools/0.2",
+		`{"material_uuid":"m-1","after_load":"first"}`); status != http.StatusOK {
+		t.Errorf("a choice on slot 3 after the load answered %d %v", status, answer)
+	}
+}
+
 // A spool can stay on a tool that is gone: its printer left the host, or the
 // printer no longer has the tool. Its row says so, and a person clears it.
 // A printer still in the fleet still takes operate, and one that left takes
@@ -1519,6 +1653,10 @@ type unlisted struct{}
 func (unlisted) Printer(string) (printers.Printer, bool) { return printers.Printer{}, false }
 func (unlisted) Listed() bool                            { return false }
 func (unlisted) Printers() []printers.Printer            { return nil }
+func (unlisted) Choose(string, connectorapi.ToolID, printers.Pending) bool {
+	return false
+}
+func (unlisted) Dismiss(string, connectorapi.ToolID) {}
 
 // Before the printers are listed, a spool's printer is named only to a caller
 // the host says may observe it.

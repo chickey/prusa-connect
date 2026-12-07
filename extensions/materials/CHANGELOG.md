@@ -11,7 +11,9 @@ refusal. Name the route and the setting key, never a function or a file.
 
 ### Added
 
-- On tools that report their material, operators can pick a material or spool while the printer loads filament. The picker keeps the choice open for confirmation when the printer is ready. A load that ends in STOPPED, as one after a stopped print, counts as finished.
+- On tools that report their material, operators can pick a material or spool while the printer loads filament. Materials assigns it when the printer returns to standby, STOPPED included, by the same rules as any assignment, and only when the tool reported itself empty during the load. An MMU slot is exempt, since a load to the nozzle does not change the slot's filament. A filament change cancelled before the unload keeps the old filament and discards the choice.
+- `GET /printers/{device}/tools` gives `load_finished` once the printer is back in standby. Each tool has the `load_id` of the printer's current load. It has `tag_pending` while a tag the printer read is not yet in the tool's stored assignment. `PUT /printers/{device}/tools/{tool}` takes that `load_id` as `after_load`. While the load runs, it keeps the choice and answers 202. After the load finished, it checks the choice at once by the same rules. The tools route shows the choice as `pending` on the tool, with a `state` of `waiting`, `assigned` or `discarded`. A discarded one has a `reason`. It is a rule's reason, or `load-interrupted` for a load that did not end in standby. It is `not-loaded` for a tool that never reported itself empty. It is `spool-on-another-tool`, `spool-archived` or `not-found` for a spool or material that changed meanwhile.
+- `DELETE /printers/{device}/tools/{tool}/pending` cancels a choice made during a load. An assign answered 200 replaces it too.
 
 ### Fixed
 

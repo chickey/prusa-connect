@@ -63,6 +63,19 @@ const (
 	LoadInterrupted Reason = "load-interrupted"
 )
 
+// The reasons only a choice made during a load is discarded with.
+const (
+	// NotLoaded is a load that ended with the tool never seen empty, such
+	// as a filament change cancelled before the unload.
+	NotLoaded Reason = "not-loaded"
+	// SpoolOnAnotherTool is a spool that went on another tool meanwhile.
+	SpoolOnAnotherTool Reason = "spool-on-another-tool"
+	// SpoolArchived is a spool archived meanwhile.
+	SpoolArchived Reason = "spool-archived"
+	// ChoiceGone is a material or a spool deleted meanwhile.
+	ChoiceGone Reason = "not-found"
+)
+
 // Tool is what the rules need to know of one printer tool.
 type Tool struct {
 	// Reports is true when the printer reports the material of this tool.

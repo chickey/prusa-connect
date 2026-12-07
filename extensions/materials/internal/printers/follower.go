@@ -304,6 +304,10 @@ func (f *Follower) window(ctx context.Context, w busapi.Window) error {
 		}
 	}
 
+	if err := f.settle(ctx); err != nil {
+		return err
+	}
+
 	f.cursor = w.Cursor
 
 	return nil
@@ -323,7 +327,7 @@ func (f *Follower) refresh(ctx context.Context, id string) error {
 	} else {
 		old := f.printers[id]
 		if !d.Connected || d.CapabilityEpoch != old.CapabilityEpoch {
-			delete(f.loads, id)
+			f.endLoad(id)
 		} else if _, ok := f.loads[id]; ok {
 			f.checkLoadTools(id, connectorapi.ReadTools(old.State), connectorapi.ReadTools(d.State))
 		}

@@ -2,6 +2,7 @@ package printers
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"maps"
@@ -118,6 +119,7 @@ type world struct {
 	fleet    *fleet
 	bus      *bus
 	store    *stock.Store
+	db       *sql.DB
 	follower *Follower
 	ctx      context.Context
 }
@@ -132,6 +134,7 @@ func follow(t *testing.T, devices ...deviceapi.Device) *world {
 		fleet: &fleet{devices: map[string]deviceapi.Device{}},
 		bus:   &bus{windows: make(chan busapi.Window), applied: make(chan error)},
 		store: stock.New(db, wirerpc.DatabaseSQLite),
+		db:    db,
 		ctx:   context.Background(),
 	}
 

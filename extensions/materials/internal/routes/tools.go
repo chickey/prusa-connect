@@ -34,6 +34,11 @@ type Fleet interface {
 	// Listed is true once the follower has listed the printers, so a printer
 	// it does not hold has left the host.
 	Listed() bool
+	// Choose keeps a choice for the tool until the load it names finishes,
+	// and answers false when that load is not running.
+	Choose(deviceID string, tool connectorapi.ToolID, c printers.Pending) bool
+	// Dismiss forgets the choice kept for the tool.
+	Dismiss(deviceID string, tool connectorapi.ToolID)
 }
 
 // reportedView is what the printer reports of the material on a tool.
@@ -50,12 +55,32 @@ type reportedView struct {
 	ConsumedWeightG *float64 `json:"consumed_weight_g,omitempty"`
 }
 
+// pendingView is a material or a spool picked during a load, and what became
+// of it.
+type pendingView struct {
+	LoadID       string `json:"load_id"`
+	MaterialUUID string `json:"material_uuid,omitempty"`
+	SpoolID      *int64 `json:"spool_id,omitempty"`
+	MaterialName string `json:"material_name"`
+	State        string `json:"state"`
+	// Reason says why a discarded choice was refused.
+	Reason assign.Reason `json:"reason,omitempty"`
+}
+
+func pendingOf(p printers.Pending) *pendingView {
+	return &pendingView{
+		LoadID: p.LoadID, MaterialUUID: p.MaterialUUID, SpoolID: p.SpoolID, MaterialName: p.Name,
+		State: p.State, Reason: p.Reason,
+	}
+}
+
 // toolView is one tool with what is on it and what the caller may do.
 type toolView struct {
 	ID         string            `json:"id"`
 	Assignment *stock.Assignment `json:"assignment"`
 	Reported   *reportedView     `json:"reported"`
 	LoadID     string            `json:"load_id,omitempty"`
+	Pending    *pendingView      `json:"pending,omitempty"`
 	TagPending bool              `json:"tag_pending,omitempty"`
 	FromNFC    bool              `json:"from_nfc"`
 	Assign     assign.Reason     `json:"assign"`
@@ -182,6 +207,9 @@ func (s *server) tools(w http.ResponseWriter, r *http.Request, by string) {
 			FromNFC:    rules.FromNFC,
 			Assign:     assign.MayAssign(state, rules, candidate),
 			Unassign:   assign.MayUnassign(state, rules),
+		}
+		if pending, kept := p.Load.Pending(id); kept {
+			view.Pending = pendingOf(pending)
 		}
 		if rules.FromNFC {
 			var last connectorapi.ReportedMaterial
@@ -401,9 +429,45 @@ type assignRequest struct {
 	SpoolID      *int64  `json:"spool_id,omitempty"`
 }
 
-// assign puts a material or a spool on a tool, once the rules allow it.
+// errChosen stops the write of a choice the follower keeps until its load finishes.
+var errChosen = errors.New("the choice waits for the load to finish")
+
+// afterLoad keeps the choice while its load runs, and answers errChosen. A
+// load that finished takes the choice now, by the rules, on the printer as
+// it is then, which p becomes.
+func (s *server) afterLoad(p *printers.Printer, tool connectorapi.ToolID, c printers.Pending, a stock.Assignment,
+) error {
+	if s.fleet.Choose(p.ID, tool, c) {
+		return errChosen
+	}
+
+	current, ok := s.fleet.Printer(p.ID)
+	if !ok {
+		return refusalError(assign.LoadInterrupted)
+	}
+
+	*p = current
+	if reason := current.AfterLoad(
+		tool, c.LoadID, assign.Candidate{Abbreviation: a.Abbreviation, Type: a.Type},
+	); reason != assign.Allowed {
+		return refusalError(reason)
+	}
+
+	s.fleet.Dismiss(p.ID, tool)
+
+	return nil
+}
+
+// assign puts a material or a spool on a tool, once the rules allow it. With
+// after_load, a choice made while that load runs is kept and answered 202,
+// and the follower assigns it when the load finishes. An assign written now
+// drops any choice kept for the tool, inside the store's transaction, so the
+// follower never writes an older choice over it.
 func (s *server) assign(w http.ResponseWriter, r *http.Request, by string, p printers.Printer, tool connectorapi.Tool) {
-	var body assignRequest
+	var (
+		body   assignRequest
+		chosen printers.Pending
+	)
 	if !decoded(w, r, &body, InvalidQuery) {
 		return
 	}
@@ -419,16 +483,12 @@ func (s *server) assign(w http.ResponseWriter, r *http.Request, by string, p pri
 		By: stock.ByPerson,
 	}, func(a stock.Assignment) error {
 		if body.AfterLoad != nil {
-			current, ok := s.fleet.Printer(p.ID)
-			t := current.Tools.Tools[tool.ID]
-			if !ok || *body.AfterLoad == "" || current.Load.ForTool(tool.ID) != *body.AfterLoad ||
-				!assign.HoldsMaterial(t) || t.Material == nil || !current.Connected {
-				return refusalError(assign.LoadInterrupted)
+			chosen = printers.Pending{
+				MaterialUUID: body.MaterialUUID, SpoolID: body.SpoolID, Name: a.MaterialName, By: by,
+				LoadID: *body.AfterLoad, State: printers.Waiting,
 			}
-			if !current.Load.Finished {
-				return refusalError(assign.WhileBusy)
-			}
-			p, tool = current, *t
+
+			return s.afterLoad(&p, tool.ID, chosen, a)
 		}
 
 		if reason := assign.MayAssign(
@@ -439,10 +499,25 @@ func (s *server) assign(w http.ResponseWriter, r *http.Request, by string, p pri
 			return refusalError(reason)
 		}
 
+		s.fleet.Dismiss(p.ID, tool.ID)
+
 		return nil
 	})
 	if reason, ok := errors.AsType[refusalError](err); ok {
 		refuseTool(w, p, assign.Reason(reason))
+
+		return
+	}
+
+	if errors.Is(err, errChosen) {
+		// The follower may have settled the choice since.
+		if current, ok := s.fleet.Printer(p.ID); ok {
+			if pending, kept := current.Load.Pending(tool.ID); kept && pending.LoadID == chosen.LoadID {
+				chosen = pending
+			}
+		}
+
+		answer(w, http.StatusAccepted, pendingOf(chosen))
 
 		return
 	}
@@ -479,6 +554,13 @@ func (s *server) unassign(
 		return
 	}
 
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// dismiss forgets the choice kept for a tool during a load: a person
+// cancels one that waits, or closes one that was discarded.
+func (s *server) dismiss(w http.ResponseWriter, _ *http.Request, _ string, p printers.Printer, tool connectorapi.Tool) {
+	s.fleet.Dismiss(p.ID, tool.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
