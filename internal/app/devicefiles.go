@@ -472,7 +472,7 @@ func sameRow(a, b httpapi.DeviceFile) bool {
 	sameTime := a.Modified == nil && b.Modified == nil ||
 		a.Modified != nil && b.Modified != nil && a.Modified.Sub(*b.Modified).Abs() <= time.Second
 
-	return sameEntry(a, b) && a.Folder == b.Folder && a.Size == b.Size && sameTime
+	return sameEntry(a, b) && a.Folder == b.Folder && a.ReadOnly == b.ReadOnly && a.Size == b.Size && sameTime
 }
 
 // Thumbnail returns the picture a printer reads out of one print file on its

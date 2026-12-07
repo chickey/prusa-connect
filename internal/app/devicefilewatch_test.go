@@ -112,6 +112,36 @@ func TestAFileReportedAsHeldChangesNothing(t *testing.T) {
 	require.Equal(t, []httpapi.DeviceFile{row}, held.Items)
 }
 
+// A transfer the printer finishes moves its file into place with the length and
+// the time it already reported, and the FILE_INFO it sends then differs only in
+// read_only. The held row must follow, or the file stays undeletable here.
+func TestAFileThePrinterFinishedIsNoLongerReadOnly(t *testing.T) {
+	t.Parallel()
+
+	session := newListingSession("SIM-WATCH-FINALIZED")
+	plane, id, owner := arriveListing(t, session, session.patches)
+	entry, ok := plane.entry(id)
+	require.True(t, ok)
+
+	listed := time.Unix(1_700_000_000, 0).UTC()
+	holdListing(plane, id, "usb", httpapi.DeviceFile{
+		Path: "usb/Tangle cube.bgcode", Name: "TANGLE~1.BGC", DisplayName: "Tangle cube.bgcode",
+		Size: 2_500_000, Modified: &listed, ReadOnly: true,
+	})
+	seen := watchFolders(t, plane, owner)
+
+	plane.printerChangedFile(entry, connectorapi.FileChange{File: connectorapi.File{
+		Path: "usb/TANGLE~1.BGC", Name: "TANGLE~1.BGC", DisplayName: "Tangle cube.bgcode",
+		Size: 2_500_000, Modified: listed.Unix(),
+	}})
+
+	held, ok := plane.listings.get(id, "usb")
+	require.True(t, ok)
+	require.Len(t, held.Items, 1)
+	require.False(t, held.Items[0].ReadOnly, "the finished file is still held as read-only")
+	seen.requireLanded(t, "usb")
+}
+
 // A change in a folder nobody holds is not kept: the folder is read when it
 // is opened.
 func TestAChangeInAFolderNotHeldIsNotKept(t *testing.T) {
