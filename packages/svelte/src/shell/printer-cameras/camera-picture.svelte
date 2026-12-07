@@ -97,6 +97,12 @@
       confirmed = false;
     }
   });
+  // A live view that plays shows the camera works, so a still that did not
+  // load is no problem while it does. The probe runs again when it stops.
+  const confirm = (): void => {
+    confirmed = true;
+    if (tools) tools.pictureFailed = false;
+  };
   const fail = (): void => {
     playing = false;
     stalled = true;
@@ -187,9 +193,7 @@
         src={pictures.live}
         {alt}
         class="absolute inset-0 size-full object-contain"
-        onload={() => {
-          confirmed = true;
-        }}
+        onload={confirm}
         onerror={fail}
       />
     {:else if live && watch !== undefined}
@@ -198,9 +202,7 @@
         label={alt}
         {watch}
         onFail={fail}
-        onPlaying={() => {
-          confirmed = true;
-        }}
+        onPlaying={confirm}
       />
     {/if}
     {#if edgeControls}

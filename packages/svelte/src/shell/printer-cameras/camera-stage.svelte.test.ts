@@ -1,7 +1,10 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { createRawSnippet } from 'svelte';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import type { Camera } from '../../data';
 import CameraStage from './camera-stage.svelte';
+import { cameraTools } from './camera-tools.svelte';
 import { listingOf, picturesOf, PRINTER } from './cameras.fixtures';
 import { expectNoViolations } from '../../test/axe';
 
@@ -17,6 +20,29 @@ const props = {
   busy: false,
   onSave: () => undefined,
 };
+
+// A WebRTC connection that answers at once and hands over a moving picture,
+// so the video element reports that it plays.
+class FakeConnection extends EventTarget {
+  iceGatheringState = 'complete';
+  localDescription = { sdp: 'v=0' };
+  addTransceiver = (): void => undefined;
+  createOffer = (): Promise<{ type: string; sdp: string }> =>
+    Promise.resolve({ type: 'offer', sdp: 'v=0' });
+  setLocalDescription = (): Promise<void> => Promise.resolve();
+  setRemoteDescription = (): Promise<void> => {
+    const canvas = document.createElement('canvas');
+    canvas.getContext('2d')?.fillRect(0, 0, 8, 8);
+    this.dispatchEvent(
+      Object.assign(new Event('track'), {
+        streams: [canvas.captureStream()],
+      }),
+    );
+
+    return Promise.resolve();
+  };
+  close = (): void => undefined;
+}
 
 describe('camera overview workspace', () => {
   it('keeps advanced settings out of the overview and offers its detail action', async () => {
@@ -190,5 +216,93 @@ describe('camera keys', () => {
     await expect
       .element(page.getByRole('button', { name: 'Play bed-cam live' }))
       .toBeVisible();
+  });
+});
+
+describe('a camera whose live view works', () => {
+  const stillThatFails = {
+    ...props,
+    pictures: { ...picturesOf(camera), still: '/no-such-picture.jpg' },
+  };
+  const problems = () =>
+    document.querySelector('[data-part="camera-problems"]');
+
+  it('reports no picture problem while the live view plays, and again once it stops', async () => {
+    await render(CameraStage, { props: stillThatFails });
+    await expect.poll(problems).not.toBeNull();
+
+    await page.getByRole('button', { name: 'Play bed-cam live' }).click();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Live');
+    expect(problems()).toBeNull();
+
+    await page.getByRole('button', { name: 'Stop bed-cam' }).click();
+    await expect.poll(problems).not.toBeNull();
+  });
+
+  it('reports no picture problem while a WebRTC live view plays', async () => {
+    vi.stubGlobal('RTCPeerConnection', FakeConnection);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const shelf = listingOf().find((row) => row.name === 'shelf-cam')!;
+    await render(CameraStage, {
+      props: {
+        ...props,
+        camera: shelf,
+        pictures: { still: '/no-such-picture.jpg', live: undefined },
+        watch: () => Promise.resolve('v=0'),
+      },
+    });
+    await expect.poll(problems).not.toBeNull();
+
+    await page.getByRole('button', { name: 'Play shelf-cam live' }).click();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Live');
+    expect(problems()).toBeNull();
+
+    await page.getByRole('button', { name: 'Stop shelf-cam' }).click();
+    await expect.poll(problems).not.toBeNull();
+  });
+
+  it('still reports what a module says about its camera while the live view plays', async () => {
+    const overlay = createRawSnippet((camera: () => Camera) => ({
+      render: () => '<span></span>',
+      setup: () => {
+        const tools = cameraTools();
+        if (!tools) throw new Error('Camera tools are missing');
+        tools.problemSource = () => [
+          {
+            id: 'lens',
+            severity: 'warning',
+            message: `${camera().name} lens needs cleaning.`,
+          },
+        ];
+
+        return () => {
+          tools.problemSource = undefined;
+        };
+      },
+    }));
+    await render(CameraStage, { props: { ...stillThatFails, overlay } });
+    // The module's warning is there from the start. The failed still raises it
+    // to an error once the picture check has answered.
+    await expect
+      .element(page.getByRole('button', { name: 'Camera problems · error' }))
+      .toBeVisible();
+
+    await page.getByRole('button', { name: 'Play bed-cam live' }).click();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Live');
+    await page
+      .getByRole('button', { name: 'Camera problems · warning' })
+      .click();
+    await expect
+      .element(
+        page
+          .getByRole('listitem')
+          .filter({ hasText: 'bed-cam lens needs cleaning.' }),
+      )
+      .toBeVisible();
+    expect(page.getByText('Camera image could not be loaded.').query()).toBe(
+      null,
+    );
   });
 });
