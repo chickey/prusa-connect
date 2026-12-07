@@ -404,8 +404,8 @@ func (d *devices) printerChangedFile(entry *device, change connectorapi.FileChan
 	row := fileOf(change.File)
 	row.Path = folder + "/" + name
 
-	// A FILE_INFO names the file by its path alone, so the held row keeps the
-	// names the folder listing gave it.
+	// A held row stays under its long path, and keeps each name the change does
+	// not carry.
 	if at := slices.IndexFunc(listing.Items, func(item httpapi.DeviceFile) bool {
 		return sameEntry(item, row)
 	}); at >= 0 && !change.Removed {

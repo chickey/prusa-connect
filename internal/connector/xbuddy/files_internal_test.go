@@ -560,3 +560,32 @@ func TestAFileChangedBecomesTheChangeItNames(t *testing.T) {
 		t.Errorf("the USB drive reports %d bytes free, want the last FILE_CHANGED's 1", storages[0].FreeSpace)
 	}
 }
+
+// The firmware names the file a FILE_INFO is about by its short file name path
+// (for example usb/PART~1.GCO) and its long name, and sends no short name of
+// its own (render.cpp, the FileInfo arm). A later delete names the file by that
+// short file name path alone, so the change carries the short name for the host
+// to match it by.
+func TestAFileInfoForOneFileCarriesItsShortName(t *testing.T) {
+	t.Parallel()
+
+	session := queuedSession(t)
+
+	message, err := classify([]byte(`{"event":"FILE_INFO","data":{"size":4096,"m_timestamp":1700000000,` +
+		`"read_only":false,"display_name":"new part.gcode","type":"PRINT_FILE","path":"/usb/NEWPAR~1.GCO"}}`))
+	if err != nil {
+		t.Fatalf("classify the FILE_INFO: %v", err)
+	}
+
+	session.observe(message)
+
+	select {
+	case got := <-session.FilesChanged():
+		if got.File.Name != "NEWPAR~1.GCO" || got.File.DisplayName != "new part.gcode" {
+			t.Errorf("the file's names are %q and %q, want the short one and the long one",
+				got.File.Name, got.File.DisplayName)
+		}
+	default:
+		t.Fatal("a FILE_INFO for one file reported no change")
+	}
+}

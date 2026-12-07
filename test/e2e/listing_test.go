@@ -212,3 +212,39 @@ func TestASlowPrinterListingNeverBlocksARequest(t *testing.T) {
 		}
 	})
 }
+
+// A file uploaded through PrusaLink and then deleted there leaves the held
+// listing. The printer reports the upload in a FILE_INFO and the delete in a
+// FILE_CHANGED that names the file by its short file name path (for example
+// usb/PART~1.GCO) alone.
+func TestAFileDeletedThroughPrusaLinkLeavesTheListing(t *testing.T) {
+	t.Parallel()
+
+	server := startServer(t)
+	server.awaitReady(t)
+
+	printer, listed := server.attachPrinterWith(t, simulator.Config{Model: benchModel, Serial: "SIM-LINK-DELETE"})
+	devicePaths(t, server, listed.ID, benchStorage)
+
+	held := func() []string {
+		return decodeListing(t, server.get(t, "/api/v1/devices/"+listed.ID+"/files?path="+benchStorage)).paths()
+	}
+
+	const uploaded = benchStorage + "/new part.gcode"
+
+	if !printer.AddFileFromLink(simulator.File{Path: "/" + uploaded, Size: 4096, Modified: 1_767_225_600}) {
+		t.Fatal("the printer did not take the PrusaLink upload")
+	}
+
+	eventually(t, "the uploaded file joined the held listing", func() bool {
+		return slices.Contains(held(), uploaded)
+	})
+
+	if !printer.DeleteFileFromLink("/usb/NEWPAR~1.GCO") {
+		t.Fatal("the printer did not take the PrusaLink delete")
+	}
+
+	eventually(t, "the deleted file left the held listing", func() bool {
+		return !slices.Contains(held(), uploaded)
+	})
+}
