@@ -305,4 +305,49 @@ describe('a camera whose live view works', () => {
       null,
     );
   });
+
+  const cornerOf = async (): Promise<{
+    label: DOMRect;
+    stage: DOMRect;
+  }> => {
+    await render(CameraStage, { props });
+    await page.getByRole('button', { name: 'Play bed-cam live' }).click();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Live');
+    const label = document.querySelector('[data-part="camera-live-state"]');
+    const stage = document.querySelector('[data-camera-overview]');
+    if (!label || !stage) throw new Error('Camera stage is missing');
+
+    return {
+      label: label.getBoundingClientRect(),
+      stage: stage.getBoundingClientRect(),
+    };
+  };
+
+  it('keeps the live status in the start corner, off the middle of the picture', async () => {
+    const { label, stage } = await cornerOf();
+
+    expect(label.left - stage.left).toBeLessThan(24);
+    expect(label.top - stage.top).toBeLessThan(24);
+    const middle = {
+      x: stage.left + stage.width / 2,
+      y: stage.top + stage.height / 2,
+    };
+    const covers =
+      label.left <= middle.x &&
+      middle.x <= label.right &&
+      label.top <= middle.y &&
+      middle.y <= label.bottom;
+    expect(covers).toBe(false);
+  });
+
+  it('keeps the live status in the right corner in a right-to-left page', async () => {
+    document.documentElement.dir = 'rtl';
+    onTestFinished(() => {
+      document.documentElement.removeAttribute('dir');
+    });
+    const { label, stage } = await cornerOf();
+
+    expect(stage.right - label.right).toBeLessThan(24);
+    expect(label.top - stage.top).toBeLessThan(24);
+  });
 });

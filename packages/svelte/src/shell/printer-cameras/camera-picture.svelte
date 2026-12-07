@@ -219,7 +219,7 @@
     <span
       data-part="camera-live-state"
       role="status"
-      class="absolute start-1/2 top-16 -translate-x-1/2 rounded-sm bg-background/90 px-3 py-1 text-xs rtl:translate-x-1/2"
+      class="absolute start-2 top-2 rounded-sm bg-background/90 px-3 py-1 text-xs"
       >{confirmed
         ? t('printerDetailCameras.live')
         : t('printerCameras.connecting')}</span
