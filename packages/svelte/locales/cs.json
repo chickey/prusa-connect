@@ -103,6 +103,8 @@
   "printerDetailFiles.drop.flash": "Nahrát firmware",
   "printerDetailFiles.drop.flashBlocked": "Tiskárna teď nemůže nahrát firmware.",
   "printerDetailFiles.drop.flashNote": "Nech tuto stránku otevřenou, dokud soubor nebude v tiskárně. Ta pak firmware nainstaluje a restartuje se. Nevypínej ji, dokud neskončí.",
+  "printerDetailFiles.drop.flashRest": "Nahrát firmware, ostatní zkopírovat",
+  "printerDetailFiles.drop.flashRestNote": "Ostatní soubory se nejdřív zkopírují. Pak tiskárna firmware nainstaluje a restartuje se. Nech tuto stránku otevřenou a nevypínej ji, dokud neskončí.",
   "printerDetailFiles.drop.print": "Vytisknout hned",
   "printerDetailFiles.drop.printNote": "Tisk začne, jakmile bude soubor v tiskárně.",
   "printerDetailFiles.drop.printOne": "Vytisknout jeden z nich, ostatní zkopírovat",

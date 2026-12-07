@@ -1,7 +1,7 @@
 // The printer page wiring: the commands a tab sends reach the printer the
 // person confirmed them on, whichever printer the page shows afterwards.
 import type { StreamEvent } from '@prusa/connect';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -1241,7 +1241,7 @@ describe('a firmware image dropped to be flashed', () => {
     },
   });
 
-  const drop = async (name: string): Promise<void> => {
+  const drop = async (...names: string[]): Promise<void> => {
     await expect
       .poll(() => document.querySelector('input[type="file"]'), {
         timeout: 5000,
@@ -1250,7 +1250,7 @@ describe('a firmware image dropped to be flashed', () => {
     const input =
       document.querySelector<HTMLInputElement>('input[type="file"]');
     const files = new DataTransfer();
-    files.items.add(new File(['firmware'], name));
+    for (const name of names) files.items.add(new File(['firmware'], name));
     if (input !== null) {
       input.files = files.files;
       input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1654,6 +1654,123 @@ describe('a firmware image dropped to be flashed', () => {
     expect(send.mock.calls[0]?.[4]).toBe('usb');
     expect(JSON.parse(commands[0] ?? '{}')).toMatchObject({
       args: { path: 'usb/firmware.bbf' },
+    });
+  });
+
+  // A drop of print files and a firmware image asks once, with the three
+  // choices side by side: print one, flash the image, or only copy. Whatever
+  // is picked, no file is lost, and the image goes to the top of the drive.
+  describe('a drop of print files and a firmware image', () => {
+    const mixed = async () => {
+      const commands: string[] = [];
+      const routes: Routes = {
+        ...routesFor(
+          ['core.command.flash', 'core.command.start_print'],
+          commands,
+        ),
+        'GET /api/v1/devices/a/files': json(200, {
+          items: [
+            {
+              folder: true,
+              name: 'usb',
+              path: 'usb',
+              read_only: false,
+              size: 0,
+            },
+            {
+              folder: true,
+              name: 'models',
+              path: 'usb/models',
+              read_only: false,
+              size: 0,
+            },
+          ],
+        }),
+      };
+      vi.stubGlobal('fetch', stubFetch(routes).fetch);
+      const ctx = appContext(routes, { params: { id: 'a', tab: 'files' } });
+      const send = vi.spyOn(ctx.sends, 'send').mockResolvedValue('done');
+      await render(PrinterDetail, { props: { ctx } });
+      await page
+        .getByRole('button', { name: /^models/u })
+        .first()
+        .click();
+      await drop('part.bgcode', 'firmware.bbf', 'other.bgcode');
+
+      return { commands, send };
+    };
+    const landed = (
+      send: MockInstance<ReturnType<typeof appContext>['sends']['send']>,
+    ) => send.mock.calls.map((call) => [call[0].name, call[4], call[5]?.print]);
+
+    it('offers print, flash and copy in one question, and sends all three files to print', async () => {
+      const { commands, send } = await mixed();
+
+      await expect
+        .element(page.getByRole('radio', { name: /Print one of them/u }))
+        .toBeChecked();
+      await expect
+        .element(
+          page.getByRole('radio', { name: /Flash firmware, copy the rest/u }),
+        )
+        .toBeEnabled();
+      await page.getByRole('button', { name: 'Confirm' }).click();
+
+      await vi.waitFor(() => {
+        expect(send).toHaveBeenCalledTimes(3);
+      });
+      expect(landed(send)).toEqual(
+        expect.arrayContaining([
+          ['part.bgcode', 'usb/models', true],
+          ['other.bgcode', 'usb/models', false],
+          ['firmware.bbf', 'usb', false],
+        ]),
+      );
+      expect(commands).toEqual([]);
+    });
+
+    it('copies the other files first and flashes the image last', async () => {
+      const { commands, send } = await mixed();
+
+      await page
+        .getByRole('radio', { name: /Flash firmware, copy the rest/u })
+        .click();
+      await page.getByRole('button', { name: 'Confirm' }).click();
+
+      await vi.waitFor(() => {
+        expect(commands).toHaveLength(1);
+      });
+      expect(landed(send).map(([name]) => name)).toEqual([
+        'part.bgcode',
+        'other.bgcode',
+        'firmware.bbf',
+      ]);
+      expect(landed(send)).toEqual([
+        ['part.bgcode', 'usb/models', undefined],
+        ['other.bgcode', 'usb/models', undefined],
+        ['firmware.bbf', 'usb', undefined],
+      ]);
+      expect(JSON.parse(commands[0] ?? '{}')).toMatchObject({
+        args: { path: 'usb/firmware.bbf' },
+      });
+    });
+
+    it('sends the image without waiting for the copies to finish', async () => {
+      const { send } = await mixed();
+      send.mockImplementation((file) =>
+        file.name === 'firmware.bbf'
+          ? Promise.resolve('done')
+          : new Promise(() => undefined),
+      );
+
+      await page
+        .getByRole('radio', { name: /Flash firmware, copy the rest/u })
+        .click();
+      await page.getByRole('button', { name: 'Confirm' }).click();
+
+      await vi.waitFor(() => {
+        expect(send).toHaveBeenCalledTimes(3);
+      });
     });
   });
 
