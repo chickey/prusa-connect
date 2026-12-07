@@ -57,6 +57,14 @@ function printerMaterials(
       if (mine !== reads) return;
       printer = answer;
       fault = undefined;
+      // The module writes a choice made during a load right after the load
+      // finishes, so a read that saw it still waiting is repeated.
+      if (
+        answer.load_finished &&
+        answer.tools.some((tool) => tool.pending?.state === 'waiting')
+      ) {
+        soon(PENDING_MS);
+      }
       // The weight is a detail: a failed read leaves it away and keeps the rows.
       const weighed = await readSpools(answer.tools).catch(() => undefined);
       if (mine === reads) spools = weighed ?? new Map();
@@ -73,6 +81,8 @@ function printerMaterials(
 
   /** How long a burst of telemetry settles before the tools are read again. */
   const SETTLE_MS = 300;
+  /** How long a finished load waits before its choices are read again. */
+  const PENDING_MS = 1000;
   /**
    * How often the tools are read while the page is in view: the event stream
    * does not tell of a nozzle the printer reports changed.
@@ -81,10 +91,10 @@ function printerMaterials(
   let settle: ReturnType<typeof setTimeout> | undefined;
 
   /** Reads the tools again once a burst of changes settles. */
-  const soon = (): void => {
+  const soon = (delay = SETTLE_MS): void => {
     if (host.signal.aborted || gone) return;
     clearTimeout(settle);
-    settle = setTimeout(() => void read(), SETTLE_MS);
+    settle = setTimeout(() => void read(), delay);
   };
 
   /**

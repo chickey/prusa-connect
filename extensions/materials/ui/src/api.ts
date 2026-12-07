@@ -158,6 +158,8 @@ export interface MaterialsService {
     body: AssignRequest,
     signal?: AbortSignal,
   ): Promise<Assignment | PendingChoice>;
+  /** Cancels the choice made on a tool during a load. */
+  dismiss(device: string, tool: string, signal?: AbortSignal): Promise<void>;
   /** Takes the person's assignment off a tool. */
   unassign(device: string, tool: string, signal?: AbortSignal): Promise<void>;
   /** Adds the spool the printer read off its NFC tag, and puts it on the tool. */
@@ -253,6 +255,12 @@ export const materialsOn = (host: ModuleHost): MaterialsService => {
       await routes.assignTool({ path: { device, tool }, body }, ended(signal)),
     unassign: async (device, tool, signal) => {
       await routes.unassignTool({ path: { device, tool } }, ended(signal));
+    },
+    dismiss: async (device, tool, signal) => {
+      await routes.dismissPendingTool(
+        { path: { device, tool } },
+        ended(signal),
+      );
     },
     addReported: async (device, tool, signal) =>
       await routes.addReportedSpool({ path: { device, tool } }, ended(signal)),

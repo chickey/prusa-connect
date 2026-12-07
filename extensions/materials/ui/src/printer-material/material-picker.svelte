@@ -7,7 +7,8 @@
   and manufacturer filters sit in two compact rows under the search. Until the
   person types or filters, the catalogue shows a short preview. A picked
   material with spools opens them, and Confirm puts the picked spool on the
-  tool.
+  tool. While the printer loads filament, the module keeps the choice and
+  assigns it when the load finishes, and the picker shows it until then.
 
   The picker assigns by itself: the host draws it where it likes (a popover, a
   dialog), shuts it on `onclose` and reads the tools again on `onassigned`.
@@ -99,14 +100,31 @@
     Promise.resolve(inventory.mayWrite),
   );
 
-  const openedDuringLoad = untrack(() => duringLoad);
-  const selectForLoad = $derived(openedDuringLoad ?? duringLoad);
-  let pending = $state.raw<{
-    choice: AssignRequest;
-    loadId: string;
-    spoolUUID?: string | undefined;
-    label: string;
-  }>();
+  /**
+   * The load the picker opened in. It becomes the current one when the
+   * person chooses again.
+   */
+  let openedDuringLoad = $state(untrack(() => duringLoad));
+  /**
+   * The load a pick waits for. Once the load the picker opened in finished,
+   * a pick is a plain assign, under the plain confirm button.
+   */
+  const selectForLoad = $derived(
+    openedDuringLoad === undefined || openedDuringLoad === duringLoad
+      ? duringLoad
+      : undefined,
+  );
+  /**
+   * What the module keeps for the tool during a load. One that waits, or was
+   * discarded, is shown in place of the search when the picker opens.
+   */
+  let pending = $state.raw<{ label: string } | undefined>(
+    untrack(() =>
+      tool.pending !== undefined && tool.pending.state !== 'assigned'
+        ? { label: tool.pending.material_name }
+        : undefined,
+    ),
+  );
   const reported = untrack(() => tool.reported);
   const hasMaterial = untrack(() => Boolean(tool.assignment?.material_uuid));
 
@@ -414,16 +432,14 @@
       if (picked === undefined) {
         await service.unassign(deviceId, tool.id);
       } else {
-        const choice =
+        const choice: AssignRequest =
           spoolId === '' || spoolId === 'material'
             ? { material_uuid: picked.uuid }
             : { spool_id: Number(spoolId) };
-        if (selectForLoad) {
+        if (selectForLoad) choice.after_load = selectForLoad;
+        const answer = await service.assign(deviceId, tool.id, choice);
+        if ('state' in answer) {
           pending = {
-            choice,
-            loadId: selectForLoad,
-            spoolUUID: spools?.find((spool) => spool.id === choice.spool_id)
-              ?.uuid,
             label:
               choice.spool_id === undefined
                 ? picked.name
@@ -431,7 +447,6 @@
           };
           return;
         }
-        await service.assign(deviceId, tool.id, choice);
       }
       onassigned();
     } catch (thrown) {
@@ -557,11 +572,11 @@
       device={deviceId}
       toolId={tool.id}
       {onbusy}
-      loadId={pending.loadId}
-      spoolUUID={pending.spoolUUID}
-      choice={pending.choice}
       label={pending.label}
-      {onclose}
+      ondismissed={() => {
+        openedDuringLoad = duringLoad;
+        pending = undefined;
+      }}
       {onassigned}
     />
   {:else if creating}

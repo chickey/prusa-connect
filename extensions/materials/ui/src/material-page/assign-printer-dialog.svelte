@@ -12,7 +12,7 @@
   import { t as coreT } from '@prusa/connect-ui/i18n';
   import {
     Alert,
-    AlertTitle,
+    AlertDescription,
     Badge,
     Button,
     Dialog,
@@ -85,7 +85,7 @@
   let printer = $state.raw<PrinterTools | undefined>(undefined);
   /** The tool the last assign went to, for the material it reports. */
   let target = $state.raw<Tool | undefined>(undefined);
-  let pending = $state.raw<{ device: string; tool: string; loadId: string }>();
+  let pending = $state.raw<{ device: string; tool: string }>();
   let busy = $state(false);
   let confirming = $state(false);
   let fault = $state.raw<unknown>(undefined);
@@ -168,22 +168,49 @@
   const assign = async (on: PrinterTools, tool: Tool): Promise<void> => {
     if (spool === undefined || busy) return;
     if (!on.may_operate) return;
-    const loadId = selectableLoad(on, tool);
-    if (loadId) {
-      pending = { device: on.id, tool: tool.id, loadId };
-      return;
-    }
+    let loadId = selectableLoad(on, tool);
     busy = true;
     fault = undefined;
     target = tool;
     try {
-      await service.assign(on.id, tool.id, { spool_id: spool.id });
+      // The tools may have been read before the load finished. A pick made
+      // after it is a plain assign, so the tools are read again first.
+      if (loadId) {
+        const now = await service.tools(on.id);
+        if (printer?.id === on.id) printer = now;
+        loadId = selectableLoad(
+          now,
+          now.tools.find((item) => item.id === tool.id) ?? tool,
+        );
+      }
+      const answer = await service.assign(on.id, tool.id, {
+        spool_id: spool.id,
+        ...(loadId ? { after_load: loadId } : {}),
+      });
+      if ('state' in answer) {
+        pending = { device: on.id, tool: tool.id };
+        return;
+      }
       onassigned();
       close();
     } catch (thrown) {
       fault = thrown;
     } finally {
       busy = false;
+    }
+  };
+
+  /**
+   * Reads the open printer's tools again after a choice is cleared, so
+   * another pick names the load running now.
+   */
+  const reread = async (id: string): Promise<void> => {
+    const mine = opening;
+    try {
+      const answer = await service.tools(id);
+      if (mine === opening && printer?.id === id) printer = answer;
+    } catch (thrown) {
+      if (mine === opening) fault = thrown;
     }
   };
 
@@ -228,7 +255,7 @@
     <div class="body flex flex-col gap-4" bind:this={scroller}>
       {#if refusal}
         <Alert variant="destructive" data-part="refusal">
-          <AlertTitle>{refusal}</AlertTitle>
+          <AlertDescription>{refusal}</AlertDescription>
         </Alert>
       {:else}
         <FaultNote {fault} />
@@ -251,13 +278,14 @@
           device={pending.device}
           toolId={pending.tool}
           onbusy={(value: boolean) => (confirming = value)}
-          loadId={pending.loadId}
-          spoolUUID={spool.uuid}
-          choice={{ spool_id: spool.id }}
           label={spool.material_name +
             ' · ' +
             t('materials.printer.spool', { id: spool.id })}
-          onclose={close}
+          ondismissed={() => {
+            const device = pending?.device;
+            pending = undefined;
+            if (device !== undefined) void reread(device);
+          }}
           onassigned={() => {
             onassigned();
             close();

@@ -57,6 +57,7 @@ const held = () => {
     tools: () => Promise.reject(new Error('unused')),
     assign: () => Promise.reject(new Error('unused')),
     unassign: () => Promise.reject(new Error('unused')),
+    dismiss: () => Promise.reject(new Error('unused')),
     addReported: () => Promise.reject(new Error('unused')),
     printers: () => Promise.resolve([]),
     printerPage: () => Promise.resolve({ printers: [] }),

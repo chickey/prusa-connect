@@ -261,12 +261,15 @@ the printer was checked when they picked it, and is not checked again then.
 - An assign a person makes on the tool after the load, before Materials
   writes the choice, replaces the choice.
 - A `PUT` with `after_load` for a load that already finished is checked at
-  once, by the same rules, `not-loaded` included.
+  once, by the same rules, `not-loaded` included. The picker and the
+  material page send a pick made after the load finished as a normal
+  assign, without `after_load`.
 
 `GET /printers/{device}/tools` shows the choice as `pending`, with its
 `state`: `waiting`, `assigned` or `discarded`, and the `reason` of a
 discarded one. An assigned choice stays until the next load. So the picker
-can close and the page can reload while the printer loads. `DELETE /printers/{device}/tools/{tool}/pending`
+can close and the page can reload while the printer loads, and the tool's
+tile shows the choice too. `DELETE /printers/{device}/tools/{tool}/pending`
 cancels a choice that waits, and clears one that was discarded. A cancel
 sent in the moment the load ends can come too late for the write. It still
 answers 204, and the tool then shows the spool as assigned. A restart of

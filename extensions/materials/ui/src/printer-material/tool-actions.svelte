@@ -2,7 +2,9 @@
   The buttons of a tool. Assign, or Change when a material is
   assigned, while the printer is connected. Unload and Unassign as toolOffer
   decides, which a spool row on a material's page also uses. Add to Materials
-  for an NFC spool the module does not hold yet.
+  for an NFC spool the module does not hold yet. A material or spool picked
+  during a load shows above them while it waits, and after the module
+  discarded it, with the reason.
 
   A button the rules refuse is disabled; the tile says why.
 -->
@@ -11,7 +13,7 @@
 
   import type { PrinterTools } from '../api';
   import { heldHost } from '../host';
-  import { selectableLoad } from './reasons';
+  import { reasonText, selectableLoad } from './reasons';
   import { toolOffer } from './tool-offer';
   import type { ToolView } from './tool-view';
 
@@ -42,6 +44,26 @@
   const tool = $derived(view.tool);
   const operate = $derived(printer.may_operate);
   const offer = $derived(toolOffer(t, printer, tool, true));
+  /** A choice made during a load that waits, or that the module discarded. */
+  const pending = $derived(
+    tool.pending?.state === 'assigned' ? undefined : tool.pending,
+  );
+  const pendingName = $derived(
+    pending?.spool_id === undefined
+      ? pending?.material_name
+      : `${pending.material_name} · ${t('materials.printer.spool', { id: pending.spool_id })}`,
+  );
+  const pendingReason = $derived(
+    pending?.reason
+      ? reasonText(
+          t,
+          pending.reason,
+          'assign',
+          printer.state,
+          tool.reported?.abbreviation ?? '',
+        )
+      : undefined,
+  );
   /** An NFC spool the printer read that Materials does not hold yet. */
   const showAdd = $derived(
     tool.from_nfc &&
@@ -57,6 +79,24 @@
     : 'flex flex-wrap items-center gap-2'}
 >
   <div class={stacked ? 'flex flex-1 flex-col gap-1' : 'contents'}>
+    {#if pending}
+      <p
+        data-part="pending"
+        role="status"
+        class="w-full text-xs text-muted-foreground"
+      >
+        <span class="block"
+          >{pending.state === 'waiting'
+            ? t('materials.load.tileWaiting', { name: pendingName ?? '' })
+            : t('materials.load.tileDiscarded', {
+                name: pendingName ?? '',
+              })}</span
+        >
+        {#if pendingReason}
+          <span class="block">{pendingReason}</span>
+        {/if}
+      </p>
+    {/if}
     {#if printer.connected}
       <Button
         size="sm"

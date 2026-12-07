@@ -46,7 +46,15 @@ export const reasonText = (
             state: coreT(PRINTER_STATE_LABEL_KEY[stateOf(true, state)]),
           });
     case 'load-interrupted':
-      return t('materials.load.discarded');
+      return t('materials.load.interrupted');
+    case 'not-loaded':
+      return t('materials.load.notLoaded');
+    case 'spool-on-another-tool':
+      return t('materials.load.spoolOnAnotherTool');
+    case 'spool-archived':
+      return t('materials.load.spoolArchived');
+    case 'not-found':
+      return t('materials.load.gone');
     case 'reported-empty':
       return t('materials.printer.reportedEmpty');
     case 'reported-loaded':

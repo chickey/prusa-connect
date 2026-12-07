@@ -2,7 +2,7 @@
   import type { Translate } from '@prusa/connect-ui/i18n';
   import {
     Alert,
-    AlertTitle,
+    AlertDescription,
     Button,
     FaultAlert,
   } from '@prusa/connect-ui/primitives';
@@ -13,19 +13,18 @@
     label,
     phase,
     writing = false,
-    refusal,
+    reason,
     fault,
-    onclose,
-    onconfirm,
+    ondismiss,
   }: {
     t: Translate;
     label: string;
-    phase: 'waiting' | 'check' | 'discarded';
+    phase: 'waiting' | 'discarded';
     writing?: boolean;
-    refusal?: string | undefined;
+    /** Why the module discarded the choice. */
+    reason?: string | undefined;
     fault?: unknown;
-    onclose: () => void;
-    onconfirm: () => void;
+    ondismiss: () => void;
   } = $props();
 </script>
 
@@ -34,19 +33,23 @@
   <p role="status" class="text-sm text-muted-foreground">
     {t(`materials.load.${phase}`)}
   </p>
-  {#if refusal}
-    <Alert variant="destructive"><AlertTitle>{refusal}</AlertTitle></Alert>
-  {:else if fault !== undefined}
+  {#if reason}
+    <Alert variant="destructive"
+      ><AlertDescription>{reason}</AlertDescription></Alert
+    >
+  {/if}
+  {#if fault !== undefined}
     <FaultAlert fault={faultText(fault, t)} />
   {/if}
   <div class="flex justify-end gap-2">
-    <Button size="sm" variant="ghost" disabled={writing} onclick={onclose}
-      >{t('primitives.cancel')}</Button
+    <Button
+      size="sm"
+      variant={phase === 'waiting' ? 'ghost' : 'default'}
+      disabled={writing}
+      onclick={ondismiss}
+      >{phase === 'waiting'
+        ? t('materials.load.cancel')
+        : t('materials.load.again')}</Button
     >
-    {#if phase === 'check'}
-      <Button size="sm" disabled={writing} onclick={onconfirm}
-        >{t('materials.load.confirm')}</Button
-      >
-    {/if}
   </div>
 </div>
