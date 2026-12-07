@@ -1,0 +1,2 @@
+### Fixed
+- A Buddy printer that answers a command with a frame the server cannot read no longer holds its other commands for 60 seconds. The command fails at once with `core.printer/COMMAND_UNANSWERED`, so storage refreshes, file listings, thumbnails and uploads go on. The title of that code now reads "The printer gave no usable answer to the command", because the printer may still be connected. Some firmware sends such a frame for a G-code file whose metadata comments have a quote before the `=`.

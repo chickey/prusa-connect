@@ -938,13 +938,13 @@ The printer refused the command.
 
 ### `core.printer/COMMAND_UNANSWERED` {#core-printer-command-unanswered}
 
-The printer lost its connection before it answered the command.
+The printer gave no usable answer to the command.
 
 - **status** `409`
 - **retryable** no
 - **occurrence detail** shown
 - **parameters** `verb`, `command_id`
-- **what to do** The command reached the printer, so it may have been carried out. Read the printer's state when it connects again and decide from that, rather than sending the command a second time. This server does not resend it for you.
+- **what to do** The command reached the printer, so it may have been carried out. Read the printer's state once the server can read it again and decide from that, rather than sending the command a second time. This server does not resend it for you.
 
 ### `core.printer/DEVICE_RESIDENT` {#core-printer-device-resident}
 

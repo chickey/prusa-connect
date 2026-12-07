@@ -798,10 +798,10 @@ PrinterChanged reports a command that was waiting for a device and was never sen
 ```go
 var CommandUnanswered = fault.Register(
     fault.DomainPrinter(), "COMMAND_UNANSWERED", statusConflict, fault.Document(
-        "The printer lost its connection before it answered the command",
+        "The printer gave no usable answer to the command",
         "The command reached the printer, so it may have been carried out. Read the printer's state "+
-            "when it connects again and decide from that, rather than sending the command a second "+
-            "time. This server does not resend it for you.",
+            "once the server can read it again and decide from that, rather than sending the command "+
+            "a second time. This server does not resend it for you.",
         fault.RetryNever,
         fault.ShowDetail,
         "verb",
@@ -809,7 +809,7 @@ var CommandUnanswered = fault.Register(
     ))
 ```
 
-CommandUnanswered reports a command that reached the device and lost the connection before any event answered it. The command may have run, so nobody may resend it. The caller reads the device's state once it is reachable.
+CommandUnanswered reports a command that reached the device and got no answer the driver could use: the connection went, the deadline ran out, or the answer could not be read. The command may have run, so nobody may resend it. The caller reads the device's state once it is reachable.
 
 ### `CommandQueueFull` {#connectorapi-commandqueuefull}
 

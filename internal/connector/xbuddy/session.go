@@ -847,9 +847,17 @@ func (s *Session) forget(id uint32) {
 // after it ends that. Both happen under the lock, so a FINISHED that arrives
 // before the pump starts to wait is not lost.
 func (s *Session) answer(id uint32, event printerEvent, raw json.RawMessage) {
+	s.settleAnswer(id, event.Event, func(pending *call) outcome {
+		return resultOf(event, raw, pending.dropped, pending.verb)
+	})
+}
+
+// settleAnswer is answer for an event named name, with the outcome built from
+// the command it settles.
+func (s *Session) settleAnswer(id uint32, name string, settled func(*call) outcome) {
 	s.mu.Lock()
 
-	if s.running != nil && s.running.id == id && event.Event != eventAccepted {
+	if s.running != nil && s.running.id == id && name != eventAccepted {
 		close(s.running.over)
 		s.running = nil
 	}
@@ -860,7 +868,7 @@ func (s *Session) answer(id uint32, event printerEvent, raw json.RawMessage) {
 	// it carries the answer. Buddy firmware sends it for a G-code command alone,
 	// and a printer on the Prusa Connect SDK sends it before every answer, so a
 	// FILE_INFO arrives after it.
-	if waiting && !pending.gcode && event.Event == eventAccepted {
+	if waiting && !pending.gcode && name == eventAccepted {
 		s.mu.Unlock()
 
 		return
@@ -872,7 +880,7 @@ func (s *Session) answer(id uint32, event printerEvent, raw json.RawMessage) {
 		close(pending.heard)
 	}
 
-	if waiting && pending.gcode && event.Event == eventAccepted {
+	if waiting && pending.gcode && name == eventAccepted {
 		s.running = &running{id: id, over: make(chan struct{})}
 	}
 
@@ -882,7 +890,7 @@ func (s *Session) answer(id uint32, event printerEvent, raw json.RawMessage) {
 		return
 	}
 
-	pending.settle(resultOf(event, raw, pending.dropped, pending.verb))
+	pending.settle(settled(pending))
 }
 
 func (s *Session) closed() bool {

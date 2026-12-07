@@ -1063,8 +1063,8 @@
     {
       "code": "core.printer/COMMAND_UNANSWERED",
       "status": 409,
-      "summary": "The printer lost its connection before it answered the command",
-      "action": "The command reached the printer, so it may have been carried out. Read the printer's state when it connects again and decide from that, rather than sending the command a second time. This server does not resend it for you.",
+      "summary": "The printer gave no usable answer to the command",
+      "action": "The command reached the printer, so it may have been carried out. Read the printer's state once the server can read it again and decide from that, rather than sending the command a second time. This server does not resend it for you.",
       "retryable": false,
       "redacted": false,
       "params": [

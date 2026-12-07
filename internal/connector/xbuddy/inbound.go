@@ -201,6 +201,10 @@ func (s *Session) read(ctx context.Context, current *link) {
 			s.refuse(ctx, current, "the printer sent a frame this dialect cannot read",
 				slog.String("error", classifyErr.Error()))
 
+			if id, name, found := unreadableAnswer(data); found {
+				s.answerUnreadable(id, name, classifyErr)
+			}
+
 			continue
 		}
 
