@@ -33,6 +33,7 @@
     Skeleton,
   } from '../../primitives';
   import { PortalPairingWizard } from '../portal-pairing';
+  import ReleaseNotes from './release-notes.svelte';
   import type { UpgradeRelease } from '../../data';
   import type { MaintenanceSource } from './types';
 
@@ -373,12 +374,9 @@
         {notesOf ? formatDateTime(notesOf.published_at) : ''}
       </DialogDescription>
     </DialogHeader>
-    <p
-      class="text-body max-h-96 overflow-y-auto whitespace-pre-line"
-      data-part="release-notes"
-    >
-      {notesOf?.notes}
-    </p>
+    <div class="max-h-96 overflow-y-auto" data-part="release-notes-scroll">
+      <ReleaseNotes text={notesOf?.notes ?? ''} />
+    </div>
   </DialogContent>
 </Dialog>
 

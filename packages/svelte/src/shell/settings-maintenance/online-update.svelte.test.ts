@@ -231,6 +231,80 @@ test('keeps the notes of a release behind a button that opens a dialog', async (
   await expect.element(dialog.getByText('Faster uploads.')).toBeVisible();
 });
 
+const notesOpened = async (notes: string) => {
+  await render(OnlineUpdate, {
+    props: {
+      source: maintenanceSource({
+        releases: [{ ...releaseOf('1.4.0'), notes }],
+      }),
+    },
+  });
+  await page.getByRole('button', { name: 'Release notes' }).click();
+  return page.getByRole('dialog', { name: 'Release 1.4.0' });
+};
+
+test('shows the notes of a release formatted, not as raw markdown', async () => {
+  const dialog = await notesOpened(
+    '### Added\n- Faster uploads with `gzip`.\n- A second item that\n  wraps.\n\nSee [the guide](https://example.com/guide).',
+  );
+
+  await expect
+    .element(dialog.getByRole('heading', { name: 'Added' }))
+    .toBeVisible();
+  const items = dialog.getByRole('listitem');
+  expect(items.all()).toHaveLength(2);
+  await expect.element(dialog.getByText('gzip')).toBeVisible();
+  const text = dialog.element().textContent;
+  expect(text).not.toContain('###');
+  expect(text).not.toContain('`');
+  expect(text).toContain('A second item that wraps.');
+  const first = items.nth(0).element().getBoundingClientRect();
+  const second = items.nth(1).element().getBoundingClientRect();
+  expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+  expect(second.left).toBe(first.left);
+  const link = dialog.getByRole('link', { name: 'the guide' }).element();
+  expect(link.getAttribute('href')).toBe('https://example.com/guide');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
+test('shows a fenced block and a table as preformatted text', async () => {
+  const dialog = await notesOpened(
+    '```bash\ncurl -fsSL https://example.com/install | sh\n```\n\n| File | Use |\n| --- | --- |\n| a | b |',
+  );
+
+  const blocks = dialog.element().querySelectorAll('pre');
+  expect(blocks).toHaveLength(2);
+  expect(blocks[0]!.textContent).toBe(
+    'curl -fsSL https://example.com/install | sh',
+  );
+  expect(blocks[1]!.textContent).toContain('| File | Use |');
+});
+
+test('never turns text of the notes into markup or a script link', async () => {
+  const dialog = await notesOpened(
+    '<img src=x onerror=alert(1)>\n\n[go](javascript:alert(1)) and [x](data:text/html,hi)',
+  );
+
+  const root = dialog.element();
+  expect(root.querySelector('img')).toBe(null);
+  expect(dialog.getByRole('link').all()).toHaveLength(0);
+  expect(root.textContent).toContain('<img src=x onerror=alert(1)>');
+  expect(root.textContent).toContain('[go](javascript:alert(1))');
+});
+
+test('scrolls long notes inside the dialog instead of growing it', async () => {
+  const dialog = await notesOpened(
+    Array.from({ length: 80 }, (_, i) => `- Item ${String(i + 1)}`).join('\n'),
+  );
+
+  const area = dialog
+    .element()
+    .querySelector<HTMLElement>('[data-part="release-notes-scroll"]')!;
+  expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+  expect(area.getBoundingClientRect().height).toBeLessThanOrEqual(384);
+});
+
 test('gives a release with no notes no button', async () => {
   await render(OnlineUpdate, {
     props: { source: maintenanceSource({ releases: [releaseOf('1.4.0')] }) },
