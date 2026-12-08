@@ -43,7 +43,7 @@
   "state.UNKNOWN": "Unknown",
   "howTo.title": "How to",
   "howTo.perServer": "PrusaSlicer 3 Connector is set up once, in PrusaSlicer, for the whole server.",
-  "howTo.steps.services": "In PrusaSlicer 3, open Preferences, then Services. Set the mode to offline and paste this server's address.",
+  "howTo.steps.services": "In PrusaSlicer 3, open Preferences, then Services, and enable Prusa Connect (local). Open the Connect tab and paste this server's address. If Prusa Account and Prusa Connect is on too, first choose Prusa Connect (local) at the top of that tab.",
   "howTo.steps.signIn": "Sign in. PrusaSlicer shows a code, and you approve it on this server's pairing page.",
   "howTo.steps.print": "The Connect tab then lists the printers you may see. Send a print from its print dialog.",
   "howTo.steps.more": "The sign-in is listed under Settings, API credentials, where you can revoke it.",

@@ -1,6 +1,6 @@
 ---
 title: "PrusaSlicer 3 Connector"
-description: "Lets PrusaSlicer 3 in offline mode sign in to this server, list its printers and send a print, as it does with Prusa Connect."
+description: "Lets PrusaSlicer 3 with Prusa Connect (local) sign in to this server, list its printers and send a print, as it does with Prusa Connect."
 audience: run
 rewrite:
   describes: current
@@ -9,7 +9,7 @@ rewrite:
     - cmd/generate-sdk-reference
 ---
 
-PrusaSlicer 3 Connector lets PrusaSlicer 3 use this server in place of Prusa Account and Prusa Connect. A person sets PrusaSlicer to offline mode and types the address of this server. PrusaSlicer then signs in through the [app pairing](../../scoped-credentials-and-app-pairing.md) of this server, lists the printers the person may use, and sends a print.
+PrusaSlicer 3 Connector lets PrusaSlicer 3 use this server in place of Prusa Account and Prusa Connect. A person enables Prusa Connect (local) in the Services preferences of PrusaSlicer and types the address of this server in its Connect tab. When Prusa Account and Prusa Connect is on too, the person first chooses Prusa Connect (local) at the top of that tab. PrusaSlicer then signs in through the [app pairing](../../scoped-credentials-and-app-pairing.md) of this server, lists the printers the person may use, and sends a print.
 
 At install, an administrator approves the upload route with its largest file of 1024 MiB. The administrator may change that limit later on the extension's Uploads tab, up to 4096 MiB. Without the approval, PrusaSlicer cannot print to this server.
 
@@ -25,11 +25,11 @@ The extension opens no port of its own. PrusaSlicer reads each printer's state f
 
 ## At a glance {#at-a-glance}
 
-Lets PrusaSlicer 3 in offline mode sign in to this server, list its printers and send a print, as it does with Prusa Connect.
+Lets PrusaSlicer 3 with Prusa Connect (local) sign in to this server, list its printers and send a print, as it does with Prusa Connect.
 
 | | |
 |---|---|
-| version | 0.1.1 |
+| version | 0.1.2 |
 | licence | OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1 |
 | module path | `github.com/prusa3d/prusaslicer3-connector` |
 | namespace | `com.github.aux.prusa3d.prusaslicer3-connector` |

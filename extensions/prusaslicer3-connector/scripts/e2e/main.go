@@ -1,5 +1,5 @@
 // Command e2e drives a running demo server with this module installed, the
-// way PrusaSlicer 3 in offline mode drives it: it signs in through the core's
+// way PrusaSlicer 3 with Prusa Connect (local) drives it: it signs in through the core's
 // app pairing and sends the Prusa Connect requests to the module. scripts/check.sh
 // runs it once per check, against a demo over HTTP and again over HTTPS.
 //

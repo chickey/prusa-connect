@@ -1,8 +1,10 @@
 # PrusaSlicer 3 Connector
 
 This module lets PrusaSlicer 3 use this server the way it uses Prusa Account
-and Prusa Connect. In PrusaSlicer, open **Preferences**, then **Services**, set
-the mode to offline and type the address of this server. The person then signs
+and Prusa Connect. In PrusaSlicer, open **Preferences**, then **Services**, and
+enable **Prusa Connect (local)**. Then open the **Connect** tab and type the
+address of this server. If **Prusa Account and Prusa Connect** is on too, first
+choose **Prusa Connect (local)** at the top of that tab. The person then signs
 in, sees the printers of this server in the Connect tab and sends a print from
 the print dialog, as they do with the cloud.
 
@@ -104,10 +106,10 @@ with `BAD_REQUEST` and a reason that asks for the approval.
 - A file the printer already holds is printed under a free name, such as
   `benchy[1].bgcode`, and the reply to step 8 names that file.
 - The cloud pushes each printer's state to the slicer over MQTT. This module
-  runs no broker. In offline mode PrusaSlicer reads the printer list again
-  every 30 seconds and takes the state from there. A broker would be one more
-  port open on the server, and a port on the server's host receives the
-  cookies a browser holds for that host
+  runs no broker. With Prusa Connect (local), PrusaSlicer reads the printer
+  list again every 30 seconds and takes the state from there. A broker would
+  be one more port open on the server, and a port on the server's host
+  receives the cookies a browser holds for that host
   ([ADR-20261112-2eb](../../docs/decisions/20261112-2eb-prusaslicer-3-reaches-this-server-through-a-compatibility.md)).
 
 ## Settings

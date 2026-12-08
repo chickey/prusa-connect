@@ -43,7 +43,7 @@
   "state.UNKNOWN": "Neznámý",
   "howTo.title": "Návod",
   "howTo.perServer": "PrusaSlicer 3 Connector se nastavuje jednou, v PrusaSliceru, pro celý server.",
-  "howTo.steps.services": "V PrusaSliceru 3 otevřete Nastavení a pak Služby. Nastavte režim offline a vložte adresu tohoto serveru.",
+  "howTo.steps.services": "V PrusaSliceru 3 otevřete Nastavení a pak Služby. Zapněte Prusa Connect (local). Otevřete záložku Connect a vložte adresu tohoto serveru. Pokud máte zapnutý i Prusa Account and Prusa Connect, zvolte nejdřív nahoře v této záložce Prusa Connect (local).",
   "howTo.steps.signIn": "Přihlaste se. PrusaSlicer ukáže kód a ten schválíte na stránce párování tohoto serveru.",
   "howTo.steps.print": "Záložka Connect pak ukáže tiskárny, které smíte vidět. Tisk pošlete z jejího tiskového dialogu.",
   "howTo.steps.more": "Přihlášení najdete v Nastavení, Přístup k API, kde ho můžete zrušit.",

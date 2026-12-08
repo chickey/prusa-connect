@@ -1,8 +1,8 @@
 // Command prusaslicer3-connector lets PrusaSlicer 3 use this server the way it uses
 // Prusa Account and Prusa Connect.
 //
-// PrusaSlicer has an offline mode in which it sends the requests it sends to
-// the cloud to this module instead. The module answers them with the cloud's
+// With Prusa Connect (local) enabled, PrusaSlicer sends the requests it sends
+// to the cloud to this module instead. The module answers them with the cloud's
 // bodies, and does the work through the host: the host lists the printers and
 // prints the file (ADR-20261112-2eb). The slicer gets its credential from the
 // core's app pairing (ADR-20261112-nay). The module never calls Prusa Account
@@ -39,7 +39,7 @@ import (
 // the newest entry of CHANGELOG.md and the version module.yaml declares.
 const (
 	name    = "prusaslicer3-connector"
-	release = extension.Version("0.1.1")
+	release = extension.Version("0.1.2")
 )
 
 // openAPI is the fragment describing the routes, with every path relative to
