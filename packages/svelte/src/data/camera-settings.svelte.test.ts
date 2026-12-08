@@ -204,6 +204,26 @@ describe('CameraSettings', () => {
     expect(store.of('p2').map((row) => row.name)).toEqual(['bed']);
   });
 
+  it('turns a camera unread so far and keeps its type and every other setting', async () => {
+    const fake = fakeClient([
+      declaration(
+        'bed',
+        { printer: 'p1', snapshot_every: '1m' },
+        { type: 'acme/eye' },
+      ),
+    ]);
+    const store = new CameraSettings(fake.client);
+
+    expect(await store.rotate('bed', 270)).toBe(true);
+    expect(await store.rotate('gone', 90)).toBe(false);
+    expect(fake.puts).toHaveLength(1);
+    expect(fake.puts[0]?.header).toEqual({ 'If-Match': '"1"' });
+    expect(fake.puts[0]?.body).toEqual({
+      type: 'acme/eye',
+      config: { printer: 'p1', snapshot_every: '1m', rotation: 270 },
+    });
+  });
+
   it('quotes the version the last write left, never the one it used up', async () => {
     const fake = fakeClient([declaration('bed', { printer: 'p1' })]);
     const store = new CameraSettings(fake.client);

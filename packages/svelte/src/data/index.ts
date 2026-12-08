@@ -289,6 +289,7 @@ export {
 export {
   type Camera,
   type CameraPage,
+  type CameraRotation,
   type CamerasClient,
   declaredIntervalMs,
   type UrlBuilder,

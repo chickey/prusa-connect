@@ -12,6 +12,7 @@ import {
   removeCamera,
   writeCamera,
 } from './services/camera-settings';
+import type { CameraRotation } from './services/cameras';
 
 /** What a person fills in to add or change one camera. */
 export interface CameraDraft {
@@ -181,6 +182,26 @@ export class CameraSettings {
             { ...this.#keptOf(held), ...configOf(draft, cameraTypeOf(held)) },
             held.version,
           ),
+    );
+  }
+
+  /**
+   * Turns one camera's picture and keeps every other setting. A module's
+   * control calls this, so it writes no camera settings of its own.
+   */
+  async rotate(camera: string, rotation: CameraRotation): Promise<boolean> {
+    if (!this.#loaded) await this.load();
+    const held = this.#items.find((item) => item.name === camera);
+    if (held === undefined) return false;
+
+    return this.#act('save', () =>
+      writeCamera(
+        this.#client,
+        held.name,
+        held.type,
+        { ...held.config, rotation },
+        held.version,
+      ),
     );
   }
 
