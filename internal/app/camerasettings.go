@@ -423,7 +423,7 @@ func (c *cameraSettings) setting(row devicestore.Camera) httpapi.CameraSetting {
 }
 
 // validCameraConfig holds a written settings block to an object whose
-// printer reads, with every credential the caller sent back masked restored.
+// printer and rotation read, with every credential the caller sent back masked restored.
 func validCameraConfig(
 	instance ref.Ref, options []extension.Option, known bool, written, stored json.RawMessage,
 ) (json.RawMessage, error) {
@@ -445,6 +445,10 @@ func validCameraConfig(
 
 	if _, err = builtin.CameraPrinter(instance, kept); err != nil {
 		return nil, httpfault.RequestInvalid("body.config.printer", "the id of the printer it watches", err.Error())
+	}
+
+	if _, err = builtin.CameraRotation(instance, kept); err != nil {
+		return nil, httpfault.RequestInvalid("body.config.rotation", "0, 90, 180 or 270", err.Error())
 	}
 
 	return kept, nil

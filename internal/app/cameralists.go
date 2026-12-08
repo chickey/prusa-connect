@@ -307,6 +307,7 @@ var cameraListFields = map[string]cameraListField{
 	"DeviceID":      listIdentity,
 	"Formats":       listIdentity,
 	"Serving":       listIdentity,
+	"Rotation":      listIdentity,
 	"MinIntervalMS": listIdentity,
 	"Snapshot":      listIdentity,
 	"Stream":        listIdentity,
@@ -321,6 +322,7 @@ type cameraListIdentity struct {
 	DeviceID      string   `json:"device_id"`
 	Formats       []string `json:"formats"`
 	Serving       bool     `json:"serving"`
+	Rotation      int      `json:"rotation"`
 	MinIntervalMS int64    `json:"min_interval_ms"`
 	Snapshot      bool     `json:"snapshot"`
 	Stream        bool     `json:"stream"`
@@ -335,6 +337,7 @@ func cameraIdentityOf(row httpapi.Camera) cameraListIdentity {
 		DeviceID:      row.DeviceID,
 		Formats:       row.Formats,
 		Serving:       row.Serving,
+		Rotation:      row.Rotation,
 		MinIntervalMS: row.MinIntervalMS,
 		Snapshot:      row.Snapshot,
 		Stream:        row.Stream,
@@ -365,7 +368,7 @@ func cameraListsOf(host *resourcehost.Host) map[string]string {
 		}
 
 		rows[printer] = append(rows[printer],
-			cameraIdentityOf(describe(instance, printer, declaredType(host, instance), camera)))
+			cameraIdentityOf(describe(host, instance, printer, camera)))
 	}
 
 	out := make(map[string]string, len(rows))

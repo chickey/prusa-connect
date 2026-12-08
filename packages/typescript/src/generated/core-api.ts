@@ -3866,6 +3866,12 @@ export interface components {
             min_interval_ms?: number;
             /** @description The name the camera was added under, which is its device id. */
             name: string;
+            /**
+             * Format: int64
+             * @description How far clockwise to turn the camera's picture when it is drawn, in degrees. The frames themselves are not turned. Absent is 0.
+             * @enum {integer}
+             */
+            rotation?: 0 | 90 | 180 | 270;
             /** @description Whether the camera is ready right now. A camera that is not serving is listed and answers no frame. */
             serving: boolean;
             /** @description Whether this camera answers a still image. */

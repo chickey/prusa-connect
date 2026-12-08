@@ -57,6 +57,7 @@
         fields={settings.fields}
         picture={settings.picture}
         frame={frameOf(view.id)}
+        rotation={cameras.of(view.id)?.rotation}
       />
     {/snippet}
   </OnePrinter>

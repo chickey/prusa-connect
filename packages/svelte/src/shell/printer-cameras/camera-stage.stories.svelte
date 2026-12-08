@@ -30,6 +30,22 @@
   </div>
 </Story>
 
+<Story name="Turned picture" asChild>
+  <div class="max-w-2xl">
+    <CameraStage
+      camera={{ ...camera, rotation: 90 }}
+      pictures={picturesOf(camera)}
+      alt={camera.name}
+      overview
+      declared={undefined}
+      deviceId={PRINTER}
+      writable={false}
+      busy={false}
+      onSave={() => undefined}
+    />
+  </div>
+</Story>
+
 <Story name="Unavailable camera" asChild>
   <div class="max-w-2xl">
     <CameraStage

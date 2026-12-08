@@ -41,6 +41,8 @@
   import { t } from '../../../i18n';
   import { dashboardContext } from '../context';
   import type { Picture, PrinterField } from './config';
+  import type { CameraRotation } from '../../../data';
+  import { turnClasses } from '../../printer-cameras/turn';
   import JobBar from './job-bar.svelte';
 
   let {
@@ -48,6 +50,7 @@
     fields,
     picture = 'art',
     frame,
+    rotation,
     dense = false,
   }: {
     view: PrinterView;
@@ -55,6 +58,8 @@
     picture?: Picture;
     /** The newest still frame of the printer's camera, when it has one. */
     frame?: string | undefined;
+    /** How far the camera's settings turn its picture. */
+    rotation?: CameraRotation | undefined;
     /** Drawn inside a tile of many printers, where every line counts. */
     dense?: boolean;
   } = $props();
@@ -127,12 +132,16 @@
   ]}
 >
   {#if picture === 'camera' && frame !== undefined && !dense}
-    <img
-      src={frame}
-      alt={t('dashboard.printer.frame', { name: view.name })}
-      class="aspect-video w-full shrink-0 rounded-sm bg-muted object-cover"
-      loading="lazy"
-    />
+    <div
+      class="@container-size relative aspect-video w-full shrink-0 overflow-hidden rounded-sm bg-muted"
+    >
+      <img
+        src={frame}
+        alt={t('dashboard.printer.frame', { name: view.name })}
+        class={[turnClasses(rotation), 'object-cover']}
+        loading="lazy"
+      />
+    </div>
   {/if}
 
   <div class="flex min-w-0 items-start gap-3">

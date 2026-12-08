@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/extension/host"
@@ -23,8 +24,8 @@ const printerKey = "printer"
 // not, so a block carrying one is not refused for an undeclared key.
 //
 // A camera is the only kind with any. Who may see its frames, how often a still
-// image is kept and where it is kept are the deployment's decisions, so no
-// camera driver declares them. Every other kind returns an empty list.
+// image is kept, where it is kept and how its picture is turned are the
+// deployment's decisions, so no camera driver declares them. Every other kind returns an empty list.
 func HostKeys(kind ref.Kind) []extension.Option {
 	if kind != ref.KindCamera {
 		return nil
@@ -46,6 +47,12 @@ func HostKeys(kind ref.Kind) []extension.Option {
 			Type:    extension.OptionString,
 			Default: historyStorageDefault,
 			Summary: "The storage instance a kept image is written to.",
+		},
+		{
+			Key:     rotationKey,
+			Type:    extension.OptionInt,
+			Default: "0",
+			Summary: "How far clockwise a browser turns the camera's picture, in degrees: 0, 90, 180 or 270.",
 		},
 	}
 }
@@ -78,6 +85,10 @@ func adoptCamera(registered cameraapi.Registration) (registry.Type, error) {
 
 			printer, decodeErr := printerOf(spec, settings)
 			if decodeErr != nil {
+				return supervised.Bound{}, decodeErr
+			}
+
+			if _, decodeErr = rotationOf(spec, settings); decodeErr != nil {
 				return supervised.Bound{}, decodeErr
 			}
 
@@ -242,4 +253,38 @@ func historyIntervalOf(spec registry.Spec, settings map[string]any) (time.Durati
 	}
 
 	return every, nil
+}
+
+// rotationKey is the host-owned key for how far a camera's picture is turned.
+// The camera does not turn its picture: the browser turns what it draws.
+const rotationKey = "rotation"
+
+// CameraRotation reads how far clockwise a camera declaration turns its
+// picture, in degrees, and zero for one that names no turn.
+func CameraRotation(instance ref.Ref, config json.RawMessage) (int, error) {
+	spec := registry.Spec{Ref: instance, Config: config}
+
+	settings, err := openSettings(spec)
+	if err != nil {
+		return 0, err
+	}
+
+	return rotationOf(spec, settings)
+}
+
+// rotationOf reads the turn, refusing any but a quarter turn. A JSON number
+// decodes as a float64.
+func rotationOf(spec registry.Spec, settings map[string]any) (int, error) {
+	value, declared := settings[rotationKey]
+	if !declared {
+		return 0, nil
+	}
+
+	degrees, isNumber := value.(float64)
+	if !isNumber || !slices.Contains([]float64{0, 90, 180, 270}, degrees) {
+		return 0, fmt.Errorf("%w: %s: config.%s is %v and a turn is 0, 90, 180 or 270",
+			ErrAdapterConfig, spec.Ref, rotationKey, value)
+	}
+
+	return int(degrees), nil
 }

@@ -108,7 +108,7 @@
     aspect-ratio: auto;
   }
   .dashboard-camera-viewport
-    > :global([data-camera-overview] > [data-slot='aspect-ratio'] > img),
+    > :global([data-camera-overview] > [data-slot='aspect-ratio'] img),
   .dashboard-camera-viewport
     > :global([data-camera-overview] > [data-slot='aspect-ratio'] video) {
     object-fit: cover;

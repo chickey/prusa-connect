@@ -995,7 +995,29 @@ describe('PrinterCamerasPanel', () => {
         printer: PRINTER,
         snapshotUrl: 'http://192.168.1.42/snap.jpg',
         streamUrl: '',
+        rotation: 0,
       },
+    ]);
+  });
+
+  it('turns the picture of a module camera, which has no addresses', async () => {
+    const settings = fakeSettings([
+      declaration('sent-cam', 'acme/eye', { rotation: 180 }),
+    ]);
+    await draw(settings);
+    await openSettings('sent-cam');
+
+    await expect
+      .element(page.getByLabelText('Snapshot address'))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('radio', { name: '180°' }))
+      .toBeChecked();
+    await page.getByRole('radio', { name: '90°' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    expect(settings.saved).toEqual([
+      expect.objectContaining({ name: 'sent-cam', rotation: 90 }),
     ]);
   });
 

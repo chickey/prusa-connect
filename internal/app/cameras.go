@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/prusa3d/prusa-connect/internal/app/builtin"
 	"github.com/prusa3d/prusa-connect/internal/app/resourcehost"
 	"github.com/prusa3d/prusa-connect/internal/authz"
 	"github.com/prusa3d/prusa-connect/internal/extension/supervised"
@@ -137,7 +138,7 @@ func (c *cameras) Cameras(ctx context.Context, principal string) ([]httpapi.Came
 			continue
 		}
 
-		out = append(out, describe(instance, camera.Printer(), declaredType(c.host, instance), camera))
+		out = append(out, describe(c.host, instance, camera.Printer(), camera))
 	}
 
 	slices.SortFunc(out, func(a, b httpapi.Camera) int {
@@ -574,21 +575,20 @@ func (c *cameras) CameraTypes(context.Context, string) ([]httpapi.CameraType, er
 	return out, nil
 }
 
-// declaredType is the type a camera is declared with, which is a module's
-// type for a camera that runs on the generic driver for it (ADR-20261106-km2).
-func declaredType(host *resourcehost.Host, instance ref.Ref) string {
-	declared, ok := host.Declared(instance)
-	if !ok {
-		return ""
-	}
-
-	return declared.Spec.Type
-}
-
 // describe renders one camera for the listing. The declared format set decides
 // which paths will answer, so a client builds a grid without asking for a path
-// that is going to refuse.
-func describe(instance ref.Ref, printer, typeName string, camera *supervised.Camera) httpapi.Camera {
+// that is going to refuse. The type and the turn come from the declaration: the
+// type is a module's for a camera on its generic driver (ADR-20261106-km2), and
+// a running camera's turn was checked when it was built, so an error is not seen.
+func describe(host *resourcehost.Host, instance ref.Ref, printer string, camera *supervised.Camera) httpapi.Camera {
+	var typeName string
+
+	var rotation int
+	if spec, ok := host.Declared(instance); ok {
+		typeName = spec.Spec.Type
+		rotation, _ = builtin.CameraRotation(instance, spec.Spec.Config)
+	}
+
 	declared := camera.Formats()
 
 	names := make([]string, 0, len(declared))
@@ -605,6 +605,7 @@ func describe(instance ref.Ref, printer, typeName string, camera *supervised.Cam
 		Snapshot:      slices.Contains(declared, cameraapi.FormatJPEG),
 		Stream:        slices.Contains(declared, cameraapi.FormatMJPEG),
 		Watch:         slices.Contains(declared, cameraapi.FormatH264AnnexB),
+		Rotation:      rotation,
 		MinIntervalMS: intervalMS(camera.MinInterval()),
 	}
 }
