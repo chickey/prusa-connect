@@ -178,6 +178,16 @@ export class LiveTelemetry {
     const sample = sampleOf(event);
     if (sample?.deviceId !== this.#deviceId) return;
 
+    // A null is the core removing the reading. The value goes, so nothing
+    // reads a figure the printer no longer reports; the chart keeps its points.
+    if (sample.value === null) {
+      this.#values = Object.fromEntries(
+        Object.entries(this.#values).filter(([held]) => held !== sample.path),
+      );
+      this.#frames += 1;
+      return;
+    }
+
     const at = instantOf(event);
     this.#values = {
       ...this.#values,

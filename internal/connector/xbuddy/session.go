@@ -165,6 +165,10 @@ type Session struct {
 	// clear the array and the same print named again keep it: see
 	// cancelobjects.go.
 	objectsJob atomic.Int64
+	// readingsJob is the newest job number above zero, the print the readings
+	// at /job/progress and the paths beside it belong to, or jobIDUnknown while
+	// none has been named. See forgetThePreviousReadings.
+	readingsJob atomic.Int64
 
 	// live is how this session proves a connection is still there.
 	live Liveness
@@ -416,6 +420,7 @@ func newSession(cfg settings) *Session {
 	// a refresh cannot name one until it does.
 	s.job.Store(jobIDUnknown)
 	s.objectsJob.Store(jobIDUnknown)
+	s.readingsJob.Store(jobIDUnknown)
 
 	go s.pump()
 	go s.patchPump()

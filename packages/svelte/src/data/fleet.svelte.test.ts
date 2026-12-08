@@ -446,6 +446,24 @@ describe('Fleet', () => {
     expect(calls.get).toEqual([]);
   });
 
+  // A new print clears the figures of the print before with a null, and the
+  // row must not keep showing them until the new print sends its own.
+  it('zeroes a print figure the core removes with a null', async () => {
+    const { client } = fakeFleetClient([fakeDevice('printer-1')]);
+    const fleet = createFleet(client);
+    await fleet.load();
+
+    await fleet.apply(sampled('printer-1', '/job/progress', 12));
+    await fleet.apply(sampled('printer-1', '/job/time_remaining', 10140));
+    await fleet.apply(sampled('printer-1', '/job/progress', null));
+    await fleet.apply(sampled('printer-1', '/job/time_remaining', null));
+
+    const row = fleet.device('printer-1');
+    expect(row?.job?.progress).toBe(0);
+    expect(row?.job?.time_remaining_ms).toBe(0);
+    expect(row?.state).not.toHaveProperty('/job/time_remaining');
+  });
+
   it('drops a reading the fleet list does not draw', async () => {
     const { client } = fakeFleetClient([fakeDevice('printer-1')]);
     const fleet = createFleet(client);

@@ -148,6 +148,19 @@ describe('SharedTelemetry', () => {
     stop();
   });
 
+  it('keeps the points of a reading the core removes with a null', () => {
+    const { client } = recording();
+    const hub = new SharedTelemetry(client, { timers: fakeClock() });
+    hub.follow('a');
+
+    hub.apply(sampled('a', NOZZLE_PATH, 215));
+    hub.apply(sampled('a', NOZZLE_PATH, null));
+
+    expect(hub.points('a', NOZZLE_PATH).map((point) => point.value)).toEqual([
+      215,
+    ]);
+  });
+
   it('keeps an hour of live points of one path, and drops the oldest', () => {
     const { client } = recording();
     const hub = new SharedTelemetry(client, { timers: fakeClock() });
