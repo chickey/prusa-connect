@@ -34,6 +34,7 @@
 
   import CameraIcon from '@lucide/svelte/icons/camera';
   import MoveIcon from '@lucide/svelte/icons/move';
+  import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
   import sdCard from './assets/sd-card.svg';
   import WifiIcon from '@lucide/svelte/icons/wifi';
   import WifiOffIcon from '@lucide/svelte/icons/wifi-off';
@@ -642,6 +643,15 @@
               </PopoverContent>
             </Popover>
           {/if}
+          {#if paired}<Button
+              variant="secondary"
+              size="icon-lg"
+              class="min-h-touch-target min-w-touch-target camera-glass"
+              label={t('buddy3d.rotate')}
+              disabled={store.busy || !store.mayConfigure}
+              onclick={() => void store.turnPicture(camera)}
+              ><RotateCwIcon class="size-4" aria-hidden="true" /></Button
+            >{/if}
           {#if paired && has('SpeakerVolume')}<CameraSpeaker
               {paired}
               {controls}

@@ -94,7 +94,11 @@
 <div class="relative size-full bg-black" data-part="buddy3d-live">
   <video bind:this={video} class="size-full object-contain" autoplay muted playsinline></video>
   {#if phase !== 'playing'}
-    <p class="absolute inset-0 flex items-center justify-center text-sm text-white">
+    <!-- The core turns this view with the picture, so the words turn back. -->
+    <p
+      class="absolute inset-0 flex items-center justify-center text-sm text-white"
+      style:rotate="{-store.rotation(camera)}deg"
+    >
       {phase === 'failed' ? (refusal ?? t('buddy3d.liveFailed')) : t('buddy3d.liveStarting')}
     </p>
   {/if}

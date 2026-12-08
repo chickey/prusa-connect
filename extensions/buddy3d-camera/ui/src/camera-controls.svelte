@@ -1,6 +1,7 @@
 <!--
   The Control tab of a Buddy3D camera: the turn pad, the infrared mode and
-  the video quality, each only on a camera that said it has it.
+  the video quality, each only on a camera that said it has it. The pad turns
+  the picture as the person sees it, also on a picture the core turns.
 -->
 <script lang="ts">
   import { Button } from '@prusa/connect-ui/primitives';
@@ -10,6 +11,7 @@
   import type { Direction, PairedCamera, Quality } from './api';
   import Choice from './choice.svelte';
   import { held } from './held';
+  import { cameraTurn } from './image-rotation';
 
   let {
     paired,
@@ -72,12 +74,17 @@
       place: 'col-start-2 row-start-3',
     },
   ];
+  const rotation = $derived(store.rotation(paired.name));
+  // A button shows when the camera can make the turn it sends, which on a
+  // picture turned by a quarter is the other axis.
   const turns = $derived(
-    pad.filter(({ direction }) =>
-      direction === 'left' || direction === 'right'
+    pad.filter(({ direction }) => {
+      const sent = cameraTurn(direction, rotation);
+
+      return sent === 'left' || sent === 'right'
         ? has('RotationZ')
-        : has('RotationX'),
-    ),
+        : has('RotationX');
+    }),
   );
   let requested = $state<Direction | undefined>();
   let announcement = $state('');
@@ -86,7 +93,10 @@
     requested = direction;
     announcement = '';
     const accepted = await store.control(paired.name, {
-      move: { direction, angle: Number(step) },
+      move: {
+        direction: cameraTurn(direction, rotation),
+        angle: Number(step),
+      },
     });
     if (accepted) announcement = t('buddy3d.moveRequested');
     requested = undefined;

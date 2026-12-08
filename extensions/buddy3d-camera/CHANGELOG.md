@@ -4,6 +4,12 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.11.0 - 2026-12-10
+
+### Added
+
+- **Turn the picture by 90°** is the button with a round arrow over a camera's picture, beside the movement controls. Each press turns the picture a quarter further clockwise, and the fourth press turns it back. The core keeps the turn as the camera's own setting and turns the picture and the live view, so the button takes a person who may change the camera. The turn pad then turns the camera the way the picture shows, so Turn up moves the picture up. This release needs server 0.1.0-beta.4 or later.
+
 ## 0.10.5 - 2026-12-09
 
 ### Changed

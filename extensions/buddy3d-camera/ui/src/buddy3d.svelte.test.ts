@@ -11,9 +11,21 @@ const routes = vi.hoisted(() => ({
 // The core's camera declarations: the cameras it still has.
 const declared = vi.hoisted(() => ({
   loaded: false,
+  rotate: vi.fn<(camera: string, rotation: number) => Promise<boolean>>(),
   items: [] as { name: string; type: string; printer: string }[],
 }));
+// The core's camera listing: how far it turns each picture.
+const listed = vi.hoisted(() => ({
+  items: [] as { name: string; rotation?: number }[],
+  load: vi.fn(),
+}));
 vi.mock('@prusa/connect-ui/data', () => ({
+  createCameras: () => ({
+    get items() {
+      return listed.items;
+    },
+    load: listed.load,
+  }),
   CameraSettings: class {
     get loaded() {
       return declared.loaded;
@@ -24,6 +36,12 @@ vi.mock('@prusa/connect-ui/data', () => ({
     load() {
       declared.loaded = true;
       return Promise.resolve();
+    }
+    rotate(camera: string, rotation: number) {
+      return declared.rotate(camera, rotation);
+    }
+    get error() {
+      return undefined;
     }
   },
   printerOf: (item: { printer: string }) => item.printer,
@@ -40,6 +58,7 @@ const store = () =>
   new Buddy3d({
     client: {},
     signal: new AbortController().signal,
+    t: (key: string) => key,
   } as unknown as ModuleHost);
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -53,12 +72,36 @@ beforeEach(() => {
   vi.resetAllMocks();
   declared.loaded = false;
   declared.items = [];
+  listed.items = [];
   routes.readStatus.mockResolvedValue({ ready: true, listening: true });
   routes.controlCamera.mockResolvedValue(undefined);
   routes.listCameras.mockResolvedValue(cameras(false));
 });
 
 describe('Buddy3D store reads', () => {
+  it('reads how far the core turns a picture, and none for a camera it does not list', () => {
+    listed.items = [{ name: 'camera', rotation: 90 }, { name: 'plain' }];
+    const buddy = store();
+
+    expect(buddy.rotation('camera')).toBe(90);
+    expect(buddy.rotation('plain')).toBe(0);
+    expect(buddy.rotation('other')).toBe(0);
+  });
+
+  it('turns a picture a quarter further through the core, round to none', async () => {
+    listed.items = [{ name: 'camera', rotation: 270 }];
+    declared.rotate.mockResolvedValue(true);
+    const buddy = store();
+
+    expect(await buddy.turnPicture('camera')).toBe(true);
+    expect(declared.rotate).toHaveBeenCalledWith('camera', 0);
+
+    declared.rotate.mockResolvedValue(false);
+    expect(await buddy.turnPicture('camera')).toBe(false);
+    expect(buddy.problemFor).toBe('camera');
+    expect(buddy.problem).toBe('buddy3d.notTurned');
+  });
+
   it('reads the timelapse start the module recorded', async () => {
     routes.listCameras.mockResolvedValue({
       items: [
