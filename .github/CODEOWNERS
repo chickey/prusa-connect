@@ -1,6 +1,7 @@
 # The first-party extensions are maintained by Prusa Research. A change under
-# extensions/ waits for a review from the maintainers. See extensions/README.md.
-/extensions/ @prusa3d/connect-maintainers
+# extensions/ waits for a review from the maintainers or the Connect developers.
+# See extensions/README.md.
+/extensions/ @prusa3d/connect-maintainers @prusa3d/connect-devs
 
 # The workflows, the release scripts they call and the upgrade signer hold the
 # release credentials or decide what a release ships. A change to any of them
