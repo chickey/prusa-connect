@@ -21,13 +21,11 @@ func connectorEndpointExamples() map[string]operationExample {
 // workshop network, switched on, with one dialect option.
 func exampleConnectorEndpoint() ConnectorEndpoint {
 	return ConnectorEndpoint{
-		EndpointSpec: EndpointSpec{
-			Connector: "moonraker",
-			Address:   "192.168.1.42:7125",
-			Enabled:   true,
-			Options:   map[string]string{"api_key": "none"},
-		},
-		Name:    exampleEndpointName,
-		Version: "v7",
+		Connector: "moonraker",
+		Address:   "192.168.1.42:7125",
+		Enabled:   true,
+		Options:   map[string]string{"api_key": "none"},
+		Name:      exampleEndpointName,
+		Version:   "v7",
 	}
 }

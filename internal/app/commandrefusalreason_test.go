@@ -85,12 +85,10 @@ func arriveAnswering(t *testing.T, plane *devices, serial, reason string, failed
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &refusingSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		reason: reason,
-		failed: failed,
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		reason:   reason,
+		failed:   failed,
 	}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

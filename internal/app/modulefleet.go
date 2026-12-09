@@ -147,7 +147,7 @@ func (f moduleFleet) List(ctx context.Context, params deviceapi.ListParams) (dev
 	}
 
 	page, err := f.fleet.List(ctx, who, httpapi.DeviceQuery{
-		Page:   httpapi.Page{Limit: limit, Offset: params.Offset},
+		Limit: limit, Offset: params.Offset,
 		Tags:   params.Tags,
 		Labels: params.Labels,
 	})

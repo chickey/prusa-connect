@@ -160,14 +160,12 @@ func arriveHeld(t *testing.T, plane *devices, serial string, verbs connectorapi.
 	host := plane.Arrivals("test", verbs, capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &heldSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		release: make(chan struct{}),
-		calls:   make(chan struct{}, 1),
-		answer:  connectorapi.Result{OK: true},
-		verbs:   verbs,
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		release:  make(chan struct{}),
+		calls:    make(chan struct{}, 1),
+		answer:   connectorapi.Result{OK: true},
+		verbs:    verbs,
 	}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

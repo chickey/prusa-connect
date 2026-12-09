@@ -633,8 +633,8 @@ func underTestdata(where string) bool {
 }
 
 func path2Dir(where string) string {
-	if i := strings.LastIndex(where, "/"); i >= 0 {
-		return where[:i]
+	if before, _, ok := strings.CutLast(where, "/"); ok {
+		return before
 	}
 
 	return "."

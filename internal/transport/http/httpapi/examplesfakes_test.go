@@ -583,11 +583,9 @@ type exampleCredentials struct {
 
 func (c exampleCredentials) Issue(context.Context, NewCredential) (IssuedCredential, error) {
 	return IssuedCredential{
-		APICredential: APICredential{
-			ID: c.minted.ID, Name: c.minted.Name, Subject: c.minted.Subject,
-			Scopes: c.minted.Scopes, Origin: c.minted.Origin,
-			CreatedAt: c.minted.CreatedAt, ExpiresAt: c.minted.ExpiresAt,
-		},
+		ID: c.minted.ID, Name: c.minted.Name, Subject: c.minted.Subject,
+		Scopes: c.minted.Scopes, Origin: c.minted.Origin,
+		CreatedAt: c.minted.CreatedAt, ExpiresAt: c.minted.ExpiresAt,
 		Token: c.minted.Token,
 	}, nil
 }
@@ -887,7 +885,7 @@ type exampleAppPairings struct {
 
 func (p exampleAppPairings) Request(context.Context, AppPairingRequest) (IssuedAppPairing, error) {
 	return IssuedAppPairing{
-		AppPairing: AppPairing{UserCode: p.issued.UserCode},
+		UserCode:   p.issued.UserCode,
 		DeviceCode: p.issued.DeviceCode,
 		Interval:   time.Duration(p.issued.Interval) * time.Second,
 		Lifetime:   time.Duration(p.issued.ExpiresIn) * time.Second,
@@ -902,11 +900,9 @@ func (exampleAppPairings) Decide(context.Context, AppPairingDecision) error { re
 
 func (p exampleAppPairings) Collect(context.Context, string) (IssuedCredential, error) {
 	return IssuedCredential{
-		APICredential: APICredential{
-			ID: p.collected.ID, Name: p.collected.Name, Subject: p.collected.Subject,
-			CreatedAt: p.collected.CreatedAt, ExpiresAt: p.collected.ExpiresAt,
-			Scopes: p.collected.Scopes, Origin: p.collected.Origin,
-		},
+		ID: p.collected.ID, Name: p.collected.Name, Subject: p.collected.Subject,
+		CreatedAt: p.collected.CreatedAt, ExpiresAt: p.collected.ExpiresAt,
+		Scopes: p.collected.Scopes, Origin: p.collected.Origin,
 		Token:       p.collected.Token,
 		AccessToken: p.collected.AccessToken,
 	}, nil

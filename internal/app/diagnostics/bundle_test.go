@@ -61,11 +61,9 @@ func leakySources() Sources {
 			{
 				Kind: "camera",
 				Name: "front",
-				ResourceSpec: httpapi.ResourceSpec{
-					Type: "rtsp",
-					Config: httpapi.ResourceConfig(`{"url":"rtsp://u:x@10.9.8.7/stream","password":"xxxxx",` +
-						`"api_key":"PLANTED-API-KEY","broker":"planted-broker.home.lan"}`),
-				},
+				Type: "rtsp",
+				Config: httpapi.ResourceConfig(`{"url":"rtsp://u:x@10.9.8.7/stream","password":"xxxxx",` +
+					`"api_key":"PLANTED-API-KEY","broker":"planted-broker.home.lan"}`),
 				Status: httpapi.ResourceStatus{
 					Conditions: []httpapi.ResourceCondition{{Message: "dial 10.9.8.7:554: refused"}},
 				},

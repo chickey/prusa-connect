@@ -232,7 +232,7 @@ func TestTheListingOrdersByTheFieldTheCallerNames(t *testing.T) {
 	// The order is applied before the page is cut, so the second page of a
 	// sorted fleet is the second row and not the second row of the unsorted one.
 	require.Equal(t, []string{"Zebra"},
-		names(t, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 1, Offset: 1}, Sort: sortByName}))
+		names(t, httpapi.DeviceQuery{Limit: 1, Offset: 1, Sort: sortByName}))
 }
 
 // TestAValueOutsideAClosedSetIsRefused is why the sets are closed. A caller who

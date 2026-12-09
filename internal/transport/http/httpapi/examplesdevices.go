@@ -422,12 +422,10 @@ func exampleCapabilities() []string {
 // exampleResource is the storage instance a fresh install declares.
 func exampleResource() ResourceInstance {
 	return ResourceInstance{
-		ResourceSpec: ResourceSpec{
-			Type:     "local",
-			Enabled:  true,
-			Required: true,
-			Config:   ResourceConfig(`{"root":"/var/lib/prusa-connect/files"}`),
-		},
+		Type:       "local",
+		Enabled:    true,
+		Required:   true,
+		Config:     ResourceConfig(`{"root":"/var/lib/prusa-connect/files"}`),
 		Kind:       exampleResourceKind,
 		Name:       exampleResourceName,
 		UID:        "01K3Q7X8N4B2VJ5R0YH6M9CDEF",
@@ -455,20 +453,18 @@ func exampleResource() ResourceInstance {
 // as well as the instance without one (ADR-20260911-4p6 rule 32).
 func exampleAssetResource() ResourceInstance {
 	return ResourceInstance{
-		ResourceSpec: ResourceSpec{
-			Type:                "com.github.aux.acme.planner/spools",
-			Enabled:             true,
-			Config:              ResourceConfig(`{}`),
-			HiddenContributions: []string{"device_card/spools"},
-		},
-		Kind:       "asset",
-		Name:       "spools",
-		UID:        "01K3Q7X8N4B2VJ5R0YH6M9CDEG",
-		Runtime:    "asset",
-		Namespace:  exampleNamespace,
-		Source:     "overlay",
-		Version:    "v7",
-		Generation: 1,
+		Type:                "com.github.aux.acme.planner/spools",
+		Enabled:             true,
+		Config:              ResourceConfig(`{}`),
+		HiddenContributions: []string{"device_card/spools"},
+		Kind:                "asset",
+		Name:                "spools",
+		UID:                 "01K3Q7X8N4B2VJ5R0YH6M9CDEG",
+		Runtime:             "asset",
+		Namespace:           exampleNamespace,
+		Source:              "overlay",
+		Version:             "v7",
+		Generation:          1,
 		Module: &ResourceModule{
 			Version: "1.4.0",
 			Summary: "Counts what each print used and warns before a spool runs out.",
@@ -501,11 +497,9 @@ func exampleAssetResource() ResourceInstance {
 // exampleGCodePreset is a maintenance macro an operator stored.
 func exampleGCodePreset() GCodePreset {
 	return GCodePreset{
-		GCodePresetSpec: GCodePresetSpec{
-			Summary: "Warm the nozzle and the bed for PLA, then home.",
-			Models:  []string{"CoreOne", "MK4S"},
-			Steps:   []string{"M104 S215", "M140 S60", "G28"},
-		},
+		Summary: "Warm the nozzle and the bed for PLA, then home.",
+		Models:  []string{"CoreOne", "MK4S"},
+		Steps:   []string{"M104 S215", "M140 S60", "G28"},
 		Name:    examplePresetName,
 		Version: "v7",
 	}

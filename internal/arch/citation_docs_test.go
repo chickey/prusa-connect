@@ -1589,8 +1589,8 @@ func importIdentifier(spec *ast.ImportSpec) string {
 		return ""
 	}
 
-	if cut := strings.LastIndex(path, "/"); cut >= 0 {
-		return path[cut+1:]
+	if _, after, ok := strings.CutLast(path, "/"); ok {
+		return after
 	}
 
 	return path

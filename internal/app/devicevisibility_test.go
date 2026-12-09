@@ -75,7 +75,7 @@ func TestAPrincipalSeesOnlyThePrintersTheyWereGranted(t *testing.T) {
 
 	// A page past the end of what this caller may see is empty and still counts
 	// only their own. Paging is the other way a filtered listing leaks.
-	beyond, err := plane.List(t.Context(), watcher, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 10, Offset: 10}})
+	beyond, err := plane.List(t.Context(), watcher, httpapi.DeviceQuery{Limit: 10, Offset: 10})
 	require.NoError(t, err)
 	require.Empty(t, beyond.Items)
 	require.Equal(t, 1, beyond.Total, "an empty page reported a total from somebody else's fleet")
@@ -171,7 +171,7 @@ func TestTheFleetListWalksPastOneScanWindow(t *testing.T) {
 
 	for offset := 0; offset < fleet; offset += pageSize {
 		page, err := plane.List(t.Context(), fleetOwner,
-			httpapi.DeviceQuery{Page: httpapi.Page{Limit: pageSize, Offset: offset}})
+			httpapi.DeviceQuery{Limit: pageSize, Offset: offset})
 		require.NoError(t, err)
 		require.Equal(t, fleet, page.Total, "the total is not the fleet the caller may see")
 

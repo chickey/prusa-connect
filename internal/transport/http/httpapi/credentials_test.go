@@ -76,11 +76,9 @@ func (c *fakeCredentials) Issue(_ context.Context, spec NewCredential) (IssuedCr
 	c.issued = append(c.issued, spec)
 
 	return IssuedCredential{
-		APICredential: APICredential{
-			ID: "n3wCr3d3nt1al0000000ab", Name: spec.Name, Subject: spec.Subject,
-			CreatedAt: exampleTime, ExpiresAt: exampleTime.Add(credentialExampleLife),
-			Scopes: spec.Scopes, Origin: spec.Origin,
-		},
+		ID: "n3wCr3d3nt1al0000000ab", Name: spec.Name, Subject: spec.Subject,
+		CreatedAt: exampleTime, ExpiresAt: exampleTime.Add(credentialExampleLife),
+		Scopes: spec.Scopes, Origin: spec.Origin,
 		Token: fakeToken,
 	}, nil
 }

@@ -194,11 +194,11 @@ func TestNamingAnUnobservableOriginRefusesTheWholeRead(t *testing.T) {
 			t.Parallel()
 
 			_, err := reader.Facts(t.Context(), alice.String(),
-				httpapi.HistoryFactQuery{HistoryWindow: httpapi.HistoryWindow{Origins: asked}})
+				httpapi.HistoryFactQuery{Origins: asked})
 			requireAccessDenied(t, err)
 
 			_, err = reader.Samples(t.Context(), alice.String(),
-				httpapi.HistorySampleQuery{HistoryWindow: httpapi.HistoryWindow{Origins: asked}})
+				httpapi.HistorySampleQuery{Origins: asked})
 			requireAccessDenied(t, err)
 		})
 	}

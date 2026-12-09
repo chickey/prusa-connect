@@ -738,11 +738,9 @@ func seededStore() *fakeResourceStore {
 	}
 
 	store.instances["storage/local"] = ResourceInstance{
-		ResourceSpec: ResourceSpec{
-			Type:    "local",
-			Enabled: true,
-			Config:  ResourceConfig(`{"root":"/var/lib/prusa"}`),
-		},
+		Type:       "local",
+		Enabled:    true,
+		Config:     ResourceConfig(`{"root":"/var/lib/prusa"}`),
 		Kind:       "storage",
 		Name:       "local",
 		UID:        "01J0STORAGELOCAL",
@@ -771,13 +769,13 @@ func seededStore() *fakeResourceStore {
 // reports and refuses to write.
 func (s *fakeResourceStore) declareInFile(kind, name string) {
 	s.instances[kind+"/"+name] = ResourceInstance{
-		ResourceSpec: ResourceSpec{Type: "local", Enabled: true},
-		Kind:         kind,
-		Name:         name,
-		UID:          "01J0HANDWRITTEN",
-		Source:       "file",
-		Version:      s.version,
-		Generation:   1,
+		Type: "local", Enabled: true,
+		Kind:       kind,
+		Name:       name,
+		UID:        "01J0HANDWRITTEN",
+		Source:     "file",
+		Version:    s.version,
+		Generation: 1,
 	}
 }
 

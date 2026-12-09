@@ -438,14 +438,12 @@ func validEndpoint(name string, desired httpapi.EndpointSpec) (Endpoint, error) 
 // the read or the write that produced it.
 func (e Endpoint) project(version string) httpapi.ConnectorEndpoint {
 	return httpapi.ConnectorEndpoint{
-		EndpointSpec: httpapi.EndpointSpec{
-			Connector: e.Connector,
-			Address:   e.Address,
-			Enabled:   e.Enabled,
-			Options:   copyOptions(e.Options),
-		},
-		Name:    e.Name,
-		Version: version,
+		Connector: e.Connector,
+		Address:   e.Address,
+		Enabled:   e.Enabled,
+		Options:   copyOptions(e.Options),
+		Name:      e.Name,
+		Version:   version,
 	}
 }
 

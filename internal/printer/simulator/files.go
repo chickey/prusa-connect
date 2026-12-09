@@ -493,8 +493,8 @@ func normalisePath(path string) string {
 }
 
 func baseName(path string) string {
-	if index := strings.LastIndex(path, "/"); index >= 0 {
-		return path[index+1:]
+	if _, after, ok := strings.CutLast(path, "/"); ok {
+		return after
 	}
 
 	return path

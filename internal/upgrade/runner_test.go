@@ -55,10 +55,8 @@ func TestRunnerActivatesBundledExtensionsAfterBackup(t *testing.T) {
 	writeRunnerFile(t, extensionPath, "extension", 0o600)
 	extensionDigest := sha256.Sum256([]byte("extension"))
 	journal.Extensions = []StagedExtension{{
-		BundleExtension: BundleExtension{
-			Module: "example.test/spools", Size: int64(len("extension")),
-			SHA256: hex.EncodeToString(extensionDigest[:]),
-		},
+		Module: "example.test/spools", Size: int64(len("extension")),
+		SHA256:     hex.EncodeToString(extensionDigest[:]),
 		StagedPath: extensionPath,
 	}}
 	if err = fixture.store.Save(journal); err != nil {
@@ -326,10 +324,8 @@ func TestRunnerRejectsAStagedExtensionChangedAfterVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal.Extensions = []StagedExtension{{
-		BundleExtension: BundleExtension{
-			Module: "example.test/spools", Size: int64(len("signed")),
-			SHA256: hex.EncodeToString(digest[:]),
-		},
+		Module: "example.test/spools", Size: int64(len("signed")),
+		SHA256:     hex.EncodeToString(digest[:]),
 		StagedPath: extension,
 	}}
 	if err = fixture.store.Save(journal); err != nil {

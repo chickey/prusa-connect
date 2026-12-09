@@ -520,12 +520,10 @@ func findPreset(presets []overlayPreset, name string) (overlayPreset, bool) {
 // project renders one stored preset as the API returns it.
 func (p overlayPreset) project(version string) httpapi.GCodePreset {
 	return httpapi.GCodePreset{
-		GCodePresetSpec: httpapi.GCodePresetSpec{
-			Summary: p.Summary,
-			Models:  slices.Clone(p.Models),
-			Steps:   slices.Clone(p.Steps),
-			Force:   p.Force,
-		},
+		Summary: p.Summary,
+		Models:  slices.Clone(p.Models),
+		Steps:   slices.Clone(p.Steps),
+		Force:   p.Force,
 		Name:    p.Name,
 		Version: version,
 	}

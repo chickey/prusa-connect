@@ -589,7 +589,7 @@ func TestTheFleetListingCarriesThePageTheCallerAskedFor(t *testing.T) {
 	listed := call(t, handler, http.MethodGet, devicesPath+"?limit=25&offset=75", "")
 	require.Equal(t, http.StatusOK, listed.Code, listed.Body.String())
 
-	require.Equal(t, []DeviceQuery{{Page: Page{Limit: 25, Offset: 75}}}, fleet.queries,
+	require.Equal(t, []DeviceQuery{{Limit: 25, Offset: 75}}, fleet.queries,
 		"the page the caller asked for never reached the fleet")
 
 	var body DevicePage

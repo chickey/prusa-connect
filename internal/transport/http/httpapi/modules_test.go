@@ -678,7 +678,7 @@ func TestALargeBodyReachesAModuleThroughTheServer(t *testing.T) {
 			instance:  instance,
 			mount:     mount,
 			staged: []manifest.StagedRoute{
-				{Route: manifest.Route{Method: http.MethodPut, Path: "/files/{name}"}, MaxMiB: 4},
+				{Method: http.MethodPut, Path: "/files/{name}", MaxMiB: 4},
 			},
 			handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				read, readErr := io.ReadAll(r.Body)
@@ -741,7 +741,7 @@ func TestABodyOverItsModuleLimitIsRefusedBeforeTheModuleRuns(t *testing.T) {
 				instance:  instance,
 				mount:     tc.mount,
 				staged: []manifest.StagedRoute{
-					{Route: manifest.Route{Method: http.MethodPut, Path: "/files/{name}"}, MaxMiB: 2},
+					{Method: http.MethodPut, Path: "/files/{name}", MaxMiB: 2},
 				},
 				handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					ran.Store(true)
@@ -778,7 +778,7 @@ func TestNoStagedRouteWidensACoreOperation(t *testing.T) {
 	for _, method := range []string{http.MethodPut, http.MethodPost, http.MethodPatch, http.MethodGet} {
 		for _, path := range []string{"/{a}", "/{a}/{b}"} {
 			plane.staged = append(plane.staged,
-				manifest.StagedRoute{Route: manifest.Route{Method: method, Path: path}, MaxMiB: 4096})
+				manifest.StagedRoute{Method: method, Path: path, MaxMiB: 4096})
 		}
 	}
 

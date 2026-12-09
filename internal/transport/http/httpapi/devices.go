@@ -1068,7 +1068,7 @@ func registerListDevices(api huma.API, fleet DeviceFleet) {
 		Errors: deviceErrors,
 	}, func(ctx context.Context, in *listDevicesInput) (*listDevicesOutput, error) {
 		page, err := fleet.List(ctx, principalFrom(ctx), DeviceQuery{
-			Page:       Page{Limit: in.Limit, Offset: in.Offset},
+			Limit: in.Limit, Offset: in.Offset,
 			WithIssues: in.WithIssues,
 			Tags:       in.Tag,
 			Labels:     in.Labels,

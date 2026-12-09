@@ -318,11 +318,9 @@ func testStagedExtension(t *testing.T, module, name, path string) upgrade.Staged
 	require.NoError(t, err)
 
 	return upgrade.StagedExtension{
-		BundleExtension: upgrade.BundleExtension{
-			Module: module, Name: name, Kind: "sink", Version: "1.1.0",
-			Path: filepath.ToSlash(filepath.Join("extensions", filepath.Base(path))),
-			Size: info.Size(), SHA256: digest,
-		},
+		Module: module, Name: name, Kind: "sink", Version: "1.1.0",
+		Path: filepath.ToSlash(filepath.Join("extensions", filepath.Base(path))),
+		Size: info.Size(), SHA256: digest,
 		StagedPath: path,
 	}
 }

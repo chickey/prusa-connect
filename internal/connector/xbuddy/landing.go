@@ -419,8 +419,8 @@ func splitDestination(path string) (directory, name string, addressable bool) {
 
 // baseName is the last segment of a path.
 func baseName(path string) string {
-	if index := strings.LastIndex(path, "/"); index >= 0 {
-		return path[index+1:]
+	if _, after, ok := strings.CutLast(path, "/"); ok {
+		return after
 	}
 
 	return path

@@ -72,11 +72,9 @@ func arriveBrowsing(t *testing.T, plane *devices, serial, reason string) string 
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &browsingSession{refusingSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		reason: reason,
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		reason:   reason,
 	}}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

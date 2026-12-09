@@ -297,13 +297,6 @@ linters:
         - prometheus.ExponentialBuckets.*
         - prometheus.LinearBuckets
 
-    modernize:
-      # Go 1.27 added these two and they report 86 findings in the tree.
-      # A follow-up pull request fixes them and drops this list.
-      disable:
-        - embedlit
-        - stringscut
-
     nakedret:
       # Make an issue if func has more lines of code than this setting, and it has naked returns.
       # Default: 30

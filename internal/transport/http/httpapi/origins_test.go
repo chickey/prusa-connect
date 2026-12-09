@@ -158,7 +158,7 @@ func TestAViewerMayNotChangeTheAllowedOrigins(t *testing.T) {
 	require.NoError(t, err)
 
 	origins := &fakeOrigins{}
-	grants := &orgRoleGrants{fakeGrantStore: fakeGrantStore{refuse: authz.Denied(authz.ActionAdminister, link)}}
+	grants := &orgRoleGrants{refuse: authz.Denied(authz.ActionAdminister, link)}
 	rec := putOrigins(originsHandler(t, grants, "user:viewer", origins), versionOf(nil),
 		`{"origins": ["https://printers.example"]}`)
 	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())

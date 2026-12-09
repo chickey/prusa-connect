@@ -227,8 +227,8 @@ func TestSomebodyOnTheAddressAGuesserIsUsingStillGetsIn(t *testing.T) {
 
 	recorder := &holdRecorder{}
 	accounts := &oneGoodAccount{
-		fakeAccounts: fakeAccounts{info: AuthInfo{Provider: "local", Credentials: true}},
-		username:     "colleague@example.com",
+		info:     AuthInfo{Provider: "local", Credentials: true},
+		username: "colleague@example.com",
 	}
 	guard := loginguard.New(loginguard.Options{
 		AccountFree: 1,
@@ -266,8 +266,8 @@ func TestTheOwnerOfAGuessedAccountStillGetsIn(t *testing.T) {
 
 	recorder := &holdRecorder{}
 	accounts := &oneGoodAccount{
-		fakeAccounts: fakeAccounts{info: AuthInfo{Provider: "local", Credentials: true}},
-		username:     "owner@example.com",
+		info:     AuthInfo{Provider: "local", Credentials: true},
+		username: "owner@example.com",
 	}
 	guard := loginguard.New(loginguard.Options{
 		AccountFree: 1,

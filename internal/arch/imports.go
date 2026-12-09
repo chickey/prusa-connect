@@ -30,8 +30,8 @@ func ImportableFrom(importPath, importer string) bool {
 // It takes the last element, so the innermost internal in a nested path is the
 // one that governs.
 func internalRoot(importPath string) (string, bool) {
-	if at := strings.LastIndex(importPath, "/internal/"); at >= 0 {
-		return importPath[:at], true
+	if before, _, ok := strings.CutLast(importPath, "/internal/"); ok {
+		return before, true
 	}
 
 	return strings.CutSuffix(importPath, "/internal")

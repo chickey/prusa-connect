@@ -267,11 +267,11 @@ func referenceServer(t *testing.T, who string, described bool) (*Server, *fakeMo
 
 	store := seededStore()
 	store.instances[instance.Path()] = ResourceInstance{
-		ResourceSpec: ResourceSpec{Type: "acme/planner", Enabled: true},
-		Kind:         instance.Kind().String(),
-		Name:         instance.ID(),
-		Namespace:    moduleNamespace,
-		Module:       &ResourceModule{Title: "Planner <beta>"},
+		Type: "acme/planner", Enabled: true,
+		Kind:      instance.Kind().String(),
+		Name:      instance.ID(),
+		Namespace: moduleNamespace,
+		Module:    &ResourceModule{Title: "Planner <beta>"},
 	}
 
 	access := &fakeModuleAccess{

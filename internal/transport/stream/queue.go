@@ -172,7 +172,7 @@ type eventQueue struct {
 }
 
 func newEventQueue(maxBytes int) eventQueue {
-	return eventQueue{lane: lane{maxBytes: maxBytes}, accepted: make(map[event.Origin]uint64)}
+	return eventQueue{maxBytes: maxBytes, accepted: make(map[event.Origin]uint64)}
 }
 
 // put appends unless the queue is over its bound, in which case everything
@@ -363,7 +363,7 @@ type seriesQueue struct {
 }
 
 func newSeriesQueue(maxBytes int) seriesQueue {
-	return seriesQueue{lane: lane{maxBytes: maxBytes}}
+	return seriesQueue{maxBytes: maxBytes}
 }
 
 // put appends. Nothing is superseded here, so a value leaves unread only when
