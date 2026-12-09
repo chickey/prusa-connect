@@ -3193,7 +3193,7 @@
   "error.core.auth/LOGIN_LIMITED": "Z této adresy čeká příliš mnoho pokusů o přihlášení",
   "error.core.auth/LOGIN_LIMITED.action": "Počkej dobu, kterou udává Retry-After v sekundách, a přihlas se znovu. Pokusy z jedné adresy se kontrolují jeden po druhém.",
   "error.core.auth/LOGIN_REFUSED": "Uživatelské jméno nebo heslo je špatně",
-  "error.core.auth/LOGIN_REFUSED.action": "Zadej uživatelské jméno a heslo znovu. Účtu, jehož heslo nikdo nemá, nastaví nové heslo správce.",
+  "error.core.auth/LOGIN_REFUSED.action": "Zadej uživatelské jméno a heslo znovu. Pokud heslo neznáš, požádej správce, aby ti nastavil nové.",
   "error.core.auth/MISSING_EPOCH": "Chybí řádek s epochou oprávnění",
   "error.core.auth/MISSING_EPOCH.action": "S tím nic neuděláš. Při hlášení uveď ID stopy.",
   "error.core.auth/PAGE_SESSION_LIMITED": "Tato aplikace otevřela z této adresy příliš mnoho relací stránky",

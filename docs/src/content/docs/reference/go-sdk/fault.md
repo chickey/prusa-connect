@@ -158,8 +158,8 @@ AuthTokenInvalid refuses a token this server did not issue, or one that has been
 ```go
 var AuthLoginRefused = Register(DomainAuth(), "LOGIN_REFUSED", statusUnauthorized, Document(
     "The username or password is wrong",
-    "Type the username and the password again. An administrator sets a new password "+
-        "for an account whose password nobody has.",
+    "Type the username and the password again. If you forgot the password, ask an "+
+        "administrator to set a new one.",
     RetryNever,
     RedactDetail,
 ))

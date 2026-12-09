@@ -428,7 +428,7 @@
       "code": "core.auth/LOGIN_REFUSED",
       "status": 401,
       "summary": "The username or password is wrong",
-      "action": "Type the username and the password again. An administrator sets a new password for an account whose password nobody has.",
+      "action": "Type the username and the password again. If you forgot the password, ask an administrator to set a new one.",
       "retryable": false,
       "redacted": true,
       "params": []
