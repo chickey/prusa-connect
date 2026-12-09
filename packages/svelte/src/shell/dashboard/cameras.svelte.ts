@@ -1,4 +1,4 @@
-// The cameras a tile shows a still frame of, read once for the page.
+// The cameras a tile shows a still frame of, shared by every tile on the page.
 //
 // The library's camera store reads every camera the person may see and moves
 // a counter on a timer, which gives each frame a new address. One store

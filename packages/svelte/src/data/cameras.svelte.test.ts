@@ -456,6 +456,28 @@ describe('Cameras', () => {
     expect(store.items).toEqual([]);
   });
 
+  it('keeps the cameras it read when a later read fails', async () => {
+    let fail = false;
+    const client: CamerasClient = {
+      watchCamera: () => Promise.resolve('v=0'),
+      getCameraSnapshot: () =>
+        Promise.resolve(new Response(null, { status: 204 })),
+      listCameras: () =>
+        fail
+          ? Promise.reject(new Error('network down'))
+          : Promise.resolve({ items: [cameraOf('cam', 'printer-1')] }),
+      transport: stubUrlBuilder(),
+    };
+    const store = createCameras(client, 'printer-1');
+
+    await store.load();
+    fail = true;
+    await store.load();
+
+    expect(store.error).toBeDefined();
+    expect(store.items.map((camera) => camera.name)).toEqual(['cam']);
+  });
+
   it('waits the fallback when no camera declares an interval', async () => {
     const { client } = stubClient([cameraOf('front', 'printer-1')]);
     const store = createCameras(client, 'printer-1', { refreshMs: 3000 });
