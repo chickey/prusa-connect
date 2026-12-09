@@ -1037,6 +1037,14 @@ func (c Cursor) IsZero() bool
 
 IsZero reports whether the cursor names no stream, as a reader connecting for the first time sends.
 
+#### `Cursor.MarshalJSON` {#event-cursor-marshaljson}
+
+```go
+func (c Cursor) MarshalJSON() ([]byte, error)
+```
+
+MarshalJSON writes the object form. encoding/json in Go 1.27 renders a type with AppendText as a JSON string, which would change the cursor on the wire.
+
 #### `Cursor.Places` {#event-cursor-places}
 
 ```go
