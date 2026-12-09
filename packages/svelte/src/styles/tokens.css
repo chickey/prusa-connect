@@ -1245,6 +1245,15 @@ body {
   gap: var(--spacing-section-inline);
 }
 
+/* Clips a box's painting and its hit area to its own border box. A linked
+   table row carries it, so the row's stretched link ends at the row even in
+   a browser that does not position anything against a `<tr>`. The bottom
+   edge sits one pixel out, so a collapsed bottom border does not cut a
+   row's inset focus ring. */
+@utility clip-to-box {
+  clip-path: inset(0 0 -1px);
+}
+
 :root {
   --file-upload-pane-width: calc(331px + var(--spacing-panel-padding));
   /* The swatch of a colour filter that stands for every colour. */

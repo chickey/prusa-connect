@@ -31,9 +31,13 @@
  * where they tie with the app shell's own `z-10` header and, being later in
  * the document, paint over it. A row's key glyph and delete button showed
  * through the header as the list scrolled under it.
+ *
+ * `clip-to-box` keeps the overlay inside the row where an engine does not
+ * position against a `<tr>`, as WebKit did not before 2026 (WebKit bug
+ * 240961). Without it every row's overlay covers the whole table.
  */
 export const LINKED_ROW =
-  'relative isolate cursor-pointer with-link-focus:bg-accent with-link-focus:ring-2 with-link-focus:ring-inset with-link-focus:ring-ring with-button-focus:bg-accent';
+  'relative isolate clip-to-box cursor-pointer with-link-focus:bg-accent with-link-focus:ring-2 with-link-focus:ring-inset with-link-focus:ring-ring with-button-focus:bg-accent';
 
 /**
  * On the row's primary link or button: stretches its hit area over the whole
