@@ -61,10 +61,24 @@
 
   const rows = $derived(toolRowsOf(tools));
   const heads = $derived(rows.filter((row) => !row.slot).length);
+
+  // What each head reads now. The record in `tools` is what the page read
+  // when it opened, and the stream moves on from it, so a head the stream
+  // reports takes its temperature and whether it is picked from there, the
+  // way the nozzle chip of the header does. Without a live source the rows
+  // read the record.
+  const readings = $derived(
+    live === undefined ? [] : toolsOf(live.telemetry, live.device),
+  );
+  const readingOf = (id: string) =>
+    readings.find((head) => head.index === Number(id));
+  const pickedOf = (id: string, tool: Tool | null): boolean =>
+    readingOf(id)?.active ?? tool?.active === true;
+
   // Every head reads as not picked until the printer's first telemetry frame
   // says which one is, so a head is parked only once some head is picked.
   const anyPicked = $derived(
-    rows.some((row) => !row.slot && row.tool?.active === true),
+    rows.some((row) => !row.slot && pickedOf(row.id, row.tool)),
   );
 
   // The nozzle chip of the header sets the same heads under the same rules: a
@@ -84,7 +98,6 @@
       busy: commands.sending === true,
       onCommand: commands.onCommand,
       perTool: declaresArgument(device, VERBS.nozzle, 'tool'),
-      readings: toolsOf(telemetry, device),
     };
   });
 
@@ -101,10 +114,11 @@
   // in its dock, and says so rather than waiting for one. Before the first
   // telemetry frame no head is picked, and each one has no reading yet. So
   // does every head of a toolchanger with all of them docked.
-  const temperatureText = (tool: Tool): string => {
-    if (tool.nozzle_temp !== undefined)
-      return formatUnit(tool.nozzle_temp, '°C', { maximumFractionDigits: 0 });
-    if (!tool.active && heads > 1 && anyPicked)
+  const temperatureText = (id: string, tool: Tool): string => {
+    const temperature = readingOf(id)?.temperature ?? tool.nozzle_temp;
+    if (temperature !== undefined)
+      return formatUnit(temperature, '°C', { maximumFractionDigits: 0 });
+    if (!pickedOf(id, tool) && heads > 1 && anyPicked)
       return t('printerDetailInfo.tools.parked');
 
     return t('printerDetailInfo.tools.unknown');
@@ -289,11 +303,9 @@
                   >
                   <TableCell>
                     <span class="inline-flex items-center gap-1">
-                      {temperatureText(row.tool)}
+                      {temperatureText(row.id, row.tool)}
                       {#if settable && (settable.perTool || heads === 1)}
-                        {@const reading = settable.readings.find(
-                          (head) => head.index === Number(row.id),
-                        )}
+                        {@const reading = readingOf(row.id)}
                         <NozzleEditor
                           resolve={settable.resolve}
                           busy={settable.busy}
