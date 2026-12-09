@@ -92,19 +92,43 @@ func removeSidecar(root *os.Root, target string) {
 	_ = root.RemoveAll(mirrorOf(target))
 }
 
-// moveSidecar moves an object's digest to its new name. A failure is ignored:
-// the rename of the object already succeeded.
-func moveSidecar(root *os.Root, source, destination string) {
-	move(root, sidecarOf(source), sidecarOf(destination))
-	move(root, mirrorOf(source), mirrorOf(destination))
-}
+// moveSidecar follows an object to its new name, for the same reason and with
+// the same tolerance as removeSidecar: a digest that does not arrive costs a
+// later Stat its SHA256, and refusing a move that already happened would leave
+// the caller with an error for an operation that succeeded.
+//
+// A file takes only its digest and a directory only its mirrored subtree. The
+// mirror of "x.gcode.sha256" is the digest of "x.gcode", so a file moved to
+// that name and clearing a mirror would delete a sibling's digest.
+func moveSidecar(root *os.Root, source, destination string, dir bool) {
+	if dir {
+		move(root, mirrorOf(source), mirrorOf(destination))
 
-func move(root *os.Root, from, to string) {
-	if _, err := root.Lstat(from); err != nil {
 		return
 	}
 
-	if err := root.MkdirAll(filepath.Dir(to), dirMode); err != nil {
+	move(root, sidecarOf(source), sidecarOf(destination))
+}
+
+// move puts the bookkeeping at from under to. A source with none still clears
+// to, because the object there was just replaced and its digest is of other
+// bytes. On a disk that ignores case, from and to can be one file, which a
+// remove before the rename would delete.
+func move(root *os.Root, from, to string) {
+	source, err := root.Lstat(from)
+	if err != nil {
+		_ = root.RemoveAll(to)
+
+		return
+	}
+
+	if target, statErr := root.Lstat(to); statErr == nil && os.SameFile(source, target) {
+		_ = root.Rename(from, to)
+
+		return
+	}
+
+	if root.MkdirAll(filepath.Dir(to), dirMode) != nil {
 		return
 	}
 

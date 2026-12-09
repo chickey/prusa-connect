@@ -20,6 +20,17 @@
   }}
 />
 
+<!-- A file kept in the storage meets a file the storage already holds under that name. -->
+<Story
+  name="The Storage Already Holds The Name"
+  args={{
+    name: 'Bracket_Left_Reinforced_v4_FINAL.gcode',
+    inStorage: true,
+    onReplace: () => undefined,
+    onKeep: () => undefined,
+  }}
+/>
+
 <!-- The same, for a file dropped with Print now: replace it and print, or print the printer's file. -->
 <Story
   name="Replace And Print"

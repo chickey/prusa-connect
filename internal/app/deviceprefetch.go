@@ -8,19 +8,12 @@ package app
 
 import (
 	"context"
-	"path"
 	"slices"
-	"strings"
 
 	"github.com/prusa3d/prusa-connect/internal/kernel/lane"
+	"github.com/prusa3d/prusa-connect/internal/printfile"
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
-
-// printFileExtensions are the files a printer reads a picture out of. The web
-// app asks for a thumbnail of the same set.
-//
-//nolint:gochecknoglobals // a fixed set, read-only after init.
-var printFileExtensions = []string{".bgcode", ".gcode", ".gco", ".g"}
 
 // prefetch starts the thumbnail walk over one directory's files, in place of
 // any walk already running for this printer.
@@ -88,7 +81,7 @@ func printFiles(files []connectorapi.File) []connectorapi.File {
 
 	for _, file := range files {
 		if !file.Folder && file.Size > 0 &&
-			slices.Contains(printFileExtensions, strings.ToLower(path.Ext(file.Path))) {
+			printfile.IsPrintName(file.Path) {
 			out = append(out, file)
 		}
 	}

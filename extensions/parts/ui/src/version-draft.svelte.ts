@@ -203,7 +203,8 @@ export class VersionDraft {
   /**
    * Sends each file to the storage. A second file of a name this draft
    * already holds replaces the first, and the first is deleted, now or once
-   * it lands.
+   * it lands. Names are compared without case, because a storage on a disk
+   * that ignores case writes Hook.stl and hook.stl to one file.
    */
   add(files: readonly File[]): void {
     if (this.#phase !== 'open') return;
@@ -214,9 +215,11 @@ export class VersionDraft {
       const key = String(this.#counter);
       const path = this.#pathFor(name, key);
 
-      const replaced = this.#uploads.filter((row) => row.name === name);
+      const same = (row: Upload): boolean =>
+        row.name.toLowerCase() === name.toLowerCase();
+      const replaced = this.#uploads.filter(same);
       this.#uploads = [
-        ...this.#uploads.filter((row) => row.name !== name),
+        ...this.#uploads.filter((row) => !same(row)),
         { key, name, size: file.size, path, state: 'sending' },
       ];
       for (const row of replaced) void this.#letGo(row);
@@ -285,10 +288,10 @@ export class VersionDraft {
    */
   #pathFor(name: string, key: string): string {
     const first = `${this.#dir}/${this.#upload}/${name}`;
-    const path = this.#paths.has(first)
+    const path = this.#paths.has(first.toLowerCase())
       ? `${this.#dir}/${this.#upload}-${key}/${name}`
       : first;
-    this.#paths.add(path);
+    this.#paths.add(path.toLowerCase());
 
     return path;
   }

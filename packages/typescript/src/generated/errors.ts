@@ -161,8 +161,11 @@ export type ErrorCode =
   | "core.resource/UPGRADE_SERVER_LIMITED"
   | "core.storage/DELETE_INCOMPLETE"
   | "core.storage/EXTENSION_NOT_ALLOWED"
+  | "core.storage/FILE_NAME_TAKEN"
   | "core.storage/FILE_NOT_FOUND"
+  | "core.storage/FOLDER_NAME_TAKEN"
   | "core.storage/INVALID_PATH"
+  | "core.storage/NOT_A_PRINT_FILE"
   | "core.storage/NOT_FOUND"
   | "core.storage/NOT_READABLE"
   | "core.storage/NO_SPACE"
@@ -370,8 +373,11 @@ export const errorCodes: Readonly<Record<ErrorCode, ErrorCodeEntry>> = {
   "core.resource/UPGRADE_SERVER_LIMITED": { status: 429, retryable: true, params: ["retry_after_seconds"], summary: "The update server refused the request because this server asked too often", action: "Wait for the number of seconds in Retry-After, then ask again. The server keeps the release list for a few minutes, so reloading the page does not ask the update server again." },
   "core.storage/DELETE_INCOMPLETE": { status: 500, retryable: true, params: ["storage_id", "path"], summary: "Some of the entries in the delete request are still there", action: "List the directory and repeat the delete for what remains. The entries that were removed stay removed." },
   "core.storage/EXTENSION_NOT_ALLOWED": { status: 415, retryable: false, params: ["storage_id", "path", "extension"], summary: "The file extension is not one this storage accepts", action: "Upload a file with an allowed extension. The allow-list is per storage and is part of the server configuration." },
+  "core.storage/FILE_NAME_TAKEN": { status: 409, retryable: false, params: ["storage_id", "path"], summary: "A file of that name is already in the storage", action: "Ask the person whether to replace the file. If they agree, send the same request again with replace set to true. Otherwise use another name." },
   "core.storage/FILE_NOT_FOUND": { status: 404, retryable: false, params: ["storage_id", "path"], summary: "The storage holds no file of that name", action: "List the storage and send a name it reports. The name is relative to the storage root." },
+  "core.storage/FOLDER_NAME_TAKEN": { status: 409, retryable: false, params: ["storage_id", "path"], summary: "A folder holds that name, or a folder is moved onto a file", action: "Use another name. A folder is never replaced and never replaces a file, so sending the request again with replace set to true gets the same answer." },
   "core.storage/INVALID_PATH": { status: 400, retryable: false, params: ["storage_id", "path"], summary: "The request names a path this storage will not accept", action: "Send a path relative to the storage root, with no .. segment and no drive or leading separator." },
+  "core.storage/NOT_A_PRINT_FILE": { status: 400, retryable: false, params: ["storage_id", "path"], summary: "The file is not a print file", action: "Upload G-code or binary G-code. A file with a print extension must start like one: binary G-code, or text with a G-code comment or command in its first 4 KiB." },
   "core.storage/NOT_FOUND": { status: 404, retryable: false, params: ["storage_id"], summary: "No storage of that name is serving", action: "Read the names from the resource list. A storage that is declared but not ready is not usable yet, and its status says why." },
   "core.storage/NOT_READABLE": { status: 409, retryable: false, params: ["storage_id"], summary: "That storage cannot open a file for reading", action: "Use a storage whose type serves files. The types this build carries are listed at startup and in the extension reference." },
   "core.storage/NO_SPACE": { status: 507, retryable: false, params: ["storage_id", "path"], summary: "The storage ran out of space while writing the file", action: "Free space on this storage or upload to another one, then send the file again. Treat the target path as unusable until it is deleted." },

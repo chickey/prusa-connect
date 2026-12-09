@@ -770,6 +770,10 @@ func (d *devices) relay(
 		return httpapi.DeviceTransfer{}, err
 	}
 
+	if err = refuseNotPrintContent(ctx, upload, content); err != nil {
+		return httpapi.DeviceTransfer{}, err
+	}
+
 	// Only asked here. A replace deletes the printer's file below, once every
 	// check that can still refuse the send has passed.
 	replacing, at, err := d.destination(ctx, entry, id, upload, content, reuse)

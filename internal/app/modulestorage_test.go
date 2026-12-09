@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -355,7 +356,7 @@ func TestAPassingStorageFailureNeverReadsAsAnAbsentFile(t *testing.T) {
 // countingStorages is the storage plane with a tally of the two reads a module
 // makes of one file, so a test can say which one a chunked read took.
 type countingStorages struct {
-	httpapi.Storages
+	moduleStores
 
 	stats   atomic.Int64
 	extents atomic.Int64
@@ -366,7 +367,7 @@ func (c *countingStorages) Stat(
 ) (httpapi.StorageEntry, error) {
 	c.stats.Add(1)
 
-	return c.Storages.Stat(ctx, principal, storage, path)
+	return c.moduleStores.Stat(ctx, principal, storage, path)
 }
 
 func (c *countingStorages) FileExtent(
@@ -374,7 +375,7 @@ func (c *countingStorages) FileExtent(
 ) (httpapi.FileExtent, error) {
 	c.extents.Add(1)
 
-	return c.Storages.FileExtent(ctx, principal, storage, path)
+	return c.moduleStores.FileExtent(ctx, principal, storage, path)
 }
 
 // A module walking a file asks for its length on every piece and never for the
@@ -388,7 +389,7 @@ func TestAChunkedReadNeverAsksForTheFilesDescription(t *testing.T) {
 	require.NoError(t, graph.Write(t.Context(),
 		tuple(t, authz.TypeResourceKind, "storage", authz.RelViewer, readingModule)))
 
-	counted := &countingStorages{Storages: files.stores}
+	counted := &countingStorages{moduleStores: files.stores}
 	files.stores = counted
 
 	var offset int64
@@ -441,6 +442,24 @@ func TestAModuleWritesOnlyWhatItWasGranted(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(5), written.Size)
 	require.Equal(t, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", written.SHA256)
+}
+
+// A module's write replaces the file that is there and reads no content,
+// because the SDK contract says a write replaces and gives no other error.
+func TestAModuleWriteReplacesAndIsNotChecked(t *testing.T) {
+	t.Parallel()
+
+	files, graph := storageForModule(t, authz.ActionWriteStorage, authz.ActionReadStorage)
+	require.NoError(t, graph.Write(t.Context(),
+		tuple(t, authz.TypeResourceKind, "storage", authz.RelOperator, readingModule)))
+
+	_, err := files.Write(t.Context(),
+		storageapi.WriteParams{Storage: "bench", Path: "part.gcode", Size: int64(len(junk()))}, bytes.NewReader(junk()))
+	require.NoError(t, err)
+
+	chunk, err := files.Read(t.Context(), storageapi.ReadParams{Storage: "bench", Path: "part.gcode"})
+	require.NoError(t, err)
+	require.Equal(t, junk(), chunk.Data)
 }
 
 // A body that fails partway publishes nothing, so the file that was there

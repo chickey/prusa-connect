@@ -306,7 +306,9 @@ func registerSendFile(api huma.API, fleet DeviceFleet) {
 			"core.api.stream_timeout passes. A file the printer already holds at `path` is refused with " +
 			"core.printer/FILE_NAME_TAKEN, and the request sent again with `replace` true deletes it and " +
 			"sends this one. A path carrying a .. segment is refused here and never reaches the printer, " +
-			"on the source as well as on the destination. It takes operate on the printer, " +
+			"on the source as well as on the destination. A `path` named .gcode, .bgcode, .gco or .g " +
+			"whose source has no such name and does not start like G-code is refused with 400 " +
+			"core.storage/NOT_A_PRINT_FILE before the printer is asked anything. It takes operate on the printer, " +
 			"because it writes to the machine, and read_storage on the storage kind, because the " +
 			"source is a storage's contents.",
 		Tags:     []string{"devices"},

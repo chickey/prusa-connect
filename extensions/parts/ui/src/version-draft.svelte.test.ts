@@ -233,6 +233,24 @@ describe('VersionDraft', () => {
     expect(box.removed).toEqual([older]);
   });
 
+  it('takes a name that differs only in case, or in what a path cannot carry, as the same name', () => {
+    const box = storage();
+    const draft = new VersionDraft(box.files, PART);
+
+    draft.add([new File(['old'], 'Hook.stl')]);
+    draft.add([new File(['new'], 'hook.stl')]);
+    draft.add([
+      new File(['newer'], 'a/b.stl'),
+      new File(['newest'], 'a\\b.stl'),
+    ]);
+
+    const [hook, again, colon, mark] = box.uploaded;
+    expect(again).toMatch(/^parts\/5\/[a-z0-9]{10}-[0-9]+\/hook\.stl$/);
+    expect(again?.split('/')[2]).not.toBe(hook?.split('/')[2]);
+    expect(mark?.split('/')[2]).not.toBe(colon?.split('/')[2]);
+    expect(draft.uploads.map((row) => row.path)).toEqual([again, mark]);
+  });
+
   it('deletes the file a second one of the same name replaced, once it had landed', async () => {
     const box = storage();
     const draft = new VersionDraft(box.files, PART);

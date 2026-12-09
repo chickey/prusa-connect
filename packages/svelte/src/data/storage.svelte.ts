@@ -15,6 +15,8 @@ import {
   type ServerStorage,
   type StorageClient,
   type StorageEntry,
+  STORAGE_FILE_NAME_TAKEN,
+  STORAGE_FOLDER_NAME_TAKEN,
   thumbnailUrlOf,
   UPLOAD_TOO_LARGE,
   uploadObject,
@@ -28,14 +30,17 @@ export type TemporaryUpload =
 /**
  * One file on its way to a storage.
  *
- * `sent` counts the bytes the browser has sent so far.
+ * `sent` counts the bytes the browser has sent so far. `taken` is a name a
+ * file holds, which Replace sends again over; `folderTaken` is a name a folder
+ * holds, which nothing replaces.
  */
 export interface Upload {
   readonly storage: string;
   readonly path: string;
   readonly total: number;
   readonly sent: number;
-  readonly state: 'sending' | 'done' | 'failed' | 'cancelled';
+  readonly state:
+    'sending' | 'done' | 'failed' | 'cancelled' | 'taken' | 'folderTaken';
   readonly fault: DataFault | undefined;
 }
 
@@ -45,6 +50,8 @@ const keyOf = (storage: string, path: string): string => `${storage}/${path}`;
 export interface StorageMove {
   readonly from: string;
   readonly to: string;
+  /** Replaces a file already at `to`; without it a taken name is refused. */
+  readonly replace?: boolean;
 }
 
 /** What happened to one entry of a move. The fault is absent when it moved. */
@@ -102,10 +109,19 @@ export class Storage {
   // The read of each file in flight, by key. It is not reactive, because
   // nothing draws it.
   readonly #describing: Record<string, Promise<void> | undefined> = {};
+  // How many times each key was forgotten. A read records its answer only if
+  // the count is still the one it started with, so an answer about a file as
+  // it was never lands on the file as it is. Not reactive: nothing draws it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #generation = new Map<string, number>();
   // The way to stop each upload on its way, by key. It is not reactive,
   // because nothing draws it.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #sending = new Map<string, AbortController>();
+  // The file of each upload the core refused because its name is taken, by
+  // key, so Replace can send it again. Not reactive: nothing draws it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #takenBodies = new Map<string, Blob>();
   #flight: Promise<void> | undefined;
   #listing: AbortController | undefined;
   #reading: AbortController | undefined;
@@ -268,9 +284,12 @@ export class Storage {
     signal?: AbortSignal,
   ): Promise<void> {
     const resets = this.#resets;
+    const generation = this.#generation.get(key);
+    const current = (): boolean =>
+      resets === this.#resets && generation === this.#generation.get(key);
     try {
       const file = await readStorageEntry(this.#client, storage, path, signal);
-      if (resets !== this.#resets) return;
+      if (!current()) return;
       this.#record(key, {
         details: file.print,
         thumbnailUrl:
@@ -279,7 +298,7 @@ export class Storage {
             : thumbnailUrlOf(this.#client, storage, path),
       });
     } catch {
-      if (signal?.aborted !== true && resets === this.#resets) {
+      if (signal?.aborted !== true && current()) {
         this.#record(key, { details: undefined, thumbnailUrl: undefined });
       }
     }
@@ -310,6 +329,22 @@ export class Storage {
   leaveFile(): void {
     this.#reading?.abort();
     this.#reading = undefined;
+  }
+
+  // Drops what is known about each path and about everything under it, and
+  // makes the reads in flight for them unable to record. The server changed
+  // these files, so an answer about them from before is about another file.
+  #forget(storage: string, ...paths: string[]): void {
+    const keys = paths.map((path) => keyOf(storage, path));
+    const hit = (key: string): boolean =>
+      keys.some((gone) => key === gone || key.startsWith(`${gone}/`));
+
+    const kept = Object.entries(this.#described).filter(([key]) => !hit(key));
+    this.#described = Object.fromEntries(kept);
+    for (const key of [...Object.keys(this.#describing), ...keys]) {
+      if (hit(key))
+        this.#generation.set(key, (this.#generation.get(key) ?? 0) + 1);
+    }
   }
 
   #record(key: string, described: FileDescription): void {
@@ -394,6 +429,7 @@ export class Storage {
     storage: string,
     path: string,
     body: Blob,
+    replace = false,
   ): Promise<SavedObject | undefined> {
     const limit = this.#uploadLimit();
     if (limit !== undefined && body.size > limit) {
@@ -412,6 +448,7 @@ export class Storage {
     }
 
     const key = keyOf(storage, path);
+    this.#takenBodies.delete(key);
     const flight = new AbortController();
     this.#sending.get(key)?.abort();
     this.#sending.set(key, flight);
@@ -438,6 +475,17 @@ export class Storage {
     const current = (): boolean =>
       resets === this.#resets && this.#sending.get(key) === flight;
     try {
+      const holder = replace
+        ? undefined
+        : await this.#holder(storage, path, flight.signal);
+      if (!current()) return undefined;
+      if (holder !== undefined) {
+        this.#refuse(key, body, row(0, holder, undefined));
+
+        return undefined;
+      }
+      flight.signal.throwIfAborted();
+
       const saved = await uploadObject(
         this.#client,
         storage,
@@ -447,7 +495,9 @@ export class Storage {
           if (current()) this.#track(row(sent, 'sending', undefined));
         },
         flight.signal,
+        replace,
       );
+      this.#forget(storage, path);
       if (!current()) return saved;
       this.#track(row(saved.bytes, 'done', undefined));
       if (storage === this.#storage) await this.open(storage, this.#directory);
@@ -461,6 +511,16 @@ export class Storage {
         return undefined;
       }
       const fault = faultOf(thrown);
+      if (fault.code === STORAGE_FILE_NAME_TAKEN) {
+        this.#refuse(key, body, row(0, 'taken', fault));
+
+        return undefined;
+      }
+      if (fault.code === STORAGE_FOLDER_NAME_TAKEN) {
+        this.#refuse(key, body, row(0, 'folderTaken', fault));
+
+        return undefined;
+      }
       this.#track(row(0, 'failed', fault));
       this.#error = fault;
 
@@ -468,6 +528,45 @@ export class Storage {
     } finally {
       if (this.#sending.get(key) === flight) this.#sending.delete(key);
     }
+  }
+
+  // What a path holds before an upload sends its bytes, so a large file is
+  // not sent only to be refused. The folder on screen answers from its
+  // listing; any other folder is asked with a stat, which also reads the
+  // file's print details. Any failure reads as free: the core checks the
+  // name again when the bytes arrive, and that check is what decides.
+  async #holder(
+    storage: string,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<'taken' | 'folderTaken' | undefined> {
+    const folder = path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+    if (
+      storage === this.#storage &&
+      folder === this.#directory &&
+      this.#filesLoaded &&
+      !this.#filesLoading
+    ) {
+      const entry = this.#entries.find((row) => row.path === path);
+      if (entry === undefined) return undefined;
+
+      return entry.folder ? 'folderTaken' : 'taken';
+    }
+
+    try {
+      const entry = await readStorageEntry(this.#client, storage, path, signal);
+
+      return entry.folder ? 'folderTaken' : 'taken';
+    } catch {
+      return undefined;
+    }
+  }
+
+  // A row for an upload whose name is taken. Only a file's name keeps the
+  // body, because only a file is replaced.
+  #refuse(key: string, body: Blob, upload: Upload): void {
+    if (upload.state === 'taken') this.#takenBodies.set(key, body);
+    this.#track(upload);
   }
 
   /**
@@ -514,6 +613,7 @@ export class Storage {
     const resets = this.#resets;
     try {
       await deleteStorageEntry(this.#client, storage, path);
+      this.#forget(storage, path);
       if (resets !== this.#resets) return;
       this.#error = undefined;
       if (storage === this.#storage) await this.open(storage, this.#directory);
@@ -539,15 +639,15 @@ export class Storage {
     let fault: DataFault | undefined;
     for (let at = 0; at < paths.length; at += DELETE_BATCH) {
       if (resets !== this.#resets) return { kind: 'stopped' };
+      const batch = paths.slice(at, at + DELETE_BATCH);
       try {
-        await deleteStorageEntries(
-          this.#client,
-          storage,
-          paths.slice(at, at + DELETE_BATCH),
-        );
+        await deleteStorageEntries(this.#client, storage, batch);
       } catch (thrown) {
         fault ??= faultOf(thrown);
       }
+      // A refused batch may still have deleted some of its entries, and a
+      // description forgotten for a kept file is only read again.
+      this.#forget(storage, ...batch);
     }
 
     if (resets !== this.#resets) return { kind: 'stopped' };
@@ -576,9 +676,9 @@ export class Storage {
    * Moves entries inside one storage, one at a time, and then lists the
    * directory once. Moves sent at once would race each other's listings.
    *
-   * Each entry answers for itself. The first refusal stays in `error`, so a
-   * move that went through after it does not hide it. A reset stops the
-   * moves not yet sent.
+   * Each entry answers for itself. The first refusal, other than a taken
+   * name, stays in `error`, so a move that went through after it does not
+   * hide it. A reset stops the moves not yet sent.
    */
   async moveAll(
     storage: string,
@@ -591,7 +691,14 @@ export class Storage {
       // by the person before.
       if (resets !== this.#resets) return results;
       try {
-        await moveStorageEntry(this.#client, storage, move.from, move.to);
+        await moveStorageEntry(
+          this.#client,
+          storage,
+          move.from,
+          move.to,
+          move.replace,
+        );
+        this.#forget(storage, move.from, move.to);
         results.push({ from: move.from, fault: undefined });
       } catch (thrown) {
         results.push({ from: move.from, fault: faultOf(thrown) });
@@ -599,7 +706,11 @@ export class Storage {
     }
 
     if (resets !== this.#resets) return results;
-    this.#error = results.find((row) => row.fault !== undefined)?.fault;
+    // A taken name is a question for the person, not a fault of the page.
+    this.#error = results.find(
+      (row) =>
+        row.fault !== undefined && row.fault.code !== STORAGE_FILE_NAME_TAKEN,
+    )?.fault;
     if (storage === this.#storage) await this.open(storage, this.#directory);
 
     return results;
@@ -642,6 +753,21 @@ export class Storage {
     return contentUrlOf(this.#client, storage, path);
   }
 
+  /**
+   * Sends again the file of an upload whose name was taken, this time
+   * replacing what is there. Nothing happens for a row that is not taken.
+   */
+  replaceUpload(
+    storage: string,
+    path: string,
+  ): Promise<SavedObject | undefined> {
+    const body = this.#takenBodies.get(keyOf(storage, path));
+
+    return body === undefined
+      ? Promise.resolve(undefined)
+      : this.upload(storage, path, body, true);
+  }
+
   /** Where the picture inside one file is served from, for an `img` tag. */
   thumbnailUrl(storage: string, path: string): string {
     return thumbnailUrlOf(this.#client, storage, path);
@@ -650,6 +776,7 @@ export class Storage {
   /** Drops the finished uploads, so a sheet reopened is not showing old rows. */
   clearUploads(): void {
     this.#uploads = this.#uploads.filter((row) => row.state === 'sending');
+    this.#takenBodies.clear();
   }
 
   /** Stops one upload on its way. Its row says it was cancelled. */
@@ -706,6 +833,7 @@ export class Storage {
     }
     for (const flight of this.#sending.values()) flight.abort();
     this.#sending.clear();
+    this.#takenBodies.clear();
     this.#storages = [];
     this.#entries = [];
     this.#storage = '';

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -26,6 +27,11 @@ import (
 // heldLength is how long the file the stick below starts with is, and the
 // stored part.gcode too.
 const heldLength = 999
+
+// heldGCode is heldLength bytes of G-code.
+func heldGCode() []byte {
+	return []byte(strings.Repeat("G1 X1\n", heldLength/6+1))[:heldLength]
+}
 
 // stickSession is a printer whose stick holds usb/part.gcode, put there by
 // hand, and a folder named usb/dir.gcode. It answers a question about one path
@@ -224,8 +230,8 @@ func newStickRig(t *testing.T) stickRig {
 	t.Helper()
 
 	root := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(root, "part.gcode"), make([]byte, heldLength), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "other.gcode"), make([]byte, heldLength), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "part.gcode"), heldGCode(), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "other.gcode"), heldGCode(), 0o600))
 
 	graph := newGraph(t)
 	plane := planeReading(t, graph, stageOne(t, root))
@@ -571,8 +577,8 @@ func TestPrintingOverACopyThatIsNotThisFileAsks(t *testing.T) {
 			rig.sendOwnCopy(t)
 
 			stored := filepath.Join(rig.root, "part.gcode")
-			sliced := make([]byte, heldLength)
-			sliced[0] = 'G'
+			sliced := heldGCode()
+			sliced[1] = '0'
 			require.NoError(t, os.WriteFile(stored, sliced, 0o600))
 			later := time.Now().Add(time.Hour)
 			require.NoError(t, os.Chtimes(stored, later, later))
@@ -857,4 +863,42 @@ func TestAFailedCommandOfAnotherVerbIsNoFailedStart(t *testing.T) {
 		With(fault.StringParam("verb", connectorapi.VerbFileUpload.String()))
 
 	require.NoError(t, failedStart(failed, "usb/part.gcode"))
+}
+
+// A stored file sent to a printer under a print extension its stored name
+// does not have, and whose head is not G-code, is refused before the printer
+// is asked anything, by a send and by a print alike.
+func TestAStoredFileRenamedToAPrintOnTheWayIsNeverSent(t *testing.T) {
+	t.Parallel()
+
+	rig := newStickRig(t)
+	require.NoError(t, os.WriteFile(filepath.Join(rig.root, "junk.exe"), []byte("MZ\x90\x00\x03\x00"), 0o600))
+
+	_, err := rig.plane.Send(t.Context(), rig.owner, rig.id,
+		httpapi.DeviceUpload{Storage: "bench", Source: "junk.exe", Path: "usb/junk.gcode"})
+	require.Truef(t, fault.HasCode(err, fault.StorageNotAPrintFile.Code()),
+		"a send of a file that is not a print answered %v, want NOT_A_PRINT_FILE", err)
+
+	_, err = rig.plane.Print(t.Context(), rig.owner, rig.id,
+		httpapi.DevicePrint{Storage: "bench", Source: "junk.exe", Path: "usb/junk.gcode"})
+	require.Truef(t, fault.HasCode(err, fault.StorageNotAPrintFile.Code()),
+		"a print of a file that is not a print answered %v, want NOT_A_PRINT_FILE", err)
+
+	require.Empty(t, rig.session.sends(), "the printer was sent a file that is not a print")
+	require.Empty(t, rig.session.given(), "the printer was told to start a file that is not a print")
+}
+
+// A file stored under a print name is sent whatever its head: it was checked
+// on upload, or stored before uploads were checked, and such a file must keep
+// reaching the printer.
+func TestAStoredPrintFileIsSentWhateverItsHead(t *testing.T) {
+	t.Parallel()
+
+	rig := newStickRig(t)
+	require.NoError(t, os.WriteFile(filepath.Join(rig.root, "old.gcode"), []byte("no command on any line\n"), 0o600))
+
+	_, err := rig.plane.Send(t.Context(), rig.owner, rig.id,
+		httpapi.DeviceUpload{Storage: "bench", Source: "old.gcode", Path: "usb/old.gcode"})
+	require.NoError(t, err)
+	require.NotEmpty(t, rig.session.sends(), "a stored print file was not sent")
 }

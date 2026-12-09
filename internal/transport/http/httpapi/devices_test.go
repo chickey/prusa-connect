@@ -803,7 +803,7 @@ func (noStorages) FileExtent(context.Context, string, string, string) (FileExten
 	return FileExtent{}, noSuchStorageHere()
 }
 
-func (noStorages) Save(context.Context, string, string, string, io.Reader) (SaveResult, error) {
+func (noStorages) Save(context.Context, string, string, string, io.Reader, bool) (SaveResult, error) {
 	return SaveResult{}, noSuchStorageHere()
 }
 
@@ -825,7 +825,7 @@ func (noStorages) CreateFolder(context.Context, string, string, string) error {
 	return noSuchStorageHere()
 }
 
-func (noStorages) Move(context.Context, string, string, string, string) error {
+func (noStorages) Move(context.Context, string, string, string, string, bool) error {
 	return noSuchStorageHere()
 }
 

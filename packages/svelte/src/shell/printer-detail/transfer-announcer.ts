@@ -106,6 +106,14 @@ export class TransferAnnouncer {
   }
 
   /**
+   * Says a file to be kept was not sent, because a folder holds its name in
+   * the storage it was to be kept in.
+   */
+  folderTaken(name: string): void {
+    toast.error(t('printerDetailFiles.keep.folderTaken', { name }));
+  }
+
+  /**
    * Says a file was not printed, with the reason the fault reads as. A file
    * the printer took and would not start is said to be on the printer, after
    * its landing; one whose request failed before the printer answered is only

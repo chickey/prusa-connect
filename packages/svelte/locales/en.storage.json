@@ -37,6 +37,10 @@
   "storage.move.done": "{count, plural, one {1 item moved} other {# items moved}}",
   "storage.move.failed": "{name} was not moved.",
   "storage.move.note": "Choose the folder the selected items move into.",
+  "storage.move.taken.body": "{names}",
+  "storage.move.taken.replace": "Replace all",
+  "storage.move.taken.skip": "Skip",
+  "storage.move.taken.title": "{count, plural, one {A file of that name is already there} other {# files of those names are already there}}",
   "storage.move.title": "Move {count, plural, one {1 item} other {# items}}",
   "storage.newFolder.invalid": "A folder name cannot contain a slash.",
   "storage.newFolder.label": "Folder name",
@@ -50,6 +54,7 @@
   "storage.rename.invalid": "A name cannot contain a slash.",
   "storage.rename.label": "New name",
   "storage.rename.note": "The extension of a file stays as it is.",
+  "storage.rename.taken.replace": "Replace",
   "storage.rename.title": "Rename {name}",
   "storage.renameFor": "Rename {name}",
   "storage.search.clear": "Clear search",
@@ -77,7 +82,11 @@
   "storage.uploads.clear": "Clear finished",
   "storage.uploads.done": "Done",
   "storage.uploads.failed": "Failed",
+  "storage.uploads.folderTaken": "A folder of that name is already there.",
   "storage.uploads.heading": "Uploads",
   "storage.uploads.label": "Upload of {name}",
-  "storage.uploads.sending": "Sending"
+  "storage.uploads.replace": "Replace",
+  "storage.uploads.replaceFor": "Replace {name} with this upload",
+  "storage.uploads.sending": "Sending",
+  "storage.uploads.taken": "Name taken"
 }

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -39,7 +40,7 @@ func TestStatCarriesWhatTheSlicerWroteIntoTheFile(t *testing.T) {
 		who := subjectOf(config.Default().Principal)
 		sliced := slicerFile(t, "cube10.bgcode")
 
-		_, err := plane.Save(t.Context(), who, "bench", "cube10.bgcode", bytes.NewReader(sliced))
+		_, err := plane.Save(t.Context(), who, "bench", "cube10.bgcode", bytes.NewReader(sliced), false)
 		require.NoError(t, err)
 
 		entry, err := plane.Stat(t.Context(), who, "bench", "cube10.bgcode")
@@ -64,20 +65,65 @@ func TestStatCarriesWhatTheSlicerWroteIntoTheFile(t *testing.T) {
 	})
 }
 
+// A file replaced by one of the same length inside the same second keeps its
+// size and its modification time, so only its digest tells the two apart.
+func TestThePreviewCacheTellsASameSizeSameSecondReplace(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		plane := planeOver(t, root)
+		plane.previews = newPreviewCache(config.DefaultPreviewCacheBytes)
+
+		who := subjectOf(config.Default().Principal)
+		first := slicerFile(t, "cube10.gcode")
+		second := bytes.Replace(first, []byte("; filament_type = PLA"), []byte("; filament_type = ABS"), 1)
+		require.Len(t, second, len(first))
+		require.NotEqual(t, first, second)
+
+		fixed := time.Unix(1_700_000_000, 0)
+		onDisk := filepath.Join(root, "a.gcode")
+
+		save := func(body []byte, replace bool) {
+			_, err := plane.Save(t.Context(), who, "bench", "a.gcode", bytes.NewReader(body), replace)
+			require.NoError(t, err)
+			require.NoError(t, os.Chtimes(onDisk, fixed, fixed))
+		}
+
+		save(first, false)
+
+		before, err := plane.Stat(t.Context(), who, "bench", "a.gcode")
+		require.NoError(t, err)
+		require.NotNil(t, before.Print)
+		require.Equal(t, "PLA", before.Print.Material)
+
+		save(second, true)
+
+		after, err := plane.Stat(t.Context(), who, "bench", "a.gcode")
+		require.NoError(t, err)
+		require.Equal(t, before.Size, after.Size)
+		require.Equal(t, before.Modified, after.Modified)
+		require.NotEmpty(t, after.SHA256)
+		require.NotNil(t, after.Print)
+		require.Equal(t, "ABS", after.Print.Material)
+	})
+}
+
 // A file that holds no print says nothing, rather than failing the stat a
-// listing page makes for every row it shows.
+// listing page makes for every row it shows. Such a file reaches the storage
+// past the upload's head check, put there by hand or before the check existed.
 func TestStatOfAFileThatIsNotAPrintSaysNothing(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
-		plane := planeOver(t, t.TempDir())
+		root := t.TempDir()
+		plane := planeOver(t, root)
 		plane.previews = newPreviewCache(config.DefaultPreviewCacheBytes)
 
 		who := subjectOf(config.Default().Principal)
 
-		_, err := plane.Save(t.Context(), who, "bench", "notes.gcode",
-			bytes.NewReader([]byte("the printer is on the second floor\n")))
-		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(root, "notes.gcode"),
+			[]byte("the printer is on the second floor\n"), 0o600))
 
 		entry, err := plane.Stat(t.Context(), who, "bench", "notes.gcode")
 		require.NoError(t, err)

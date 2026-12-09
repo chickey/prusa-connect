@@ -98,6 +98,7 @@ const source = (over: Partial<StorageSource> = {}): StorageSource => ({
   removeAll: () => Promise.resolve(gone),
   storage: 'local',
   storages: [storageOf('local')],
+  replaceUpload: () => Promise.resolve(undefined),
   upload: () => Promise.resolve(undefined),
   uploads: [],
   ...over,
@@ -130,10 +131,12 @@ const entries: StorageRow[] = [
 
 /**
  * The real store over a client that holds one folder and moves entries. The
- * move of the entry named `refuse` is refused.
+ * move of the entry named `refuse` is refused, and a move onto one of the
+ * `taken` paths is refused as taken unless it replaces.
  */
-const movingStorage = (refuse?: string) => {
+const movingStorage = (refuse?: string, taken: readonly string[] = []) => {
   const moved: [string, string][] = [];
+  const replaced: string[] = [];
   let held = [...entries];
   const client: StorageClient = {
     url: 'https://core.example',
@@ -144,6 +147,12 @@ const movingStorage = (refuse?: string) => {
       if (request.body.from === refuse) {
         return Promise.reject(new StubApiError('core.storage/EXISTS', 409));
       }
+      if (taken.includes(request.body.to) && request.body.replace !== true) {
+        return Promise.reject(
+          new StubApiError('core.storage/FILE_NAME_TAKEN', 409),
+        );
+      }
+      if (request.body.replace === true) replaced.push(request.body.to);
       moved.push([request.body.from, request.body.to]);
       held = held.filter((row) => row.path !== request.body.from);
 
@@ -159,7 +168,7 @@ const movingStorage = (refuse?: string) => {
     uploadStorageObject: () => Promise.reject(new Error('not asked here')),
   };
 
-  return { storage: new Storage(client), moved };
+  return { storage: new Storage(client), moved, replaced };
 };
 
 describe('StorageScreen', () => {
@@ -286,6 +295,94 @@ describe('StorageScreen', () => {
     await expect
       .element(body().getByText('core.storage/EXISTS').first())
       .toBeVisible();
+  });
+
+  const moveIntoArchive = async (names: string[]): Promise<void> => {
+    for (const name of names) {
+      await page.getByRole('checkbox', { name: `Select ${name}` }).click();
+    }
+    await page.getByRole('button', { name: 'Move to…' }).click();
+    const picker = body().getByRole('dialog');
+    await picker.getByRole('button', { name: 'archive' }).click();
+    await expect
+      .element(picker.getByRole('button', { name: 'Move here' }))
+      .toBeEnabled();
+    await picker.getByRole('button', { name: 'Move here' }).click();
+  };
+
+  it('moving onto taken names asks once and Replace all resends them with replace', async () => {
+    const said = vi.spyOn(toast, 'success');
+    const warned = vi.spyOn(toast, 'error');
+    const { storage, moved, replaced } = movingStorage(undefined, [
+      'archive/benchy.3mf',
+      'archive/gasket_set_tpu.bgcode',
+    ]);
+    await storage.load();
+    await storage.open('local');
+    await render(StorageScreen, { props: { storage, store } });
+
+    await moveIntoArchive(['benchy.3mf', 'gasket_set_tpu.bgcode']);
+
+    const question = body().getByRole('alertdialog');
+    await expect
+      .element(question.getByText('2 files of those names are already there'))
+      .toBeVisible();
+    await expect
+      .element(question.getByText('benchy.3mf and gasket_set_tpu.bgcode'))
+      .toBeVisible();
+    expect(moved).toEqual([]);
+
+    await question.getByRole('button', { name: 'Replace all' }).click();
+
+    await expect
+      .poll(() => replaced)
+      .toEqual(['archive/benchy.3mf', 'archive/gasket_set_tpu.bgcode']);
+    await expect.poll(() => said.mock.calls).toEqual([['2 items moved']]);
+    expect(warned).not.toHaveBeenCalled();
+    await expect.element(question).not.toBeInTheDocument();
+  });
+
+  it('Skip sends nothing more', async () => {
+    const { storage, moved } = movingStorage(undefined, ['archive/benchy.3mf']);
+    await storage.load();
+    await storage.open('local');
+    await render(StorageScreen, { props: { storage, store } });
+
+    await moveIntoArchive(['benchy.3mf']);
+    const question = body().getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Skip' }).click();
+
+    await expect.element(question).not.toBeInTheDocument();
+    expect(moved).toEqual([]);
+  });
+
+  // One rename is not a move of many: the question and the answer say rename.
+  it('a rename onto a taken name asks, and replaces with rename wording', async () => {
+    const said = vi.spyOn(toast, 'success');
+    const { storage, replaced } = movingStorage(undefined, ['archive.3mf']);
+    await storage.load();
+    await storage.open('local');
+    await render(StorageScreen, { props: { storage, store } });
+
+    await page.getByRole('button', { name: 'Rename benchy.3mf' }).click();
+    await body().getByRole('textbox', { name: 'New name' }).fill('archive');
+    await body().getByRole('button', { name: 'Rename', exact: true }).click();
+
+    const question = body().getByRole('alertdialog');
+    await expect
+      .element(question.getByText('A file of that name is already there'))
+      .toBeVisible();
+    await expect.element(question.getByText('archive.3mf')).toBeVisible();
+    expect(replaced).toEqual([]);
+    await expect
+      .element(question.getByRole('button', { name: 'Replace all' }))
+      .not.toBeInTheDocument();
+    await question
+      .getByRole('button', { name: 'Replace', exact: true })
+      .click();
+
+    await expect.poll(() => replaced).toEqual(['archive.3mf']);
+    expect(said).not.toHaveBeenCalled();
   });
 
   it('offers no move where the storage has no rename of its own', async () => {
@@ -979,6 +1076,70 @@ describe('StorageScreen', () => {
     await expect
       .element(page.getByRole('region', { name: 'Uploads' }))
       .toBeVisible();
+  });
+
+  it('a taken upload row offers Replace and calls it', async () => {
+    const replaced: string[] = [];
+    await render(StorageScreen, {
+      props: {
+        storage: source({
+          entries,
+          replaceUpload: (name: string, path: string) => {
+            replaced.push(`${name}:${path}`);
+
+            return Promise.resolve(undefined);
+          },
+          uploads: [
+            {
+              fault: undefined,
+              path: 'bracket_left_v5.gcode',
+              sent: 0,
+              state: 'taken',
+              storage: 'local',
+              total: 1024,
+            },
+          ],
+        }),
+        store,
+      },
+    });
+
+    await expect.element(page.getByText(/Name taken/)).toBeVisible();
+    await page
+      .getByRole('button', {
+        name: 'Replace bracket_left_v5.gcode with this upload',
+      })
+      .click();
+
+    expect(replaced).toEqual(['local:bracket_left_v5.gcode']);
+  });
+
+  it('an upload row whose name a folder holds offers no Replace', async () => {
+    await render(StorageScreen, {
+      props: {
+        storage: source({
+          entries,
+          uploads: [
+            {
+              fault: undefined,
+              path: 'bracket_left_v5.gcode',
+              sent: 0,
+              state: 'folderTaken',
+              storage: 'local',
+              total: 1024,
+            },
+          ],
+        }),
+        store,
+      },
+    });
+
+    await expect
+      .element(page.getByText(/A folder of that name is already there/))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: /^Replace/ }))
+      .not.toBeInTheDocument();
   });
 
   it('switches to the tiles, where a folder is still one press away', async () => {

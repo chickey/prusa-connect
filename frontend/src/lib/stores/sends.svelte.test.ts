@@ -16,7 +16,7 @@ interface Upload {
   path: string;
   total: number;
   sent: number;
-  state: 'sending' | 'done' | 'failed' | 'cancelled';
+  state: 'sending' | 'done' | 'failed' | 'cancelled' | 'taken' | 'folderTaken';
   fault: undefined | { code: string };
 }
 
@@ -24,6 +24,8 @@ interface Upload {
 // the store derives follow what a test writes into them.
 const fakes = () => {
   const uploads: Upload[] = $state([]);
+  // The replace flag of every upload, in order.
+  const replaced: boolean[] = [];
   let finishUpload:
     ((ok: boolean, state?: Upload['state']) => void) | undefined;
   // Every upload still going up, by its path, to end one out of turn.
@@ -42,8 +44,9 @@ const fakes = () => {
     get uploads() {
       return uploads as never;
     },
-    upload: (storage, path, body) =>
+    upload: (storage, path, body, replace) =>
       new Promise((resolve) => {
+        replaced.push(replace === true);
         const key = `${storage}/${path}`;
         pending.get(key)?.();
         pending.set(key, () => {
@@ -255,6 +258,16 @@ const fakes = () => {
     finishUpload: (ok: boolean) => finishUpload?.(ok),
     finishUploadOf: (path: string, ok: boolean) =>
       finishUploads.get(path)?.(ok),
+    replaced,
+    // Ends the upload on its way the way the Storage store ends one whose
+    // name a file or a folder holds: its row says so, and it answers nothing.
+    // `path` picks one of several uploads, and the latest goes without it.
+    refuseUpload: (state: 'taken' | 'folderTaken', path?: string) => {
+      (path === undefined ? finishUpload : finishUploads.get(path))?.(
+        false,
+        state,
+      );
+    },
     temporaries,
     // Answers every temporary copy still going up.
     finishTemporary: (ok: boolean) => {
@@ -1465,6 +1478,114 @@ describe('Sends, kept or not', () => {
 
     f.finishSend(true);
     expect(await done).toBe('done');
+  });
+
+  it('asks before a kept file replaces one in the storage, and replaces and sends on yes', async () => {
+    const f = fakes();
+    const sends = sendsOf(f);
+
+    const done = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
+      keep: '',
+      print: true,
+    });
+    f.refuseUpload('taken');
+    await tick();
+
+    const asked = sends.takenIn('p1');
+    expect(asked).toMatchObject({ name: 'cube.bgcode', print: true });
+    expect(sends.takenIn('p2')).toBeUndefined();
+    expect(f.sent).toEqual([]);
+
+    sends.answerTaken(asked!.id, true);
+    expect(sends.takenIn('p1')).toBeUndefined();
+    await tick();
+    expect(f.replaced).toEqual([false, true]);
+
+    f.finishUpload(true);
+    await tick();
+    expect(f.printed).toEqual(['usb/cube.bgcode']);
+
+    f.finishSend(true);
+    expect(await done).toBe('done');
+  });
+
+  it('sends nothing when the person keeps the stored file', async () => {
+    const f = fakes();
+    const sends = sendsOf(f);
+
+    const done = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
+      keep: '',
+    });
+    f.refuseUpload('taken');
+    await tick();
+
+    sends.answerTaken(sends.takenIn('p1')!.id, false);
+    expect(await done).toBe('cancelled');
+    expect(f.replaced).toEqual([false]);
+    expect(f.sent).toEqual([]);
+    expect(sends.rows).toEqual([]);
+  });
+
+  it('a name a folder holds in the storage ends the send without a question', async () => {
+    const f = fakes();
+    const sends = sendsOf(f);
+
+    const done = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
+      keep: '',
+    });
+    f.refuseUpload('folderTaken');
+
+    expect(await done).toBe('folderTaken');
+    expect(sends.takenIn('p1')).toBeUndefined();
+    expect(f.sent).toEqual([]);
+  });
+
+  it('a kept file the person skips in a drop of several ends alone, and the next one is sent', async () => {
+    const f = fakes();
+    const sends = sendsOf(f);
+    const named = (name: string) =>
+      new File(['1234567'], name, { lastModified: 1 });
+    const keep = { keep: '' };
+
+    const [first, second, third] = ['a.bgcode', 'b.bgcode', 'c.bgcode'].map(
+      (name) =>
+        sends.send(named(name), 'p1', 'Printer 1', 'local', 'usb', keep),
+    );
+    f.finishUploadOf('a.bgcode', true);
+    f.refuseUpload('taken', 'b.bgcode');
+    f.finishUploadOf('c.bgcode', true);
+    await tick();
+    expect(f.sent).toEqual(['usb/a.bgcode']);
+    expect(sends.takenIn('p1')?.name).toBe('b.bgcode');
+
+    f.finishOldestSend(true);
+    expect(await first).toBe('done');
+    await tick();
+    // The question holds the second file's place in the printer's line.
+    expect(f.sent).toEqual(['usb/a.bgcode']);
+
+    sends.answerTaken(sends.takenIn('p1')!.id, false);
+    expect(await second).toBe('cancelled');
+    await tick();
+    expect(f.sent).toEqual(['usb/a.bgcode', 'usb/c.bgcode']);
+    f.finishOldestSend(true);
+    expect(await third).toBe('done');
+  });
+
+  it('a reset answers a question still open as no', async () => {
+    const f = fakes();
+    const sends = sendsOf(f);
+
+    const done = sends.send(file, 'p1', 'Printer 1', 'local', 'usb', {
+      keep: '',
+    });
+    f.refuseUpload('taken');
+    await tick();
+
+    sends.reset();
+    expect(await done).toBe('cancelled');
+    expect(sends.takenIn('p1')).toBeUndefined();
+    expect(f.replaced).toEqual([false]);
   });
 });
 

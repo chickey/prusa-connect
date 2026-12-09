@@ -621,31 +621,36 @@
       const key = pickKey(id, `${one.file.directory}/${one.file.file.name}`);
       if (action === undefined) dropPicks.delete(key);
       else dropPicks.set(key, action);
-      void ctx.sends.send(
-        one.file.file,
-        id,
-        printerName,
-        kept ? keptStorage : intake,
-        one.file.directory,
-        {
-          keep: kept ? keptFolder : undefined,
-          print: one.print,
-          onRefused: (ended) => {
-            landings.notPrinted(one.file.file.name, ended);
+      void ctx.sends
+        .send(
+          one.file.file,
+          id,
+          printerName,
+          kept ? keptStorage : intake,
+          one.file.directory,
+          {
+            keep: kept ? keptFolder : undefined,
+            print: one.print,
+            onRefused: (ended) => {
+              landings.notPrinted(one.file.file.name, ended);
+            },
+            onItsWay:
+              action === undefined
+                ? undefined
+                : (path) => {
+                    void runSlotAction(
+                      slots,
+                      'device-upload-action',
+                      action,
+                      printerFileRefOf(id, path),
+                    );
+                  },
           },
-          onItsWay:
-            action === undefined
-              ? undefined
-              : (path) => {
-                  void runSlotAction(
-                    slots,
-                    'device-upload-action',
-                    action,
-                    printerFileRefOf(id, path),
-                  );
-                },
-        },
-      );
+        )
+        .then((outcome) => {
+          if (outcome === 'folderTaken')
+            landings.folderTaken(one.file.file.name);
+        });
     }
   };
 
@@ -899,6 +904,9 @@
       ? undefined
       : dropPicks.get(pickKey(deviceId, transfers.taken.path)),
   );
+
+  // A file kept onto a name a file holds in the storage waits for it too.
+  const keptTaken = $derived(ctx.sends.takenIn(deviceId));
 </script>
 
 <!-- Asked for every drop before anything goes up. -->
@@ -977,6 +985,19 @@
     </svelte:boundary>
   {/if}
 {/snippet}
+
+<!-- Asked for a kept file before the storage's file of its name is replaced. -->
+<ReplaceQuestion
+  name={keptTaken?.name}
+  print={keptTaken?.print}
+  inStorage
+  onReplace={() => {
+    if (keptTaken !== undefined) ctx.sends.answerTaken(keptTaken.id, true);
+  }}
+  onKeep={() => {
+    if (keptTaken !== undefined) ctx.sends.answerTaken(keptTaken.id, false);
+  }}
+/>
 
 <PrinterDetailScreen
   filamentPositions={MaterialsPositions ? materialHeader : undefined}

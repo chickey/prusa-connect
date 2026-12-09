@@ -195,6 +195,20 @@ describe('grouping dropped files', () => {
   });
 });
 
+describe('one path for each dropped file', () => {
+  it('keeps one of two files whose paths differ only in case, the later', () => {
+    const later = file('hook.STL');
+    const groups = groupByStem([file('Hook.stl'), later, file('hook.bgcode')]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.files[0]).toBe(later);
+    expect(groups[0]?.files.map((row) => row.name)).toEqual([
+      'hook.STL',
+      'hook.bgcode',
+    ]);
+  });
+});
+
 describe('FolderDrop', () => {
   it('starts with nothing dropped', async () => {
     const { drop } = await build();

@@ -24,6 +24,8 @@ export interface ConfirmDialogProps {
   /** The verb, never "OK": Delete, Revoke, Flash, Stop the print. */
   confirmLabel: ConfirmText;
   onConfirm: () => void;
+  /** The way out, when "Cancel" does not say what it does. */
+  cancelLabel?: string | undefined;
   /**
    * Holds the act back while it cannot be confirmed as shown: what it would
    * act on is still being read, or a figure in the dialog is refused.

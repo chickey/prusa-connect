@@ -917,7 +917,7 @@ export interface paths {
         put?: never;
         /**
          * Put a file on a printer's storage
-         * @description Sends a file held by one of this deployment's storage resources to the printer, which fetches it over its own connection. It returns when the printer reports the file arrived, so it takes as long as the transfer does. A client that stops waiting does not stop the transfer: it runs until the file arrives, the stop route ends it, or core.api.stream_timeout passes. A file the printer already holds at `path` is refused with core.printer/FILE_NAME_TAKEN, and the request sent again with `replace` true deletes it and sends this one. A path carrying a .. segment is refused here and never reaches the printer, on the source as well as on the destination. It takes operate on the printer, because it writes to the machine, and read_storage on the storage kind, because the source is a storage's contents.
+         * @description Sends a file held by one of this deployment's storage resources to the printer, which fetches it over its own connection. It returns when the printer reports the file arrived, so it takes as long as the transfer does. A client that stops waiting does not stop the transfer: it runs until the file arrives, the stop route ends it, or core.api.stream_timeout passes. A file the printer already holds at `path` is refused with core.printer/FILE_NAME_TAKEN, and the request sent again with `replace` true deletes it and sends this one. A path carrying a .. segment is refused here and never reaches the printer, on the source as well as on the destination. A `path` named .gcode, .bgcode, .gco or .g whose source has no such name and does not start like G-code is refused with 400 core.storage/NOT_A_PRINT_FILE before the printer is asked anything. It takes operate on the printer, because it writes to the machine, and read_storage on the storage kind, because the source is a storage's contents.
          */
         post: operations["send-device-file"];
         /**
@@ -1193,7 +1193,7 @@ export interface paths {
          *
          *     A printer refuses a file sent to a name it already holds. When this server sent that same version of the stored file there since it started, and the printer's copy has not changed since, that copy is printed and nothing is sent. Any other file there is refused with core.printer/FILE_NAME_TAKEN, and the request sent again with `replace` true deletes it and sends this one.
          *
-         *     It returns when the printer has answered the start command, so with a storage it takes as long as the transfer does. A client that stops waiting stops neither the transfer nor the start command that follows it. A printer that refuses the command answers 200 with `command.ok` false, the way send-device-command does, and the transfer that already happened is reported beside it. A path carrying a .. segment is refused here and never reaches the printer.
+         *     It returns when the printer has answered the start command, so with a storage it takes as long as the transfer does. A client that stops waiting stops neither the transfer nor the start command that follows it. A printer that refuses the command answers 200 with `command.ok` false, the way send-device-command does, and the transfer that already happened is reported beside it. A path carrying a .. segment is refused here and never reaches the printer. A stored `source` with no print extension that does not start like G-code, relayed to a `path` named .gcode, .bgcode, .gco or .g, is refused with 400 core.storage/NOT_A_PRINT_FILE before the printer is asked anything.
          *
          *     It takes operate on the printer, and read_storage on the storage kind when a storage is named.
          */
@@ -2911,12 +2911,12 @@ export interface paths {
         get: operations["download-storage-object"];
         /**
          * Upload a file into a storage
-         * @description Writes the request body into the storage at the given path, creating parent directories and replacing any file already there. The storage's type decides what extensions it accepts. The file is streamed: nothing here holds it. The answer carries the SHA-256 the storage took of the bytes it wrote, so a client that hashed what it sent can check the two agree. The same upload is published under PUT and under POST. It takes write_storage.
+         * @description Writes the request body into the storage at the given path, creating parent directories. A path that already holds a file is refused with 409 core.storage/FILE_NAME_TAKEN unless replace is true, and a path that holds a folder with 409 core.storage/FOLDER_NAME_TAKEN always. A file named .gcode, .bgcode, .gco or .g whose first 4 KiB are neither binary G-code nor G-code text is refused with 400 core.storage/NOT_A_PRINT_FILE, temporary or not. After a taken name or a file that is not a print, the rest of the body is read for at most 10 seconds and the connection is closed after the answer. The storage's type decides what extensions it accepts. The file is streamed: nothing here holds it. The answer carries the SHA-256 the storage took of the bytes it wrote, so a client that hashed what it sent can check the two agree. The same upload is published under PUT and under POST. It takes write_storage.
          */
         put: operations["upload-storage-object"];
         /**
          * Upload a file into a storage, as a POST
-         * @description Writes the request body into the storage at the given path, creating parent directories and replacing any file already there. The storage's type decides what extensions it accepts. The file is streamed: nothing here holds it. The answer carries the SHA-256 the storage took of the bytes it wrote, so a client that hashed what it sent can check the two agree. The same upload is published under PUT and under POST. It takes write_storage.
+         * @description Writes the request body into the storage at the given path, creating parent directories. A path that already holds a file is refused with 409 core.storage/FILE_NAME_TAKEN unless replace is true, and a path that holds a folder with 409 core.storage/FOLDER_NAME_TAKEN always. A file named .gcode, .bgcode, .gco or .g whose first 4 KiB are neither binary G-code nor G-code text is refused with 400 core.storage/NOT_A_PRINT_FILE, temporary or not. After a taken name or a file that is not a print, the rest of the body is read for at most 10 seconds and the connection is closed after the answer. The storage's type decides what extensions it accepts. The file is streamed: nothing here holds it. The answer carries the SHA-256 the storage took of the bytes it wrote, so a client that hashed what it sent can check the two agree. The same upload is published under PUT and under POST. It takes write_storage.
          */
         post: operations["post-storage-object"];
         delete?: never;
@@ -3000,7 +3000,7 @@ export interface paths {
         put?: never;
         /**
          * Move or rename an entry in a storage
-         * @description Moves an entry to another path inside the same storage. It does not cross storages: two storages share no namespace and no atomic step between them, so moving between them is a download and an upload. It takes write_storage.
+         * @description Moves an entry to another path inside the same storage. It does not cross storages: two storages share no namespace and no atomic step between them, so moving between them is a download and an upload. A target that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN unless replace is true, and a target that holds a folder with 409 core.storage/FOLDER_NAME_TAKEN always, as is a folder moved onto a file. A move that gives a file the extension .gcode, .bgcode, .gco or .g reads the file's first 4 KiB, and a file that is neither binary G-code nor G-code text is refused with 400 core.storage/NOT_A_PRINT_FILE. It takes write_storage.
          */
         post: operations["move-storage-entry"];
         delete?: never;
@@ -6604,6 +6604,8 @@ export interface components {
         MoveStorageEntryInputBody: {
             /** @description The entry to move, relative to the storage root. */
             from: string;
+            /** @description Replace the file already at to. Without it, a target that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN. A folder is never replaced: a target that holds one is refused with 409 core.storage/FOLDER_NAME_TAKEN, replace or not. */
+            replace?: boolean;
             /** @description Where it should be, relative to the same storage root. */
             to: string;
         };
@@ -24010,6 +24012,8 @@ export interface operations {
                 path: string;
                 /** @description Write the file as a temporary copy: a file on its way to a printer that is not kept. The server puts it in a folder of its own and answers where, and only the last part of path, the file's name, is used. A file uploaded without it is never deleted by the server. */
                 temporary?: boolean;
+                /** @description Replace the file already at path. Without it, a path that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN. A folder is never replaced: a path that holds one is refused with 409 core.storage/FOLDER_NAME_TAKEN, replace or not. It applies to a kept file only: a temporary copy always lands in a folder of its own, so the server ignores it with temporary=true. */
+                replace?: boolean;
             };
             header?: never;
             path: {
@@ -24127,6 +24131,8 @@ export interface operations {
                 path: string;
                 /** @description Write the file as a temporary copy: a file on its way to a printer that is not kept. The server puts it in a folder of its own and answers where, and only the last part of path, the file's name, is used. A file uploaded without it is never deleted by the server. */
                 temporary?: boolean;
+                /** @description Replace the file already at path. Without it, a path that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN. A folder is never replaced: a path that holds one is refused with 409 core.storage/FOLDER_NAME_TAKEN, replace or not. It applies to a kept file only: a temporary copy always lands in a folder of its own, so the server ignores it with temporary=true. */
+                replace?: boolean;
             };
             header?: never;
             path: {

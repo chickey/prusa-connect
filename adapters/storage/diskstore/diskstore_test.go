@@ -276,6 +276,60 @@ func TestTheDigestFollowsTheObject(t *testing.T) {
 	assert.Empty(t, staged.SHA256)
 }
 
+// A rename onto a file takes that file's digest away with it, even when the
+// file moved there brings none.
+func TestARenameOntoAFileLeavesNoDigestOfTheOldFile(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	p := open(t, root)
+	ctx := t.Context()
+
+	// Dropped in by hand, so no digest, and older than the file it replaces.
+	source := filepath.Join(root, "new.gcode")
+	require.NoError(t, os.WriteFile(source, []byte("G1 X1\n"), 0o600))
+
+	older := time.Now().Add(-time.Hour)
+	require.NoError(t, os.Chtimes(source, older, older))
+
+	_, err := storageapi.Save(ctx, p, "old.gcode", strings.NewReader("G28\n"))
+	require.NoError(t, err)
+
+	require.NoError(t, p.Rename(ctx, "new.gcode", "old.gcode"))
+
+	moved, err := p.Stat(ctx, "old.gcode")
+	require.NoError(t, err)
+	assert.Empty(t, moved.SHA256)
+}
+
+// A file renamed to a name ending in the sidecar suffix leaves the digest of
+// its sibling alone: the folder bookkeeping of "x.gcode.sha256" and the digest
+// of "x.gcode" are one path, and a file move touches only digests of files.
+// Only a storage whose allowlist is off takes that name.
+func TestARenameOntoTheSidecarSuffixKeepsTheSiblingsDigest(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	p, err := diskstore.Open(storageapi.ProviderSpec{
+		ID: "local", Type: testType, Path: root, AllowedExtensions: []string{},
+	}, testLabel)
+	require.NoError(t, err)
+
+	ctx := t.Context()
+
+	saved, err := storageapi.Save(ctx, p, "x.gcode", strings.NewReader("G28\n"))
+	require.NoError(t, err)
+
+	// Dropped in by hand, so no digest of its own.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "y.gcode"), []byte("G1 X1\n"), 0o600))
+
+	require.NoError(t, p.Rename(ctx, "y.gcode", "x.gcode.sha256"))
+
+	kept, err := p.Stat(ctx, "x.gcode")
+	require.NoError(t, err)
+	assert.Equal(t, saved.SHA256, kept.SHA256)
+}
+
 // A name the store has nothing under carries both errors a caller branches on.
 // ErrInvalidPath is what the provider contract publishes for a name that does
 // not resolve, and every way a name fails to resolve stays that one answer.

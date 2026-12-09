@@ -441,6 +441,7 @@ func serveOver(
 	handles := newFileHandles()
 	storageReader := storagePlane{
 		graph: graph, stores: stores{host: supervision.host}, previews: previews, incoming: incoming,
+		names:    &nameLocks{},
 		analysis: newFileAnalysis(supervision.host, handles, analysisBytes),
 	}
 
