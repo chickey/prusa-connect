@@ -57,11 +57,11 @@ func TestEachKindIsCheckedForTheToolsItsHalvesNeed(t *testing.T) {
 			shapeUI, map[string]string{"node": "v24.19.0", "pnpm": "10.28.2"}, nil,
 		},
 		"process only never asks for Node": {
-			shapeProcess, map[string]string{"go": "go1.26.11"}, nil,
+			shapeProcess, map[string]string{"go": "go1.27.5"}, nil,
 		},
 		"process only with no Go": {
 			shapeProcess, map[string]string{},
-			[]string{"go is not installed. Install Go 1.26.11 or newer from https://go.dev/dl/."},
+			[]string{"go is not installed. Install Go 1.27.5 or newer from https://go.dev/dl/."},
 		},
 		"a version that does not parse is not called old": {
 			shapeProcess, map[string]string{"go": "devel go1.27-abcdef"}, nil,
@@ -71,7 +71,7 @@ func TestEachKindIsCheckedForTheToolsItsHalvesNeed(t *testing.T) {
 			[]string{
 				"node is not installed. Install Node.js 22.12.0 or newer from https://nodejs.org/en/download.",
 				"pnpm is not installed. Run corepack enable pnpm, or npm install --global pnpm.",
-				"go is not installed. Install Go 1.26.11 or newer from https://go.dev/dl/.",
+				"go is not installed. Install Go 1.27.5 or newer from https://go.dev/dl/.",
 			},
 		},
 	} {

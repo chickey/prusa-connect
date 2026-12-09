@@ -7,6 +7,24 @@ Write the entry in the same change as the code. One bullet per behaviour a
 person outside this repository can observe: a route, a setting, a screen, a
 refusal. Name the route and the setting key, never a function or a file.
 
+## 0.3.3 - 2026-12-09
+
+### Added
+
+- On tools that report their material, operators can pick a material or spool while the printer loads filament. Materials assigns it when the printer returns to standby, STOPPED included, by the same rules as any assignment, and only when the tool reported itself empty during the load. An MMU slot is exempt, since a load to the nozzle does not change the slot's filament. A filament change cancelled before the unload keeps the old filament and discards the choice. The picker and the tool's tile show the choice until then, also after the picker closes or the page reloads, and say why a discarded one was dropped. A pick made after the load finished is a normal assign.
+- `GET /printers/{device}/tools` gives `load_finished` once the printer is back in standby. Each tool has the `load_id` of the printer's current load. It has `tag_pending` while a tag the printer read is not yet in the tool's stored assignment. `PUT /printers/{device}/tools/{tool}` takes that `load_id` as `after_load`. While the load runs, it keeps the choice and answers 202. After the load finished, it checks the choice at once by the same rules. The tools route shows the choice as `pending` on the tool, with a `state` of `waiting`, `assigned` or `discarded`. A discarded one has a `reason`. It is a rule's reason, or `load-interrupted` for a load that did not end in standby. It is `not-loaded` for a tool that never reported itself empty. It is `spool-on-another-tool`, `spool-archived` or `not-found` for a spool or material that changed meanwhile.
+- `DELETE /printers/{device}/tools/{tool}/pending` cancels a choice made during a load. An assign answered 200 replaces it too.
+
+### Fixed
+
+- A spool assigned to a tool that reports a custom filament name stays on the tool while the printer reports the same name. Before, the printer's next report took it off within seconds, such as after a stopped print. Another custom name puts the printer's material on the tool, such as after a filament change while the module was not running.
+
+## 0.3.2 - 2026-12-09
+
+### Changed
+
+- Built with Go 1.27.5.
+
 ## 0.3.1 - 2026-12-03
 
 ### Fixed

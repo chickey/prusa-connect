@@ -1,7 +1,7 @@
 import type { Device, ReadonlyFleet } from '@prusa/connect-ui/domain';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import setup from '../index';
@@ -258,6 +258,302 @@ describe('the material section', () => {
 
     await page.getByRole('button', { name: 'Confirm selection' }).click();
     await expect.poll(() => sent(stub, 'PUT')).toEqual([{ spool_id: 7 }]);
+  });
+
+  describe('a selection during a load', () => {
+    /** The printer page's fleet, with the state a test moves. */
+    const fleetOf = (live: { state: string }): ReadonlyFleet => ({
+      devices: [],
+      loading: false,
+      loaded: true,
+      error: undefined,
+      device: () =>
+        ({
+          id: 'core',
+          connected: true,
+          state: { '/state': live.state },
+        }) as unknown as Device,
+    });
+    const choice = (state: string, extra: Record<string, unknown> = {}) => ({
+      load_id: 'load-1',
+      material_uuid: 'b',
+      material_name: 'PLA b',
+      state,
+      ...extra,
+    });
+    const busy = (pending?: Record<string, unknown>) =>
+      printer(
+        [
+          tool('0', {
+            assign: 'busy',
+            load_id: 'load-1',
+            unassign: 'busy',
+            reported: reported({ abbreviation: '' }),
+            ...(pending ? { pending } : {}),
+          }),
+        ],
+        { state: 'BUSY' },
+      );
+    const done = (pending: Record<string, unknown>, abbreviation = 'PLA') =>
+      printer(
+        [
+          tool('0', {
+            load_id: 'load-1',
+            reported: reported({ abbreviation }),
+            pending,
+            ...(pending.state === 'assigned'
+              ? { assignment: assignment({ material_uuid: 'b' }) }
+              : {}),
+          }),
+        ],
+        { load_finished: true },
+      );
+
+    /**
+     * Opens the picker on the tool, picks PLA b for the load, and answers as
+     * the module does: 202 and the choice waiting. `server` is the tools the
+     * module answers from then on; a test sets its first entry.
+     */
+    const pick = async (
+      compact: boolean,
+      cancel: Answer = { status: 204, body: {} },
+    ) => {
+      const live = $state({ state: 'BUSY' });
+      const server: Answer[] = [busy()];
+      const stub = started(
+        {
+          [TOOLS]: server,
+          [`${TOOLS}/0`]: [{ status: 202, body: choice('waiting') }],
+          [`${TOOLS}/0/pending`]: [cancel],
+        },
+        fleetOf(live),
+      );
+      await render(PrinterMaterial, { deviceId: 'core', compact });
+      await open(compact);
+      await page.getByRole('button', { name: /^PLA b/ }).click();
+      server[0] = busy(choice('waiting'));
+      await page.getByRole('button', { name: 'Select for this load' }).click();
+      await expect.element(waiting()).toBeVisible();
+      expect(sent(stub, 'PUT')).toEqual([
+        { material_uuid: 'b', after_load: 'load-1' },
+      ]);
+
+      return { live, server, stub };
+    };
+    const open = async (compact: boolean) => {
+      if (compact) await page.getByTestId('filament-position').click();
+      else
+        await page.getByRole('button', { name: 'Assign', exact: true }).click();
+    };
+    const waiting = () =>
+      page.getByText(
+        'When the printer finishes the load, Materials checks the tool and assigns your selection if the rules allow it. You can close this.',
+      );
+    const discarded = () => page.getByText('Selection discarded.');
+    const dismissed = (stub: Stub) =>
+      stub.calls.filter(
+        (c) => c.method === 'DELETE' && c.url.endsWith(`${TOOLS}/0/pending`),
+      );
+
+    it.each([true, false])(
+      'closes once the module assigns it (compact=%s)',
+      async (compact) => {
+        const { live, server, stub } = await pick(compact);
+        server[0] = done(choice('assigned'));
+        live.state = 'IDLE';
+        await expect.element(waiting()).not.toBeInTheDocument();
+        await expect.element(discarded()).not.toBeInTheDocument();
+        expect(sent(stub, 'PUT')).toHaveLength(1);
+      },
+    );
+
+    it('shows why the module discarded it, and offers the picker again', async () => {
+      const { live, server, stub } = await pick(true);
+      server[0] = done(
+        choice('discarded', { reason: 'reported-loaded' }),
+        'PETG',
+      );
+      live.state = 'IDLE';
+      await expect.element(discarded()).toBeVisible();
+      await expect
+        .element(page.getByText(/the printer reports \(PETG\)/))
+        .toBeVisible();
+      await page.getByRole('button', { name: 'Choose again' }).click();
+      await expect.poll(() => dismissed(stub)).toHaveLength(1);
+      await expect.element(discarded()).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole('button', { name: /^PLA b/ }))
+        .toBeVisible();
+    });
+
+    it('says the load was interrupted', async () => {
+      const { live, server } = await pick(true);
+      server[0] = printer(
+        [
+          tool('0', {
+            pending: choice('discarded', { reason: 'load-interrupted' }),
+          }),
+        ],
+        { state: 'PRINTING' },
+      );
+      live.state = 'PRINTING';
+      await expect.element(discarded()).toBeVisible();
+      await expect
+        .element(
+          page.getByText(
+            'The printer did not finish. Check the material on the printer.',
+          ),
+        )
+        .toBeVisible();
+    });
+
+    it('cancels it on the server', async () => {
+      const { stub } = await pick(true);
+      await page.getByRole('button', { name: 'Cancel selection' }).click();
+      await expect.poll(() => dismissed(stub)).toHaveLength(1);
+      await expect.element(waiting()).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole('button', { name: 'Select for this load' }))
+        .toBeVisible();
+    });
+
+    it.each(['Escape', 'close button'])(
+      'still shows it after the popover closes by %s and opens again',
+      async (how) => {
+        const { stub } = await pick(true);
+        if (how === 'Escape') await userEvent.keyboard('{Escape}');
+        else
+          await page
+            .getByRole('button', { name: 'Close', exact: true })
+            .click();
+        await expect.element(waiting()).not.toBeInTheDocument();
+        await open(true);
+        await expect.element(waiting()).toBeVisible();
+        await expect.element(page.getByText('PLA b')).toBeVisible();
+        expect(dismissed(stub)).toEqual([]);
+      },
+    );
+
+    it('reads the tools again until the module settles a finished load', async () => {
+      const { live, server, stub } = await pick(true);
+      const reads = () =>
+        stub.calls.filter((c) => c.method === 'GET' && c.url.endsWith(TOOLS))
+          .length;
+      server[0] = done(choice('waiting'));
+      live.state = 'IDLE';
+      const before = reads();
+      await expect.poll(reads).toBeGreaterThan(before);
+      server[0] = done(choice('assigned'));
+      await expect.element(waiting()).not.toBeInTheDocument();
+      await expect.element(discarded()).not.toBeInTheDocument();
+    });
+
+    it('shows a choice the module no longer keeps as discarded', async () => {
+      const { live, server } = await pick(true);
+      server[0] = printer([tool('0', { reported: reported() })]);
+      live.state = 'IDLE';
+      await expect.element(discarded()).toBeVisible();
+    });
+
+    it('keeps it when the cancel fails', async () => {
+      const { stub } = await pick(
+        true,
+        refused(503, 'core.module/UNAVAILABLE'),
+      );
+      await page.getByRole('button', { name: 'Cancel selection' }).click();
+      await expect.poll(() => dismissed(stub)).toHaveLength(1);
+      await expect
+        .poll(() => document.body.textContent)
+        .toContain('core.module/UNAVAILABLE');
+      await expect.element(waiting()).toBeVisible();
+    });
+
+    it('picks again for the load that runs now', async () => {
+      const { live, server, stub } = await pick(true);
+      server[0] = printer(
+        [
+          tool('0', {
+            assign: 'busy',
+            load_id: 'load-2',
+            unassign: 'busy',
+            reported: reported({ abbreviation: '' }),
+            pending: choice('discarded', { reason: 'load-interrupted' }),
+          }),
+        ],
+        { state: 'BUSY' },
+      );
+      live.state = 'MANIPULATING';
+      await expect.element(discarded()).toBeVisible();
+      await page.getByRole('button', { name: 'Choose again' }).click();
+      await page.getByRole('button', { name: /^PLA b/ }).click();
+      await page.getByRole('button', { name: 'Select for this load' }).click();
+      await expect.poll(() => sent(stub, 'PUT')).toHaveLength(2);
+      expect(sent(stub, 'PUT')[1]).toEqual({
+        material_uuid: 'b',
+        after_load: 'load-2',
+      });
+    });
+
+    it('sends a plain assign once the load it opened in finished', async () => {
+      const live = $state({ state: 'BUSY' });
+      const server: Answer[] = [busy()];
+      const stub = started(
+        {
+          [TOOLS]: server,
+          [`${TOOLS}/0`]: [{ status: 200, body: assignment() }],
+        },
+        fleetOf(live),
+      );
+      await render(PrinterMaterial, { deviceId: 'core', compact: true });
+      await open(true);
+      await page.getByRole('button', { name: /^PLA b/ }).click();
+      await expect
+        .element(page.getByRole('button', { name: 'Select for this load' }))
+        .toBeVisible();
+      server[0] = printer(
+        [
+          tool('0', {
+            load_id: 'load-1',
+            reported: reported({ abbreviation: 'PLA' }),
+          }),
+        ],
+        { load_finished: true },
+      );
+      live.state = 'IDLE';
+      await page.getByRole('button', { name: 'Confirm selection' }).click();
+      await expect
+        .poll(() => sent(stub, 'PUT'))
+        .toEqual([{ material_uuid: 'b' }]);
+    });
+
+    it('shows it on the tile, with why the module discarded it', async () => {
+      const { live, server } = await pick(false);
+      await userEvent.keyboard('{Escape}');
+      await expect
+        .element(page.getByText('Selected for this load: PLA b'))
+        .toBeVisible();
+      server[0] = done(choice('discarded', { reason: 'not-loaded' }), 'PLA');
+      live.state = 'IDLE';
+      await expect.element(page.getByText('Not assigned: PLA b')).toBeVisible();
+      await expect
+        .element(
+          page.getByText(
+            'The printer did not change the filament, so Materials did not assign the selection.',
+          ),
+        )
+        .toBeVisible();
+    });
+
+    it('keeps it through a read that failed', async () => {
+      const { live, server } = await pick(true);
+      server[0] = refused(503, 'core.module/UNAVAILABLE');
+      live.state = 'MANIPULATING';
+      await expect
+        .poll(() => document.body.textContent)
+        .toContain('core.module/UNAVAILABLE');
+      await expect.element(waiting()).toBeVisible();
+      await expect.element(discarded()).not.toBeInTheDocument();
+    });
   });
 
   it('lists favourites, then the catalogue, from one search', async () => {

@@ -776,7 +776,7 @@ func TestInstallShowsPnpmOnlyWhenItFails(t *testing.T) {
 			_, err := scaffold.Write(scaffold.Plan{
 				Name: "shelf", Title: "Shelf", Module: "github.com/acme/shelf",
 				Namespace: "com.github.aux.acme.shelf", Kind: assetKind, Version: firstVersion,
-				Dir: dir, Checkout: filepath.ToSlash(checkout), GoVersion: "1.26.11",
+				Dir: dir, Checkout: filepath.ToSlash(checkout), GoVersion: "1.27.5",
 				Library: ">=0.1.0 <1.0.0", UI: true,
 				Contributions: []scaffold.Contribution{{Slot: manifest.SlotPage, ID: "shelf", Title: "Shelf"}},
 			})
@@ -829,7 +829,7 @@ func TestInstallShPrintsOneLineWhenItPasses(t *testing.T) {
 			_, err := scaffold.Write(scaffold.Plan{
 				Name: "shelf", Title: "Shelf", Module: "github.com/acme/shelf",
 				Namespace: "com.github.aux.acme.shelf", Kind: initKind, Version: firstVersion,
-				Dir: dir, Checkout: filepath.ToSlash(checkout), GoVersion: "1.26.11",
+				Dir: dir, Checkout: filepath.ToSlash(checkout), GoVersion: "1.27.5",
 				Library: ">=0.1.0 <1.0.0", UI: true, Process: true,
 				Contributions: []scaffold.Contribution{{Slot: manifest.SlotPage, ID: "shelf", Title: "Shelf"}},
 			})

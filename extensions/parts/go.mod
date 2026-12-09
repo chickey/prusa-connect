@@ -12,7 +12,7 @@
 // requires a published sdk version and carries no replace.
 module github.com/prusa3d/parts
 
-go 1.26.11
+go 1.27.5
 
 require (
 	github.com/prusa3d/prusa-connect/sdk v0.0.0-00010101000000-000000000000

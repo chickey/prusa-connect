@@ -1,3 +1,5 @@
+import { STATE_PATH, textAt } from '@prusa/connect-ui/domain';
+import { untrack } from 'svelte';
 import type { ModuleHost } from '@prusa/connect-ui/slots';
 
 import type { MaterialsService, PrinterTools, Spool, Tool } from '../api';
@@ -55,6 +57,14 @@ function printerMaterials(
       if (mine !== reads) return;
       printer = answer;
       fault = undefined;
+      // The module writes a choice made during a load right after the load
+      // finishes, so a read that saw it still waiting is repeated.
+      if (
+        answer.load_finished &&
+        answer.tools.some((tool) => tool.pending?.state === 'waiting')
+      ) {
+        soon(PENDING_MS);
+      }
       // The weight is a detail: a failed read leaves it away and keeps the rows.
       const weighed = await readSpools(answer.tools).catch(() => undefined);
       if (mine === reads) spools = weighed ?? new Map();
@@ -71,6 +81,8 @@ function printerMaterials(
 
   /** How long a burst of telemetry settles before the tools are read again. */
   const SETTLE_MS = 300;
+  /** How long a finished load waits before its choices are read again. */
+  const PENDING_MS = 1000;
   /**
    * How often the tools are read while the page is in view: the event stream
    * does not tell of a nozzle the printer reports changed.
@@ -79,10 +91,10 @@ function printerMaterials(
   let settle: ReturnType<typeof setTimeout> | undefined;
 
   /** Reads the tools again once a burst of changes settles. */
-  const soon = (): void => {
+  const soon = (delay = SETTLE_MS): void => {
     if (host.signal.aborted || gone) return;
     clearTimeout(settle);
-    settle = setTimeout(() => void read(), SETTLE_MS);
+    settle = setTimeout(() => void read(), delay);
   };
 
   /**
@@ -105,7 +117,18 @@ function printerMaterials(
   const poll = setInterval(() => {
     if (!document.hidden && !gone) void read();
   }, POLL_MS);
+  const stopWatching = $effect.root(() => {
+    let seen: string | undefined;
+    $effect(() => {
+      const device = host.fleet.device(deviceId);
+      if (!device) return;
+      const current = `${String(device.connected)} ${textAt(device, STATE_PATH) ?? ''}`;
+      if (seen !== undefined && current !== seen) untrack(soon);
+      seen = current;
+    });
+  });
   const stop = (): void => {
+    stopWatching();
     reads += 1;
     clearInterval(poll);
     clearTimeout(settle);

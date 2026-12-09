@@ -418,6 +418,34 @@ func TestAFolderWithALongNameIsListedUnderThePathItWasAskedFor(t *testing.T) {
 	})
 }
 
+// A file read by its long path keeps the short file name (for example
+// PART~1.GCO) the printer names it by, which is the only name a later delete on
+// the printer carries.
+func TestAFileReadByItsLongPathKeepsItsShortName(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		rig := start(t, "MK4", withAutoRegistration, withPrinter(func(cfg *simulator.Config) {
+			cfg.Files = []simulator.File{{Path: "/usb/Tangle cube.bgcode", Size: 4096}}
+		}))
+		defer rig.stop(t)
+
+		rig.connect(t)
+		time.Sleep(time.Second)
+		synctest.Wait()
+
+		file, err := filesOf(t, rig.spy.inner).List(rig.ctx, "usb/Tangle cube.bgcode")
+		if err != nil {
+			t.Fatalf("List usb/Tangle cube.bgcode: %v", err)
+		}
+
+		if file.Directory.Name != "TANGLE~1.BGC" || file.Directory.DisplayName != "Tangle cube.bgcode" {
+			t.Errorf("the file's names are %q and %q, want the short one and the long one",
+				file.Directory.Name, file.Directory.DisplayName)
+		}
+	})
+}
+
 // A send into a long-named folder is judged by a listing of that folder, which
 // must read under the long name for the file to be found there.
 func TestAFileSentIntoALongNamedFolderLands(t *testing.T) {

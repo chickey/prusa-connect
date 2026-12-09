@@ -12,6 +12,7 @@ import (
 
 	"github.com/prusa3d/prusa-connect/internal/platform/devicestore"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
+	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
 
 // The print, from the state tree to the stored row.
@@ -698,4 +699,34 @@ func TestAnObjectCancelledThroughTheAPIIsSkippedOnThePrint(t *testing.T) {
 	})
 
 	require.False(t, cancelled.Current.Objects[0].Cancelled, "the other object was cancelled too")
+}
+
+// TestANewPrintsRowDoesNotTakeTheFiguresOfThePrintBefore is the flush half of
+// a driver clearing the figures of the print before with a null when it names
+// a new job number: the row of the new print stores no time left rather than
+// the old one.
+func TestANewPrintsRowDoesNotTakeTheFiguresOfThePrintBefore(t *testing.T) {
+	t.Parallel()
+
+	entry := &device{id: "p-alpha", state: map[string]json.RawMessage{}, budget: 1 << 16}
+
+	for _, patch := range []connectorapi.StatePatch{
+		{Path: "/state", Value: json.RawMessage(`"PRINTING"`)},
+		{Path: "/job/id", Value: json.RawMessage(`600`)},
+		{Path: "/job/progress", Value: json.RawMessage(`12`)},
+		{Path: "/job/time_remaining", Value: json.RawMessage(`10140`)},
+		{Path: "/job/progress", Value: json.RawMessage(`null`)},
+		{Path: "/job/time_remaining", Value: json.RawMessage(`null`)},
+		{Path: "/job/id", Value: json.RawMessage(`601`)},
+	} {
+		entry.record(patch)
+	}
+
+	record := devicestore.DeviceRecord{DeviceID: entry.id, LastSeen: startedAtInApp, State: entry.state}
+
+	row, held := jobRowOf(record, jobFactsOf(entry.state), "print-601")
+	require.True(t, held)
+	require.Equal(t, "601", row.DeviceJobID)
+	require.Zero(t, row.TimeRemaining, "the row of job 601 took the time left of job 600")
+	require.Zero(t, row.Progress, "the row of job 601 took the progress of job 600")
 }

@@ -663,3 +663,65 @@ func TestASecondPrintInOneSessionLeavesTheFirstPrintsWordBehind(t *testing.T) {
 	t.Logf("observed: %s reads %s for the second print of the session, and held %q through the "+
 		"idle frames between the two", jobStatePath, printer.dialogValue(jobStatePath), "STOPPED")
 }
+
+// TestANewPrintLeavesThePreviousPrintsReadingsBehind keeps the figures of a
+// stopped print off the next one. A print can be named seconds before the
+// firmware knows its time left, as when it starts in a filament dialog, and the
+// job number alone must clear the figures of the print before: a record flush
+// in that window stores whatever the tree holds on the new print's row.
+func TestANewPrintLeavesThePreviousPrintsReadingsBehind(t *testing.T) {
+	t.Parallel()
+
+	printer := standHostile(t)
+
+	printer.text(t, `{"event":"JOB_INFO","state":"PRINTING",`+
+		`"data":{"state":"PRINTING","path":"/usb/first.gcode","job_id":600}}`)
+	printer.text(t, `{"state":"PRINTING","job_id":600,"progress":12,"time_remaining":10140,"time_printing":900}`)
+	printer.awaitDialogTree(t, map[string]string{"/job/time_remaining": "10140", "/job/progress": "12"})
+
+	printer.text(t, `{"state":"STOPPED","job_id":600}`)
+	printer.awaitDialogTree(t, map[string]string{jobStatePath: `"STOPPED"`})
+
+	printer.text(t, `{"event":"JOB_INFO","state":"ATTENTION",`+
+		`"data":{"state":"PAUSED","path":"/usb/second.gcode","job_id":601}}`)
+	printer.awaitDialogTree(t, map[string]string{jobPathPath: `"/usb/second.gcode"`})
+
+	for _, path := range []string{"/job/progress", "/job/time_remaining", "/job/time_printing"} {
+		if held := printer.dialogValue(path); held != "null" {
+			t.Errorf("%s reads %s once job 601 was named, want null: that figure is job 600's", path, held)
+		}
+	}
+}
+
+// TestANewPrintsFirstReadingsSurviveTheNewNumber keeps the clearing from
+// eating the figures that arrive with the number, in one telemetry frame, and
+// from clearing a print named again after the 0 the firmware reports between
+// prints.
+func TestANewPrintsFirstReadingsSurviveTheNewNumber(t *testing.T) {
+	t.Parallel()
+
+	printer := standHostile(t)
+
+	printer.text(t, `{"state":"PRINTING","job_id":600,"progress":12,"time_remaining":10140}`)
+	printer.awaitDialogTree(t, map[string]string{"/job/time_remaining": "10140"})
+
+	printer.text(t, `{"state":"PRINTING","job_id":601,"progress":1,"time_remaining":1740}`)
+	printer.text(t, `{"state":"PRINTING","job_id":601,"temp_nozzle":215}`)
+	printer.awaitDialogTree(t, map[string]string{"/tools/0/nozzle_temp": "215"})
+
+	if held := printer.dialogValue("/job/time_remaining"); held != "1740" {
+		t.Errorf("/job/time_remaining reads %s, want 1740: the frame that named job 601 carried it", held)
+	}
+
+	if held := printer.dialogValue("/job/progress"); held != "1" {
+		t.Errorf("/job/progress reads %s, want 1: the frame that named job 601 carried it", held)
+	}
+
+	printer.text(t, `{"state":"PRINTING","job_id":0}`)
+	printer.text(t, `{"state":"PRINTING","job_id":601,"temp_nozzle":216}`)
+	printer.awaitDialogTree(t, map[string]string{"/tools/0/nozzle_temp": "216"})
+
+	if held := printer.dialogValue("/job/time_remaining"); held != "1740" {
+		t.Errorf("/job/time_remaining reads %s after 601, 0, 601, want 1740: it is the same print", held)
+	}
+}

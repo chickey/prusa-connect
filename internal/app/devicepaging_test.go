@@ -35,16 +35,16 @@ func TestTheFleetListPagesPastTheFirstFifty(t *testing.T) {
 		arrive(t, plane, fmt.Sprintf("SIM-%04d", i))
 	}
 
-	first, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 50}})
+	first, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Limit: 50})
 	require.NoError(t, err)
 	require.Len(t, first.Items, 50)
 	require.Equal(t, fleet, first.Total, "the answer says how many the caller may see over every page")
 
-	second, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 50, Offset: 50}})
+	second, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Limit: 50, Offset: 50})
 	require.NoError(t, err)
 	require.Len(t, second.Items, 50)
 
-	third, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 50, Offset: 100}})
+	third, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Limit: 50, Offset: 100})
 	require.NoError(t, err)
 	require.Len(t, third.Items, 20, "the last page is the remainder, and it is reachable")
 
@@ -93,7 +93,7 @@ func TestAPageIsNotShrunkByPrintersThisProcessHasNotMet(t *testing.T) {
 		require.NoError(t, plane.register(t.Context(), plane.idOf(identity), identity, ""))
 	}
 
-	page, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Page: httpapi.Page{Limit: 20}})
+	page, err := plane.List(t.Context(), fleetOwner, httpapi.DeviceQuery{Limit: 20})
 	require.NoError(t, err)
 	require.Len(t, page.Items, 20, "the page was cut before the rows with no entry were dropped")
 	require.Equal(t, known, page.Total)

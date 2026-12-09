@@ -157,10 +157,8 @@ func TestAMixedGrantQueryYieldsNoAuditFromEitherOrigin(t *testing.T) {
 	reader, _, _, milo := auditedPast(t)
 
 	both, err := reader.Facts(t.Context(), milo.String(), httpapi.HistoryFactQuery{
-		HistoryWindow: httpapi.HistoryWindow{
-			Origins: []event.Origin{
-				printerOrigin(t, alphaPrinter), printerOrigin(t, betaPrinter),
-			},
+		Origins: []event.Origin{
+			printerOrigin(t, alphaPrinter), printerOrigin(t, betaPrinter),
 		},
 	})
 	require.NoError(t, err)
@@ -168,9 +166,7 @@ func TestAMixedGrantQueryYieldsNoAuditFromEitherOrigin(t *testing.T) {
 		"a mixed-grant query over two origins answered an audit fact")
 
 	alone, err := reader.Facts(t.Context(), milo.String(), httpapi.HistoryFactQuery{
-		HistoryWindow: httpapi.HistoryWindow{
-			Origins: []event.Origin{printerOrigin(t, alphaPrinter)},
-		},
+		Origins: []event.Origin{printerOrigin(t, alphaPrinter)},
 	})
 	require.NoError(t, err)
 	require.Equal(t,
@@ -181,9 +177,7 @@ func TestAMixedGrantQueryYieldsNoAuditFromEitherOrigin(t *testing.T) {
 	// And the origin the grant does not cover stays closed when it is the only
 	// one named.
 	beta, err := reader.Facts(t.Context(), milo.String(), httpapi.HistoryFactQuery{
-		HistoryWindow: httpapi.HistoryWindow{
-			Origins: []event.Origin{printerOrigin(t, betaPrinter)},
-		},
+		Origins: []event.Origin{printerOrigin(t, betaPrinter)},
 	})
 	require.NoError(t, err)
 	require.Equal(t, map[string]int{event.TypeDeviceArrived: 1}, typesOf(beta))

@@ -58,6 +58,7 @@ const (
 	eventInfo         = "INFO"
 	eventJobInfo      = "JOB_INFO"
 	eventFileInfo     = "FILE_INFO"
+	eventFileChanged  = "FILE_CHANGED"
 	eventTransferInfo = "TRANSFER_INFO"
 	// The three ways a transfer ends. FINISHED is the only one that means the
 	// file is on the storage.

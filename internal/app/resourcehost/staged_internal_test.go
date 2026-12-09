@@ -339,7 +339,7 @@ func TestTheSurfaceAndTheGrantsCarryTheHostsStagedLimit(t *testing.T) {
 		}
 
 		require.Equal(t, []manifest.StagedRoute{{
-			Route: manifest.Route{Method: http.MethodPut, Path: "/files/{name}"}, MaxMiB: 2,
+			Method: http.MethodPut, Path: "/files/{name}", MaxMiB: 2,
 		}}, surfaced)
 		require.True(t, staged)
 		require.Equal(t, int64(surfaced[0].MaxMiB)<<20, route.limit)

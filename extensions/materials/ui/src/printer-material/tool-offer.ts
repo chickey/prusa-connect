@@ -6,7 +6,7 @@ import type { Translate } from '@prusa/connect-ui/i18n';
 import type { ModuleHost } from '@prusa/connect-ui/slots';
 
 import type { PrinterTools, Tool } from '../api';
-import { reasonText } from './reasons';
+import { selectableLoad, reasonText } from './reasons';
 import { circleOf } from './tool-view';
 
 export interface ToolOffer {
@@ -57,7 +57,9 @@ export const toolOffer = (
       ? [
           ...new Set(
             [
-              assign && printer.connected ? why('assign') : undefined,
+              assign && printer.connected && !selectableLoad(printer, tool)
+                ? why('assign')
+                : undefined,
               unload ? unloadWhy : undefined,
               unassign ? why('unassign') : undefined,
             ].filter((r) => r !== undefined),

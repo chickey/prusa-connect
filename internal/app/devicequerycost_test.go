@@ -70,7 +70,7 @@ func TestTheFleetListingCostsNoStatementPerPrinter(t *testing.T) {
 				{"a page and the rollup", httpapi.DeviceQuery{}},
 				{"only the printers with issues", httpapi.DeviceQuery{WithIssues: true}},
 				{"the far end of the fleet", httpapi.DeviceQuery{
-					Page: httpapi.Page{Limit: 50, Offset: 350},
+					Limit: 50, Offset: 350,
 				}},
 			} {
 				counted.Store(0)

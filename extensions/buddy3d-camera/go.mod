@@ -7,7 +7,7 @@
 // it to the checkout beside this directory.
 module github.com/prusa3d/buddy3d-camera
 
-go 1.26.11
+go 1.27.5
 
 replace github.com/prusa3d/prusa-connect/sdk => ../../sdk
 

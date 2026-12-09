@@ -287,7 +287,7 @@ type coreFlags struct {
 // parseFlags reads the core's flags and returns whatever followed them.
 func parseFlags(args []string) (coreFlags, []string, error) {
 	flags := flag.NewFlagSet(coreCommand, flag.ContinueOnError)
-	options := coreFlags{Options: app.Options{Version: install.CoreVersion()}}
+	options := coreFlags{Version: install.CoreVersion()}
 
 	flags.Usage = func() {
 		fmt.Fprintln(flags.Output(), usage+"\n\nflags of the core:")

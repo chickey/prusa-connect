@@ -101,6 +101,7 @@ func New(
 	mux.HandleFunc("PUT /printers/{device}/tools/{tool}", acting(s.operating(s.assign, nil)))
 	mux.HandleFunc("DELETE /printers/{device}/tools/{tool}", acting(s.operating(s.unassign, s.unassignGone)))
 	mux.HandleFunc("POST /printers/{device}/tools/{tool}/spool", acting(s.operating(s.addReported, nil)))
+	mux.HandleFunc("DELETE /printers/{device}/tools/{tool}/pending", acting(s.operating(s.dismiss, nil)))
 	mux.HandleFunc("POST /spools/{id}/merge", acting(s.mergeSpool))
 
 	// Everything else is this module's own 404, and the path it names is what

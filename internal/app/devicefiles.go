@@ -376,8 +376,8 @@ func (d *devices) printerChangedFile(entry *device, change connectorapi.FileChan
 	at := strings.Trim(change.File.Path, "/")
 	parent, segment := "", at
 
-	if cut := strings.LastIndex(at, "/"); cut >= 0 {
-		parent, segment = at[:cut], at[cut+1:]
+	if before, after, ok := strings.CutLast(at, "/"); ok {
+		parent, segment = before, after
 	}
 
 	if change.Rescan {
@@ -404,8 +404,8 @@ func (d *devices) printerChangedFile(entry *device, change connectorapi.FileChan
 	row := fileOf(change.File)
 	row.Path = folder + "/" + name
 
-	// A FILE_INFO names the file by its path alone, so the held row keeps the
-	// names the folder listing gave it.
+	// A held row stays under its long path, and keeps each name the change does
+	// not carry.
 	if at := slices.IndexFunc(listing.Items, func(item httpapi.DeviceFile) bool {
 		return sameEntry(item, row)
 	}); at >= 0 && !change.Removed {
@@ -472,7 +472,7 @@ func sameRow(a, b httpapi.DeviceFile) bool {
 	sameTime := a.Modified == nil && b.Modified == nil ||
 		a.Modified != nil && b.Modified != nil && a.Modified.Sub(*b.Modified).Abs() <= time.Second
 
-	return sameEntry(a, b) && a.Folder == b.Folder && a.Size == b.Size && sameTime
+	return sameEntry(a, b) && a.Folder == b.Folder && a.ReadOnly == b.ReadOnly && a.Size == b.Size && sameTime
 }
 
 // Thumbnail returns the picture a printer reads out of one print file on its
@@ -607,18 +607,18 @@ func (d *devices) arriving(id string, path string) bool {
 func (d *devices) listedVersion(id string, path string) previewKey {
 	asked := strings.TrimPrefix(path, "/")
 
-	cut := strings.LastIndexByte(asked, '/')
-	if cut < 0 {
+	folder, name, found := strings.CutLast(asked, "/")
+	if !found {
 		return previewKey{}
 	}
 
-	listing, ok := d.listings.get(id, asked[:cut])
+	listing, ok := d.listings.get(id, folder)
 	if !ok {
 		return previewKey{}
 	}
 
 	for _, file := range listing.Items {
-		if file.Folder || (file.Path != asked && !strings.EqualFold(file.Name, asked[cut+1:])) {
+		if file.Folder || (file.Path != asked && !strings.EqualFold(file.Name, name)) {
 			continue
 		}
 

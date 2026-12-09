@@ -15,6 +15,7 @@ export const operationTable = {
   "delete-location": { id: "delete-location", method: "DELETE", path: "/api/v1/modules/com.github.aux.prusa3d.materials/locations/{id}", response: "none", anonymous: false },
   "delete-spool": { id: "delete-spool", method: "DELETE", path: "/api/v1/modules/com.github.aux.prusa3d.materials/spools/{id}", response: "none", anonymous: false },
   "delete-spools": { id: "delete-spools", method: "POST", path: "/api/v1/modules/com.github.aux.prusa3d.materials/spools/delete", body: "application/json", response: "none", anonymous: false },
+  "dismiss-pending-tool": { id: "dismiss-pending-tool", method: "DELETE", path: "/api/v1/modules/com.github.aux.prusa3d.materials/printers/{device}/tools/{tool}/pending", response: "none", anonymous: false },
   "download-catalogue": { id: "download-catalogue", method: "POST", path: "/api/v1/modules/com.github.aux.prusa3d.materials/catalogue/download", response: "json", anonymous: false },
   "get-list-filters": { id: "get-list-filters", method: "GET", path: "/api/v1/modules/com.github.aux.prusa3d.materials/list-filters", response: "json", anonymous: false },
   "get-material": { id: "get-material", method: "GET", path: "/api/v1/modules/com.github.aux.prusa3d.materials/materials/{uuid}", response: "json", anonymous: false },
@@ -76,7 +77,7 @@ export interface Operations {
       body: NonNullable<operations["assign-tool"]["requestBody"]>["content"]["application/json"];
     },
     signal?: AbortSignal,
-  ): Promise<operations["assign-tool"]["responses"][200]["content"]["application/json"]>;
+  ): Promise<operations["assign-tool"]["responses"][200]["content"]["application/json"] | operations["assign-tool"]["responses"][202]["content"]["application/json"]>;
 
   /**
    * POST /api/v1/modules/com.github.aux.prusa3d.materials/custom-materials
@@ -146,6 +147,18 @@ export interface Operations {
   deleteSpools(
     request: {
       body: NonNullable<operations["delete-spools"]["requestBody"]>["content"]["application/json"];
+    },
+    signal?: AbortSignal,
+  ): Promise<void>;
+
+  /**
+   * DELETE /api/v1/modules/com.github.aux.prusa3d.materials/printers/{device}/tools/{tool}/pending
+   *
+   * Cancel a choice made during a load
+   */
+  dismissPendingTool(
+    request: {
+      path: operations["dismiss-pending-tool"]["parameters"]["path"];
     },
     signal?: AbortSignal,
   ): Promise<void>;
@@ -421,6 +434,7 @@ export function bindOperations(transport: Transport): Operations {
     deleteLocation: (request, signal) => transport.call(operationTable["delete-location"], request, signal),
     deleteSpool: (request, signal) => transport.call(operationTable["delete-spool"], request, signal),
     deleteSpools: (request, signal) => transport.call(operationTable["delete-spools"], request, signal),
+    dismissPendingTool: (request, signal) => transport.call(operationTable["dismiss-pending-tool"], request, signal),
     downloadCatalogue: (request = {}, signal) => transport.call(operationTable["download-catalogue"], request, signal),
     getListFilters: (request = {}, signal) => transport.call(operationTable["get-list-filters"], request, signal),
     getMaterial: (request, signal) => transport.call(operationTable["get-material"], request, signal),

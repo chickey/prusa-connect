@@ -421,12 +421,12 @@ func servesContract(instance ref.Ref, declared int) error {
 // name, with the publisher namespace taken off. The artefact belongs to the
 // type and not to the instance, so two instances of one type launch one file.
 func artefactName(typeName string) string {
-	cut := strings.LastIndex(typeName, extension.QualifiedSeparator)
-	if cut < 0 {
+	_, after, ok := strings.CutLast(typeName, extension.QualifiedSeparator)
+	if !ok {
 		return typeName
 	}
 
-	return typeName[cut+1:]
+	return after
 }
 
 // liveChildren is every module process the host launched and has not yet

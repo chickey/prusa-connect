@@ -271,17 +271,17 @@ func TestTheListingCarriesTheUIObjectOfADrawingModuleOnly(t *testing.T) {
 	store.instances[asset.Path()] = drawing
 
 	store.instances[instance.Path()] = ResourceInstance{
-		ResourceSpec: ResourceSpec{Type: "acme/planner", Enabled: true},
-		Kind:         instance.Kind().String(),
-		Name:         instance.ID(),
-		UID:          "01J0SINKFARM",
-		Runtime:      "service",
-		Namespace:    moduleNamespace,
-		OpenAPIURL:   ModuleOpenAPIPath(moduleNamespace),
-		Source:       "file",
-		Version:      store.version,
-		Generation:   1,
-		Status:       ResourceStatus{State: "ready", Serving: true, Conditions: []ResourceCondition{}},
+		Type: "acme/planner", Enabled: true,
+		Kind:       instance.Kind().String(),
+		Name:       instance.ID(),
+		UID:        "01J0SINKFARM",
+		Runtime:    "service",
+		Namespace:  moduleNamespace,
+		OpenAPIURL: ModuleOpenAPIPath(moduleNamespace),
+		Source:     "file",
+		Version:    store.version,
+		Generation: 1,
+		Status:     ResourceStatus{State: "ready", Serving: true, Conditions: []ResourceCondition{}},
 	}
 
 	server := serverWith(t, store)

@@ -366,8 +366,8 @@ func TestAWrongPasswordAndAnUnknownUserReadTheSame(t *testing.T) {
 	t.Parallel()
 
 	handler := serverWithAccounts(t, &oneGoodAccount{
-		fakeAccounts: fakeAccounts{info: AuthInfo{Provider: "local", Credentials: true}},
-		username:     "owner@example.com",
+		info:     AuthInfo{Provider: "local", Credentials: true},
+		username: "owner@example.com",
 	}, &fakeGrantStore{}).Handler()
 
 	cases := map[string]string{

@@ -48,15 +48,11 @@ func (s *stuckProbeSession) Probe() connectorapi.Set {
 
 func newStuckProbeSession(serial string) *stuckProbeSession {
 	return &stuckProbeSession{
-		talkingSession: talkingSession{
-			countedSession: countedSession{
-				identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-				patches:  make(chan connectorapi.StatePatch),
-			},
-			answer: connectorapi.Result{OK: true},
-		},
-		called:  make(chan struct{}),
-		release: make(chan struct{}),
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		answer:   connectorapi.Result{OK: true},
+		called:   make(chan struct{}),
+		release:  make(chan struct{}),
 	}
 }
 
@@ -98,14 +94,10 @@ func TestASlowProbeStillNarrowsWhatThePrinterIsOffered(t *testing.T) {
 			capability.NewResolver(profile.Registry{}, discard()), "")
 
 		session := &slowProbeSession{
-			talkingSession: talkingSession{
-				countedSession: countedSession{
-					identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: "SIM-SLOW-PROBE"},
-					patches:  make(chan connectorapi.StatePatch),
-				},
-				answer: connectorapi.Result{OK: true},
-			},
-			probe: connectorapi.Set{connectorapi.Capability(nozzleVerb): {Flag: true}},
+			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: "SIM-SLOW-PROBE"},
+			patches:  make(chan connectorapi.StatePatch),
+			answer:   connectorapi.Result{OK: true},
+			probe:    connectorapi.Set{connectorapi.Capability(nozzleVerb): {Flag: true}},
 		}
 
 		t.Cleanup(func() { close(session.patches) })
@@ -166,11 +158,9 @@ func TestAPrinterWhoseDriverPanicsWhileReportingWhatItHasArrivesAnyway(t *testin
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &panickingProbeSession{talkingSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: "SIM-PANIC-PROBE"},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		answer: connectorapi.Result{OK: true},
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: "SIM-PANIC-PROBE"},
+		patches:  make(chan connectorapi.StatePatch),
+		answer:   connectorapi.Result{OK: true},
 	}}
 
 	_, err := host.Admit(t.Context(), session.identity)

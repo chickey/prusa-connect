@@ -4,6 +4,18 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.2.6 - 2026-12-09
+
+### Changed
+
+- The code that measures the memory a slice uses is tidied for the Go 1.27 linters. It measures the same as before.
+
+## 0.2.5 - 2026-12-09
+
+### Changed
+
+- Built with Go 1.27.5.
+
 ## 0.2.4 - 2026-11-26
 
 ### Changed

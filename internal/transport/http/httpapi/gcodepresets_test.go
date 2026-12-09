@@ -280,9 +280,9 @@ func TestAPresetRunsOnAPrinterThroughTheSameStopRule(t *testing.T) {
 
 	presets := seededPresets()
 	presets.presets["long"] = GCodePreset{
-		GCodePresetSpec: GCodePresetSpec{Steps: []string{"G28", "M109 S215", "G1 E10"}},
-		Name:            "long",
-		Version:         "v1",
+		Steps:   []string{"G28", "M109 S215", "G1 E10"},
+		Name:    "long",
+		Version: "v1",
 	}
 
 	fleet := &gcodeFleetStub{

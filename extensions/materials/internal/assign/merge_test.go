@@ -16,7 +16,7 @@ import (
 func lastReport(t *testing.T, r connectorapi.ReportedMaterial) json.RawMessage {
 	t.Helper()
 
-	out, err := stock.EncodeReport(r)
+	out, err := stock.EncodeReport(r, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +70,17 @@ func TestMerge(t *testing.T) {
 	printerPETG := &stock.Assignment{
 		By: stock.ByPrinter, Abbreviation: "PETG", ColorRGBA: "#ffffff",
 		Reported: lastReport(t, connectorapi.ReportedMaterial{ColorRGBA: "#ffffff", Properties: profile}),
+	}
+
+	// overCustom: a person put a PC spool on a tool that reported the custom
+	// name ABS-PC, which the stored report keeps.
+	overCustom := &stock.Assignment{
+		By: stock.ByPerson, MaterialUUID: mat, Abbreviation: "PC", Type: "PC", SpoolID: &spool,
+	}
+	if raw, err := stock.EncodeReport(connectorapi.ReportedMaterial{}, "ABS-PC"); err == nil {
+		overCustom.Reported = raw
+	} else {
+		t.Fatal(err)
 	}
 
 	keep, replace, drop := Outcome{Keep: true}, Outcome{Replace: true}, Outcome{Drop: true}
@@ -140,6 +151,14 @@ func TestMerge(t *testing.T) {
 			report("PLA", nil), keep},
 		{"alias TPU", enriched("TPU"), report("FLEX", nil), keep},
 		{"custom name assigned", enriched("CUSTOM1"), report("CUSTOM1", nil), keep},
+		// MayAssign lets a person put any material on a custom name.
+		{"a person's material over a custom name", enriched("PC"), report("ABS-PC", nil), keep},
+		{"the printer's own over a custom name", printerPETG, report("ABS-PC", nil), replace},
+		{"the same custom name again", overCustom, report("ABS-PC", nil), keep},
+		// The module missed the empty report between two filaments.
+		{"another custom name", overCustom, report("MY-PETG", nil), replace},
+		{"a known type that matches", overCustom, report("PC", nil), keep},
+		{"a known type that does not match", overCustom, report("PLA", nil), replace},
 		{"alias TPE", enriched("TPE"), report("FLEX", nil), keep},
 		{"alias PCCF", enriched("PCCF"), report("PC", nil), keep},
 		{"alias in the catalogue's case", enriched("Wood"), report("PLA", nil), keep},

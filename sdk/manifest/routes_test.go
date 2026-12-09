@@ -39,7 +39,7 @@ func TestARoutesBlockReadsPublicAndStagedRoutes(t *testing.T) {
 	}
 
 	wantStaged := []manifest.StagedRoute{
-		{Route: manifest.Route{Method: "PUT", Path: "/app/teams/{team}/files/raw"}, MaxMiB: 1024},
+		{Method: "PUT", Path: "/app/teams/{team}/files/raw", MaxMiB: 1024},
 	}
 	if !slices.Equal(held.Routes.Staged, wantStaged) {
 		t.Errorf("staged = %+v, want %+v", held.Routes.Staged, wantStaged)

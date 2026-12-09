@@ -144,6 +144,60 @@ func (p *Printer) removeEntry(path string, folder bool) bool {
 	return true
 }
 
+// AddFileFromLink puts a file on the storage the way a PrusaLink upload does,
+// and volunteers the FILE_INFO the firmware sends for a file created there:
+// no command id, the short file name path (for example usb/PART~1.GCO) and the
+// long name. While no server is connected it changes nothing and reports false,
+// as it does for a file it cannot place.
+func (p *Printer) AddFileFromLink(file File) bool {
+	p.mu.Lock()
+	conn := p.conn
+	placed := conn != nil && p.plant(file)
+	p.mu.Unlock()
+
+	if !placed {
+		return false
+	}
+
+	data, found := p.fileInfoData(file.Path)
+	if !found {
+		return false
+	}
+
+	return p.send(conn, event{Event: eventFileInfo, State: p.State(), Data: data}) == nil
+}
+
+// DeleteFileFromLink deletes a file the way a PrusaLink delete does, and sends
+// the FILE_CHANGED the firmware sends then. old_path is the path as the delete
+// gave it, and since the file is gone its name is that path's last segment.
+// The USB drive's free space comes with it while one is in. While no server is
+// connected it changes nothing and reports false, as it does for a file it
+// cannot delete.
+func (p *Printer) DeleteFileFromLink(path string) bool {
+	p.mu.Lock()
+	conn := p.conn
+	p.mu.Unlock()
+
+	if conn == nil || !p.removeEntry(path, false) {
+		return false
+	}
+
+	data := map[string]any{
+		"old_path": path,
+		"file":     map[string]any{"name": baseName(path), "type": nodePrintFile},
+	}
+
+	p.mu.Lock()
+	for _, device := range p.storages {
+		if device.Mountpoint == "/usb" {
+			data["free_space"] = device.FreeSpace
+		}
+	}
+	p.mu.Unlock()
+
+	return p.send(conn, event{Event: eventFileChanged, State: p.State(), Data: data}) == nil
+}
+
 // holdsLocked reports whether the storage holds an entry at a path, by either
 // of its names and without regard to case, as FAT finds one. The caller holds
 // the lock.
@@ -184,6 +238,8 @@ func (p *Printer) fileInfoData(path string) (map[string]any, bool) {
 
 	data := nodeData(node)
 	data["path"] = shortPath(node.Path)
+	// The node itself carries no short name: only its path.
+	delete(data, "name")
 
 	if !node.Folder {
 		// The firmware reads the picture out of a print file only when it is
@@ -493,8 +549,8 @@ func normalisePath(path string) string {
 }
 
 func baseName(path string) string {
-	if index := strings.LastIndex(path, "/"); index >= 0 {
-		return path[index+1:]
+	if _, after, ok := strings.CutLast(path, "/"); ok {
+		return after
 	}
 
 	return path

@@ -280,12 +280,12 @@ func (t *tree) listBelow(ctx context.Context, at storeAddress) ([]byte, error) {
 func parseStoreAddress(rest string) (storeAddress, error) {
 	rest = strings.Trim(rest, "/")
 
-	head, text, found := cutLast(rest)
+	head, text, found := strings.CutLast(rest, "/")
 	if !found {
 		return storeAddress{}, fmt.Errorf("the address names no identity: %q", rest)
 	}
 
-	node, instance, found := cutLast(head)
+	node, instance, found := strings.CutLast(head, "/")
 	if !found {
 		return storeAddress{}, fmt.Errorf("the address names no instance: %q", rest)
 	}
@@ -308,14 +308,4 @@ func parseStoreAddress(rest string) (storeAddress, error) {
 	}
 
 	return at, nil
-}
-
-// cutLast splits s around its last slash.
-func cutLast(s string) (before, after string, found bool) {
-	at := strings.LastIndex(s, "/")
-	if at < 0 {
-		return "", "", false
-	}
-
-	return s[:at], s[at+1:], true
 }

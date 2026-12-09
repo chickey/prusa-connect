@@ -30,7 +30,8 @@ export interface TelemetrySample {
   readonly deviceId: string;
   /** The path in the printer's state tree, for example `/tools/0/nozzle_temp`. */
   readonly path: string;
-  readonly value: TelemetryValue;
+  /** Null when the core removed the reading: the printer no longer reports it. */
+  readonly value: TelemetryValue | null;
 }
 
 const SUBJECT_PREFIX = 'device:';
@@ -61,8 +62,9 @@ const valueOf = (given: unknown): TelemetryValue | undefined => {
 
 /**
  * Reads one telemetry frame. It answers undefined for a frame that names no
- * printer, no path or no scalar value. The core publishes no payload schema,
- * so every member is read behind a check rather than trusted.
+ * printer, no path, or a value that is neither a scalar nor null. The core
+ * publishes no payload schema, so every member is read behind a check rather
+ * than trusted.
  */
 export const sampleOf = (event: StreamEvent): TelemetrySample | undefined => {
   const deviceId = deviceIdOf(event);
@@ -74,6 +76,8 @@ export const sampleOf = (event: StreamEvent): TelemetrySample | undefined => {
   const named = payload as { path?: unknown; value?: unknown };
   const path = typeof named.path === 'string' ? named.path : '';
   if (path === '') return undefined;
+
+  if (named.value === null) return { deviceId, path, value: null };
 
   const value = valueOf(named.value);
   if (value === undefined) return undefined;

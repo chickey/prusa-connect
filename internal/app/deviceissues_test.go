@@ -300,7 +300,7 @@ func TestTheIssueFilterNarrowsThePageAndNotTheRollup(t *testing.T) {
 	// smaller than the number of printers that need somebody, so a rollup
 	// counted from the items would come back short.
 	windowed, err := plane.List(t.Context(), fleetOwner,
-		httpapi.DeviceQuery{Page: httpapi.Page{Limit: 2}})
+		httpapi.DeviceQuery{Limit: 2})
 	require.NoError(t, err)
 	require.Len(t, windowed.Items, 2)
 	require.Equal(t, all.Issues, windowed.Issues,
@@ -326,7 +326,7 @@ func TestTheIssueFilterNarrowsThePageAndNotTheRollup(t *testing.T) {
 	// The filter composes with the window rather than replacing it: the offset
 	// counts the printers that matched, not the printers that were walked.
 	second, err := plane.List(t.Context(), fleetOwner,
-		httpapi.DeviceQuery{Page: httpapi.Page{Limit: 1, Offset: 1}, WithIssues: true})
+		httpapi.DeviceQuery{Limit: 1, Offset: 1, WithIssues: true})
 	require.NoError(t, err)
 	require.Len(t, second.Items, 1)
 	require.Equal(t, only.Items[1].ID, second.Items[0].ID)

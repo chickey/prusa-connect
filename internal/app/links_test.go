@@ -108,9 +108,9 @@ func (g fakeGraph) RequireResource(
 // declaredLink is the link module as the inventory holds it.
 func declaredLink(enabled bool) httpapi.ResourceInstance {
 	return httpapi.ResourceInstance{
-		ResourceSpec: httpapi.ResourceSpec{Type: "com.example.fractal/fractal", Enabled: enabled},
-		Kind:         ref.KindLink.String(),
-		Name:         "fractal",
+		Type: "com.example.fractal/fractal", Enabled: enabled,
+		Kind: ref.KindLink.String(),
+		Name: "fractal",
 	}
 }
 

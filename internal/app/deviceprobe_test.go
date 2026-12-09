@@ -47,14 +47,10 @@ func arriveProbing(t *testing.T, plane *devices, serial string, probe connectora
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &probingSession{
-		talkingSession: talkingSession{
-			countedSession: countedSession{
-				identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-				patches:  make(chan connectorapi.StatePatch),
-			},
-			answer: connectorapi.Result{OK: true},
-		},
-		probe: probe,
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		answer:   connectorapi.Result{OK: true},
+		probe:    probe,
 	}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

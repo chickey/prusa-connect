@@ -287,6 +287,17 @@ func (s *Session) dispatchEvent(ctx context.Context, current *link, message inbo
 // the same sequence, and each value is passed through as the printer encoded
 // it: a driver that re-encodes a number changes it.
 func (s *Session) dispatchTelemetry(message inboundMessage) {
+	// The job number is remembered as well as reported. SEND_JOB_INFO names the
+	// print it is asking about and telemetry is where the number comes from, so
+	// a driver that only forwarded it would have nothing to ask with.
+	//
+	// It is noted before the frame's readings are reported, because a new number
+	// clears the readings of the print before, and a reading this same frame
+	// carries is the new print's.
+	if raw, present := message.fields["job_id"]; present {
+		s.noteReportedJobID(raw)
+	}
+
 	keys := make([]string, 0, len(message.fields))
 
 	for key := range message.fields {
@@ -313,13 +324,6 @@ func (s *Session) dispatchTelemetry(message inboundMessage) {
 
 	s.reportToolTelemetry(message.fields)
 	s.reportChamber(message.fields)
-
-	// The job number is remembered as well as reported. SEND_JOB_INFO names the
-	// print it is asking about and telemetry is where the number comes from, so
-	// a driver that only forwarded it would have nothing to ask with.
-	if raw, present := message.fields["job_id"]; present {
-		s.noteReportedJobID(raw)
-	}
 
 	// The machine's own state is the second thing that says the print moved,
 	// and the one that catches a print that ended or was paused at the machine

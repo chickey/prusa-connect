@@ -40,7 +40,7 @@ func TestTrialRequiresBundledAndPreviouslyServingExtensions(t *testing.T) {
 		queue:  {Serving: false},
 	}}
 	journal := upgrade.Journal{Extensions: []upgrade.StagedExtension{{
-		BundleExtension: upgrade.BundleExtension{Kind: "sink", Name: "offline"},
+		Kind: "sink", Name: "offline",
 	}}}
 	impacts := []upgrade.ModuleImpact{
 		{Module: spools.String(), Outcome: "ok"},

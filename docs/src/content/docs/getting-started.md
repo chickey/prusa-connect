@@ -30,7 +30,7 @@ Prusa Connect is one server on your own network. Printers dial it, and
 you drive them over its API. This page starts the server with a fleet of
 simulated printers, reads one of them, and then connects a real one.
 
-You need Go 1.26 or Docker, and port `8080` has to be free. No configuration
+You need Go 1.27 or Docker, and port `8080` has to be free. No configuration
 file and no certificate is needed.
 
 | you want | run |

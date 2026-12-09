@@ -67,6 +67,9 @@ export type Reason = components['schemas']['Reason'];
 /** A material or a spool to put on a tool, one of the two. */
 export type AssignRequest = components['schemas']['AssignRequest'];
 
+/** A material or a spool picked during a load, and what became of it. */
+export type PendingChoice = components['schemas']['PendingChoice'];
+
 /** What the person narrowed the list to. A field left out keeps every row. */
 export type ListQuery = NonNullable<
   operations['list-materials']['parameters']['query']
@@ -145,13 +148,18 @@ export interface MaterialsService {
   ): Promise<PrinterPage>;
   /** One printer's tools. A printer the caller may not observe is NOT_FOUND. */
   tools(device: string, signal?: AbortSignal): Promise<PrinterTools>;
-  /** Puts a material or a spool on a tool. */
+  /**
+   * Puts a material or a spool on a tool. With after_load while that load
+   * runs, the module keeps the choice and answers it as pending.
+   */
   assign(
     device: string,
     tool: string,
     body: AssignRequest,
     signal?: AbortSignal,
-  ): Promise<Assignment>;
+  ): Promise<Assignment | PendingChoice>;
+  /** Cancels the choice made on a tool during a load. */
+  dismiss(device: string, tool: string, signal?: AbortSignal): Promise<void>;
   /** Takes the person's assignment off a tool. */
   unassign(device: string, tool: string, signal?: AbortSignal): Promise<void>;
   /** Adds the spool the printer read off its NFC tag, and puts it on the tool. */
@@ -247,6 +255,12 @@ export const materialsOn = (host: ModuleHost): MaterialsService => {
       await routes.assignTool({ path: { device, tool }, body }, ended(signal)),
     unassign: async (device, tool, signal) => {
       await routes.unassignTool({ path: { device, tool } }, ended(signal));
+    },
+    dismiss: async (device, tool, signal) => {
+      await routes.dismissPendingTool(
+        { path: { device, tool } },
+        ended(signal),
+      );
     },
     addReported: async (device, tool, signal) =>
       await routes.addReportedSpool({ path: { device, tool } }, ended(signal)),

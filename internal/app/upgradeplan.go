@@ -291,11 +291,9 @@ func (m *maintenance) stageOffered(
 	}
 
 	return upgrade.StagedExtension{
-		BundleExtension: upgrade.BundleExtension{
-			Module: release.Module, Name: held.manifest.Name, Kind: held.manifest.Kind,
-			Version: held.manifest.Version, CoreRange: held.manifest.Core,
-			ContractMajor: held.manifest.ContractMajor, Path: "modules/" + name, SHA256: sum, Size: size,
-		},
+		Module: release.Module, Name: held.manifest.Name, Kind: held.manifest.Kind,
+		Version: held.manifest.Version, CoreRange: held.manifest.Core,
+		ContractMajor: held.manifest.ContractMajor, Path: "modules/" + name, SHA256: sum, Size: size,
 		StagedPath: path,
 		Source:     release.Source,
 	}, nil

@@ -69,6 +69,20 @@ describe('LiveTelemetry', () => {
     expect(store.frames).toBe(0);
   });
 
+  // A new print clears the figures of the print before with a null, and an
+  // open printer page must not keep showing them.
+  it('drops a reading the core removes with a null, and keeps its points', () => {
+    const store = createLiveTelemetry(stubClient(), 'printer-1');
+
+    store.apply(sampled('printer-1', '/job/time_remaining', 10140));
+    store.apply(sampled('printer-1', '/job/time_remaining', null));
+
+    expect(store.value('/job/time_remaining')).toBeUndefined();
+    expect(store.paths).toEqual([]);
+    expect(store.points('/job/time_remaining')).toHaveLength(1);
+    expect(store.frames).toBe(2);
+  });
+
   it('ignores a value that is neither a number, a word nor a flag', () => {
     const store = createLiveTelemetry(stubClient(), 'printer-1');
 

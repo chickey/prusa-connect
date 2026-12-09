@@ -417,9 +417,7 @@ func (c *cameraSettings) setting(row devicestore.Camera) httpapi.CameraSetting {
 
 	return httpapi.CameraSetting{
 		Name: row.ID,
-		CameraSpec: httpapi.CameraSpec{
-			Type: row.Type, Config: httpapi.ResourceConfig(resource.Redact(options, known, row.Config)),
-		},
+		Type: row.Type, Config: httpapi.ResourceConfig(resource.Redact(options, known, row.Config)),
 		Version: cameraVersion(row),
 	}
 }

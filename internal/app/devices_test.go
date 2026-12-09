@@ -425,11 +425,9 @@ func arriveTalking(
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &talkingSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		answer: answer,
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		answer:   answer,
 	}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

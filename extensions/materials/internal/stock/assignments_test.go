@@ -360,13 +360,14 @@ func TestAStoredReportKeepsItsOwnNames(t *testing.T) {
 		FullWeight: new(1000.0), Properties: map[string]float64{"min_print_temperature": 190},
 	}
 
-	raw, err := EncodeReport(r)
+	raw, err := EncodeReport(r, "PLA")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	want := `{"instance_uuid":"i-1","package_uuid":"p-1","material_uuid":"m-1","type":"PLA",` +
-		`"color_rgba":"#ff0000ff","full_weight_g":1000,"properties":{"min_print_temperature":190}}`
+		`"color_rgba":"#ff0000ff","full_weight_g":1000,"properties":{"min_print_temperature":190},` +
+		`"abbreviation":"PLA"}`
 	if string(raw) != want {
 		t.Errorf("the report is stored as %s, want %s", raw, want)
 	}
@@ -378,6 +379,14 @@ func TestAStoredReportKeepsItsOwnNames(t *testing.T) {
 
 	if back, err = DecodeReport(nil); err != nil || !reflect.DeepEqual(back, connectorapi.ReportedMaterial{}) {
 		t.Errorf("no stored report reads as %+v (%v)", back, err)
+	}
+
+	if name := ReportedName(raw); name != "PLA" {
+		t.Errorf("the stored report names %q, want PLA", name)
+	}
+
+	if name := ReportedName(json.RawMessage(`{"type":"PLA"}`)); name != "" {
+		t.Errorf("a report stored without a name names %q", name)
 	}
 }
 

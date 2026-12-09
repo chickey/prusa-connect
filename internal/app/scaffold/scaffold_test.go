@@ -42,7 +42,7 @@ func TestASlotTemplateReadsItsOwnContributionNotThePlans(t *testing.T) {
 	t.Parallel()
 
 	data := slotContext{
-		Plan:         Plan{Name: "shelf", Title: "Plan Title"},
+		Name: "shelf", Title: "Plan Title",
 		Contribution: Contribution{Slot: manifest.SlotPage, ID: "shelf", Title: "Contribution Title"},
 	}
 

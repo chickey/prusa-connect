@@ -50,7 +50,7 @@ Every command below was run in the order it appears, and the output is what it p
 
 | requirement | why |
 | --- | --- |
-| Go 1.26.11, the version `sdk/go.mod` declares | the scaffold copies it into the driver's `go.mod` |
+| Go 1.27.5, the version `sdk/go.mod` declares | the scaffold copies it into the driver's `go.mod` |
 | a checkout of `prusa-connect` | the sdk module carries no published version. `go get github.com/prusa3d/prusa-connect/sdk` resolves nothing, so the scaffold writes a `replace` pointing at the `sdk` directory of a checkout |
 
 The version above is checked, not remembered. `scripts/check-go-version.sh` compares this page, `go.mod` and `sdk/go.mod`, and fails when one of the three says something different.

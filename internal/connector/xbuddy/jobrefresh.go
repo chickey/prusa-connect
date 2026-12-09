@@ -399,7 +399,8 @@ func (s *Session) jobStateHoldsAnEnd() bool {
 // for one print: without this, the STOPPED of the print before would refuse
 // every state the next print reports and the second print of a session would
 // never leave STOPPED. The objects of the print before go with it, for the same
-// reason: see forgetTheObjects.
+// reason: see forgetTheObjects, and so do its readings: see
+// forgetThePreviousReadings.
 //
 // Only a print of its own retires it, and 0 is not one. Job numbers travel as
 // uint16 and the firmware reports 0 between prints, for the machine that has
@@ -415,6 +416,7 @@ func (s *Session) noteJobID(id int64) {
 	if id > 0 {
 		s.forgetTheOutcome()
 		s.forgetTheObjects(id)
+		s.forgetThePreviousReadings(id)
 
 		if s.jobStateHoldsAnEnd() {
 			s.forgetHowThePrintEnded()
@@ -437,6 +439,36 @@ func (s *Session) noteJobID(id int64) {
 func (s *Session) forgetHowThePrintEnded() {
 	s.jobState.Store(nil)
 	s.report(connectorapi.StatePatch{Path: jobStatePath, Value: json.RawMessage(dialogAbsent)})
+}
+
+// previousPrintReadings are the paths that describe one print in figures. The
+// firmware leaves the time left out of telemetry until it knows it, which can
+// be seconds after it names a new job number.
+//
+//nolint:gochecknoglobals // a lookup table, read-only after init.
+var previousPrintReadings = []string{
+	connectorapi.JobProgressPath,
+	connectorapi.JobTimeRemainingPath,
+	connectorapi.JobTimePrintingPath,
+}
+
+// forgetThePreviousReadings drops the figures of the print before, from the
+// state tree, for a machine that has named a print other than the one they
+// belong to. Left standing, a record flush stores them on the new print's row.
+// A patch of null is how this dialect says a node is gone.
+//
+// The same print named again keeps them, as forgetTheObjects keeps the objects:
+// a job number of 0 names no print, so 42, 0, 42 is still print 42. The first
+// print a session names has no print before it, and its tree starts empty.
+func (s *Session) forgetThePreviousReadings(job int64) {
+	held := s.readingsJob.Swap(job)
+	if held == jobIDUnknown || held == job {
+		return
+	}
+
+	for _, path := range previousPrintReadings {
+		s.report(connectorapi.StatePatch{Path: path, Value: json.RawMessage(dialogAbsent)})
+	}
 }
 
 // noteReportedJobID reads a job number off a telemetry value. A frame that

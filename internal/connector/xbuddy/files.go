@@ -490,6 +490,14 @@ func listingFrom(raw json.RawMessage) (connectorapi.Listing, bool) {
 	}
 
 	directory := fileOf(frame.Data, relativePath(frame.Data.Path))
+
+	// The firmware names a file by its short file name path (for example
+	// usb/PART~1.GCO) and sends no short name for it. A delete on the printer
+	// names it by that path alone, so the short name is its last segment.
+	if !directory.Folder {
+		directory.Name = baseName(directory.Path)
+	}
+
 	directory.Preview = previewOf(frame.Data.Preview)
 	directory.EstimatedSeconds = estimateOf(frame.Data)
 	directory.PrinterModel = headerText(frame.Data.PrinterModel)

@@ -51,7 +51,7 @@ Every command below was run in the order it appears, and the output is what it p
 
 | requirement | why |
 | --- | --- |
-| Go as `sdk/go.mod` declares it, 1.26.11 | the sdk module pins it |
+| Go as `sdk/go.mod` declares it, 1.27.5 | the sdk module pins it |
 | a checkout of `prusa-connect` | the sdk module carries no published version, so `go.mod` carries a `replace` pointing at the `sdk` directory of a checkout |
 | a running server | [run the server](./getting-started.md) covers both ways to start one |
 
@@ -78,7 +78,7 @@ Two files. `go.mod` names the sdk and where to find it:
 ```go
 module github.com/acme/spool-tracker
 
-go 1.26.11
+go 1.27.5
 
 require github.com/prusa3d/prusa-connect/sdk v0.0.0
 
@@ -681,7 +681,7 @@ anything refuses, because half a module and half a skeleton compiles.
 
 Before it asks anything else, it checks the tools the module's halves are
 built with. A UI needs Node 22.12.0 or newer and pnpm, and a process needs Go
-1.26.11 or newer. pnpm only has to be installed, at any version. It switches
+1.27.5 or newer. pnpm only has to be installed, at any version. It switches
 itself to the version the generated `ui/package.json` pins. A missing or too-old tool
 stops it before anything is written, with one line per tool saying how to
 get it.

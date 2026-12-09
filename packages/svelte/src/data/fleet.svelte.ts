@@ -297,6 +297,13 @@ export const withReading = (row: Device, reading: Reading): Device => {
       Object.entries(row.state).filter(([held]) => held !== path),
     );
 
+    // A print's number that is gone is zero, as the listing renders it, so a
+    // new print does not carry the figure of the print before.
+    const gone = JOB_NUMBER_FIELD[path];
+    if (gone !== undefined && row.job != null) {
+      return { ...row, job: { ...row.job, [gone.field]: 0 }, state };
+    }
+
     return { ...row, state };
   }
 

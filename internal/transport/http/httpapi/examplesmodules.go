@@ -49,13 +49,11 @@ func moduleInstallExamples() map[string]operationExample {
 		"plan-module-install": {
 			Request: ModuleReleaseRef{Module: "github.com/acme/planner", Version: "1.0.0"},
 			Response: ModulePlan{Dependencies: []ModulePlanned{{
-				ModuleOffer: ModuleOffer{
-					Module: "github.com/acme/threemf", Name: "threemf", Version: "1.4.0",
-					Source:    "https://github.com/acme/threemf/releases/download/v1.4.0/threemf-1.4.0.tar.gz",
-					Namespace: "com.github.aux.acme.threemf", Kind: "sink", Origin: "marketplace",
-					RequestsKnown: true, Permissions: []string{"read_storage"}, Process: true,
-					FileTypes: []string{".3mf"}, ViewTypes: []string{".3mf"},
-				},
+				Module: "github.com/acme/threemf", Name: "threemf", Version: "1.4.0",
+				Source:    "https://github.com/acme/threemf/releases/download/v1.4.0/threemf-1.4.0.tar.gz",
+				Namespace: "com.github.aux.acme.threemf", Kind: "sink", Origin: "marketplace",
+				RequestsKnown: true, Permissions: []string{"read_storage"}, Process: true,
+				FileTypes: []string{".3mf"}, ViewTypes: []string{".3mf"},
 				RequiredBy: []string{"com.github.aux.acme.planner ^1.2"},
 			}}, Conflicts: []ModuleFileTypeConflict{}},
 		},

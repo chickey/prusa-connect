@@ -7,7 +7,8 @@
   and manufacturer filters sit in two compact rows under the search. Until the
   person types or filters, the catalogue shows a short preview. A picked
   material with spools opens them, and Confirm puts the picked spool on the
-  tool.
+  tool. While the printer loads filament, the module keeps the choice and
+  assigns it when the load finishes, and the picker shows it until then.
 
   The picker assigns by itself: the host draws it where it likes (a popover, a
   dialog), shuts it on `onclose` and reads the tools again on `onassigned`.
@@ -42,6 +43,7 @@
   import SpoolDetails from '../add-dialog/spool-details.svelte';
   import CustomMaterialForm from '../add-dialog/custom-material-form.svelte';
   import type {
+    AssignRequest,
     Detail,
     MaterialFields,
     MaterialsService,
@@ -49,6 +51,7 @@
     Spool,
     Tool,
   } from '../api';
+  import PendingLoad from './pending-load.svelte';
   import { heldCatalogue } from '../catalogue.svelte';
   import { WHEEL, WHEEL_OUTER } from '../colour-palette';
   import { heldHost } from '../host';
@@ -64,6 +67,7 @@
     service,
     deviceId,
     tool,
+    duringLoad,
     onclose,
     onassigned,
     ontitle,
@@ -72,6 +76,7 @@
     service: MaterialsService;
     deviceId: string;
     tool: Tool;
+    duringLoad: string | undefined;
     /** Cancel, and what the host shuts itself on after an assignment. */
     onclose: () => void;
     /** The tool took the choice; the host reads its tools again. */
@@ -95,6 +100,31 @@
     Promise.resolve(inventory.mayWrite),
   );
 
+  /**
+   * The load the picker opened in. It becomes the current one when the
+   * person chooses again.
+   */
+  let openedDuringLoad = $state(untrack(() => duringLoad));
+  /**
+   * The load a pick waits for. Once the load the picker opened in finished,
+   * a pick is a plain assign, under the plain confirm button.
+   */
+  const selectForLoad = $derived(
+    openedDuringLoad === undefined || openedDuringLoad === duringLoad
+      ? duringLoad
+      : undefined,
+  );
+  /**
+   * What the module keeps for the tool during a load. One that waits, or was
+   * discarded, is shown in place of the search when the picker opens.
+   */
+  let pending = $state.raw<{ label: string } | undefined>(
+    untrack(() =>
+      tool.pending !== undefined && tool.pending.state !== 'assigned'
+        ? { label: tool.pending.material_name }
+        : undefined,
+    ),
+  );
   const reported = untrack(() => tool.reported);
   const hasMaterial = untrack(() => Boolean(tool.assignment?.material_uuid));
 
@@ -197,7 +227,7 @@
       ?.focus();
     void list.readFacets();
     const current = tool.assignment?.material_uuid;
-    if (!current) return;
+    if (!current || selectForLoad) return;
     const { signal } = spoolRead;
     void service.material(current, signal).then(
       (detail) => {
@@ -388,7 +418,7 @@
 
   const ready = $derived(
     reading
-      ? hasMaterial
+      ? hasMaterial && !selectForLoad
       : picked !== undefined &&
           spools !== undefined &&
           (spools.length === 0 || spoolId !== ''),
@@ -402,13 +432,21 @@
       if (picked === undefined) {
         await service.unassign(deviceId, tool.id);
       } else {
-        await service.assign(
-          deviceId,
-          tool.id,
+        const choice: AssignRequest =
           spoolId === '' || spoolId === 'material'
             ? { material_uuid: picked.uuid }
-            : { spool_id: Number(spoolId) },
-        );
+            : { spool_id: Number(spoolId) };
+        if (selectForLoad) choice.after_load = selectForLoad;
+        const answer = await service.assign(deviceId, tool.id, choice);
+        if ('state' in answer) {
+          pending = {
+            label:
+              choice.spool_id === undefined
+                ? picked.name
+                : `${picked.name} · ${t('materials.printer.spool', { id: choice.spool_id })}`,
+          };
+          return;
+        }
       }
       onassigned();
     } catch (thrown) {
@@ -528,7 +566,20 @@
 {/snippet}
 
 <div data-module={OWN_MODULE} class="flex min-h-0 flex-col">
-  {#if creating}
+  {#if pending}
+    <PendingLoad
+      {service}
+      device={deviceId}
+      toolId={tool.id}
+      {onbusy}
+      label={pending.label}
+      ondismissed={() => {
+        openedDuringLoad = duringLoad;
+        pending = undefined;
+      }}
+      {onassigned}
+    />
+  {:else if creating}
     <div
       bind:this={formArea}
       tabindex="-1"
@@ -854,7 +905,9 @@
               disabled={!ready || assigning}
               onclick={() => void confirm()}
             >
-              {t('printerDetailInfo.filament.confirm')}
+              {selectForLoad
+                ? t('materials.load.select')
+                : t('printerDetailInfo.filament.confirm')}
             </Button>
           </div>
         </div>

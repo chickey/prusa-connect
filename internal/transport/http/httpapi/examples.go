@@ -424,13 +424,11 @@ func operationExamples() map[string]operationExample {
 
 		"list-running-transfers": {Response: map[string]any{"items": []RunningTransfer{
 			{
-				DeviceTransfer: DeviceTransfer{
-					TransferID: exampleTransferID, Storage: exampleStorageName,
-					Source: "models/bracket.bgcode", Path: "usb/bracket.bgcode",
-					BytesTotal: 4_182_016, BytesSent: 1_048_576, State: "sending",
-					StartedAt: exampleWritten,
-				},
-				DeviceID: examplePrinterID, PrinterName: exampleDeviceName,
+				TransferID: exampleTransferID, Storage: exampleStorageName,
+				Source: "models/bracket.bgcode", Path: "usb/bracket.bgcode",
+				BytesTotal: 4_182_016, BytesSent: 1_048_576, State: "sending",
+				StartedAt: exampleWritten,
+				DeviceID:  examplePrinterID, PrinterName: exampleDeviceName,
 				Mine: false, StartedBy: exampleSubject, CanStop: true,
 			},
 		}}},
@@ -776,8 +774,8 @@ func referenceExample() string {
 func exampleCameraSetting() CameraSetting {
 	return CameraSetting{
 		Name: exampleCameraName,
-		CameraSpec: CameraSpec{Type: "rtsp", Config: ResourceConfig(
-			`{"printer":"` + examplePrinterID + `","url":"rtsp://camera.local/stream","password":"xxxxx"}`)},
+		Type: "rtsp", Config: ResourceConfig(
+			`{"printer":"` + examplePrinterID + `","url":"rtsp://camera.local/stream","password":"xxxxx"}`),
 		Version: "1",
 	}
 }

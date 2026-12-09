@@ -1,6 +1,7 @@
 package event
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -192,6 +193,14 @@ func (c Cursor) String() string {
 // AppendText appends the rendering String returns to b and returns the extended
 // slice. It implements encoding.TextAppender.
 func (c Cursor) AppendText(b []byte) ([]byte, error) { return c.appendTo(b), nil }
+
+// MarshalJSON writes the object form. encoding/json in Go 1.27 renders a type
+// with AppendText as a JSON string, which would change the cursor on the wire.
+func (c Cursor) MarshalJSON() ([]byte, error) {
+	type object Cursor
+
+	return json.Marshal(object(c))
+}
 
 // IsZero reports whether the cursor names no stream, as a reader connecting
 // for the first time sends.

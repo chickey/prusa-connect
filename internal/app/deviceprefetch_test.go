@@ -41,12 +41,10 @@ func newWalkSession(serial string) *walkSession {
 	close(block)
 
 	return &walkSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
-		block: block,
-		asked: map[string]int{},
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
+		block:    block,
+		asked:    map[string]int{},
 	}
 }
 

@@ -364,12 +364,12 @@ func (p *Provider) makeDirs(clean string) {
 }
 
 func parentOf(clean string) string {
-	cut := strings.LastIndex(clean, "/")
-	if cut < 0 {
+	before, _, ok := strings.CutLast(clean, "/")
+	if !ok {
 		return ""
 	}
 
-	return clean[:cut]
+	return before
 }
 
 // Rename moves an object or a directory within the store.

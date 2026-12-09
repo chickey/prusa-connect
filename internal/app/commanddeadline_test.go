@@ -42,10 +42,8 @@ func arriveOverdue(t *testing.T, plane *devices, serial string) string {
 		capability.NewResolver(profile.Registry{}, discard()), "")
 
 	session := &overdueSession{
-		countedSession: countedSession{
-			identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
-			patches:  make(chan connectorapi.StatePatch),
-		},
+		identity: connectorapi.Identity{Vendor: "Prusa", Model: "MK4", Serial: serial},
+		patches:  make(chan connectorapi.StatePatch),
 	}
 
 	_, err := host.Admit(context.WithoutCancel(t.Context()), session.identity)

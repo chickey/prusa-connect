@@ -168,13 +168,26 @@ there, and keep other accounts out of the folder with `chmod 700` on it.
 Every image is signed with [cosign](https://docs.sigstore.dev/), with no key of its own. The
 signature names the workflow file that built the image and the tag or branch it ran from. A release
 is published from its tag. A release that was out before images were published, such as
-`0.1.0-beta.1`, was published later from `main`. With cosign installed:
+`0.1.0-beta.1`, was published later from `main`. Check an image with cosign 3.1.6 or later. cosign
+2.6.2 and older, such as 2.5, does not find the signature and answers `no signatures found`, though
+the image is signed. With cosign installed:
 
 ```bash
 cosign verify ghcr.io/prusa3d/prusa-connect:<version> \
   --certificate-identity-regexp '^https://github\.com/prusa3d/prusa-connect/\.github/workflows/container-image\.yml@refs/(tags/v.+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+Without installing cosign, run it from its own image, which is cosign 3:
+
+```bash
+docker run --rm ghcr.io/sigstore/cosign/cosign:v3.1.6 verify ghcr.io/prusa3d/prusa-connect:<version> \
+  --certificate-identity-regexp '^https://github\.com/prusa3d/prusa-connect/\.github/workflows/container-image\.yml@refs/(tags/v.+|heads/main)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The binary inside the image is built again, so it is not the same file as the release's binary and
+`SHA256SUMS` does not match it. Check the image with cosign, not with `SHA256SUMS`.
 
 The image also carries its build provenance and an SBOM, a software bill of materials: the list of
 the packages inside the image. `docker buildx imagetools inspect` reads both.

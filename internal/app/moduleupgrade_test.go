@@ -108,7 +108,7 @@ func upgradeReleaseNamed(t *testing.T, name, version, pidFile string) string {
 	require.NoError(t, os.WriteFile(filepath.Join(source, "go.mod"), []byte(strings.Join([]string{
 		"module upgradechild",
 		"",
-		"go 1.26.11",
+		"go 1.27.5",
 		"",
 		"require github.com/prusa3d/prusa-connect/sdk v0.0.0",
 		"",

@@ -228,7 +228,7 @@ func main() {
 	if err = os.WriteFile(filepath.Join(sourceDir, "main.go"), []byte(source), 0o600); err != nil {
 		return err
 	}
-	moduleFile := []byte("module failedcandidate\n\ngo 1.26.11\n")
+	moduleFile := []byte("module failedcandidate\n\ngo 1.27.5\n")
 	if err = os.WriteFile(filepath.Join(sourceDir, "go.mod"), moduleFile, 0o600); err != nil {
 		return err
 	}

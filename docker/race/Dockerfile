@@ -17,10 +17,10 @@
 # context. The root .dockerignore is not used here: it drops .github, and
 # the gates under internal/arch read the workflow files.
 
-# Digest-pinned. golang:1.26.11-trixie at the time of pinning. The pin is for
+# Digest-pinned. golang:1.27.5-trixie at the time of pinning. The pin is for
 # the operating system layer only, because the Go version is read out of
 # go.mod below and the toolchain that runs is that one, whatever the tag says.
-FROM golang:1.26.11-trixie@sha256:fa340cb59ebeb1d53ac1cccfc334201d938fe5f3458003cccb767096d8e032b8
+FROM golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001
 
 # A fixed uid rather than root, so a test that escapes its sandbox holds no
 # capability, and so the two cache volumes are seeded from paths this uid owns.

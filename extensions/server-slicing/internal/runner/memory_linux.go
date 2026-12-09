@@ -39,12 +39,12 @@ func groupMemory(group int) (int64, error) {
 		// The name in brackets may hold spaces, so the fields are counted
 		// from the last closing bracket: state, ppid, pgrp, and rss is the
 		// 22nd field after it.
-		closing := bytes.LastIndexByte(stat, ')')
-		if closing < 0 {
+		_, after, ok := bytes.CutLast(stat, []byte{')'})
+		if !ok {
 			continue
 		}
 
-		fields := strings.Fields(string(stat[closing+1:]))
+		fields := strings.Fields(string(after))
 		if len(fields) < 22 || fields[2] != wanted {
 			continue
 		}

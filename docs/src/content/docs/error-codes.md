@@ -380,7 +380,7 @@ The username or password is wrong.
 - **retryable** no
 - **occurrence detail** redacted
 - **parameters** none
-- **what to do** Type the username and the password again. An administrator sets a new password for an account whose password nobody has.
+- **what to do** Type the username and the password again. If you forgot the password, ask an administrator to set a new one.
 
 ### `core.auth/MISSING_EPOCH` {#core-auth-missing-epoch}
 

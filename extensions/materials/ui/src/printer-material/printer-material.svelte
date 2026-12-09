@@ -11,7 +11,6 @@
   tab draws nothing.
 -->
 <script lang="ts">
-  import { STATE_PATH, textAt } from '@prusa/connect-ui/domain';
   import {
     Button,
     Dialog,
@@ -22,7 +21,7 @@
     ListingSkeleton,
   } from '@prusa/connect-ui/primitives';
   import { FilamentPosition } from '@prusa/connect-ui/shell';
-  import { onMount, untrack, type Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
 
   import { materialsOn, type PrinterTools, type Tool } from '../api';
   import { heldHost } from '../host';
@@ -33,7 +32,7 @@
   import MmuGroup from './mmu-group.svelte';
   import { OWN_MODULE } from '../own-module';
   import { holdPrinterMaterials } from './printer-material-state.svelte';
-  import { reasonText, refusalText } from './reasons';
+  import { selectableLoad, reasonText, refusalText } from './reasons';
   import ToolActions from './tool-actions.svelte';
   import ToolIcon from './tool-icon.svelte';
   import { toolOffer, unloadFilament } from './tool-offer';
@@ -78,48 +77,26 @@
   const gone = $derived(materials?.gone ?? false);
 
   function compactRefusal(
-    mayOperate: boolean,
-    connected: boolean,
-    state: NonNullable<typeof printer>['state'],
+    on: PrinterTools,
     tool: Tool,
     reported: string,
   ): string | undefined {
-    if (!mayOperate) return t('materials.printer.notOperator');
+    if (!on.may_operate) return t('materials.printer.notOperator');
     if (!inventory.mayWrite)
       return t(
         inventory.mayOnlyRead
           ? 'materials.header.readOnly'
           : 'materials.header.checkingAccess',
       );
-    if (!connected) return t('materials.printer.offline');
-    return reasonText(t, tool.assign, 'assign', state, reported);
+    if (!on.connected) return t('materials.printer.offline');
+    if (selectableLoad(on, tool)) return undefined;
+    return reasonText(t, tool.assign, 'assign', on.state, reported);
   }
 
   onMount(() => {
     const held = holdPrinterMaterials(host, service, deviceId);
     materials = held.state;
     return () => held.release();
-  });
-
-  /** The printer's state word and link, as the host's fleet keeps them live. */
-  const live = $derived.by(() => {
-    const device = host.fleet.device(deviceId);
-    if (device === undefined) return undefined;
-    return `${String(device.connected)} ${textAt(device, STATE_PATH) ?? ''}`;
-  });
-  /** The value the mount read already answers for. */
-  let seen: string | undefined;
-
-  // A print that starts or a filament change changes what the rules allow, so
-  // the tools are read again once the state settles.
-  $effect(() => {
-    const now = live;
-    untrack(() => {
-      if (now === undefined || now === seen) return;
-      const first = seen === undefined;
-      seen = now;
-      if (!first) materials?.soon();
-    });
   });
 
   /** Runs one change on a tool, then reads the tools again. */
@@ -274,13 +251,7 @@
       {#each shown as tool (tool.id)}
         {@const view = viewOf(tool)}
         {@const reported = tool.reported?.abbreviation ?? ''}
-        {@const why = compactRefusal(
-          printer.may_operate,
-          printer.connected,
-          printer.state,
-          tool,
-          reported,
-        )}
+        {@const why = compactRefusal(printer, tool, reported)}
         <FilamentPosition
           {deviceId}
           toolId={tool.id}
@@ -294,7 +265,7 @@
           assignedColor={view.colorRgba}
           remainingGrams={view.leftG}
           disabledReason={why ??
-            (tool.assign !== ''
+            (tool.assign !== '' && !selectableLoad(printer, tool)
               ? t('error.materials/TOOL_REFUSED')
               : undefined)}
         >
@@ -307,6 +278,7 @@
               {service}
               {deviceId}
               {tool}
+              duringLoad={selectableLoad(printer, tool)}
               onclose={close}
               onassigned={() => {
                 void materials?.read();
@@ -406,6 +378,11 @@
           {service}
           {deviceId}
           tool={assigning}
+          duringLoad={selectableLoad(
+            printer,
+            printer?.tools.find((item) => item.id === assigning?.id) ??
+              assigning,
+          )}
           onclose={() => (assigning = undefined)}
           onassigned={() => {
             void materials?.read();

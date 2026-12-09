@@ -352,12 +352,12 @@ func (c classifier) decideSecurity(kind, path string) (verdict, reason string) {
 // without its last segment. A path with no separator at all is the whole
 // security member arriving, and the baseline accepted nothing.
 func (c classifier) baselineAcceptedACredential(path string) bool {
-	cut := strings.LastIndex(path, separator)
-	if cut < 0 {
+	before, _, ok := strings.CutLast(path, separator)
+	if !ok {
 		return false
 	}
 
-	prefix := path[:cut] + separator
+	prefix := before + separator
 
 	for other := range c.baseline {
 		if strings.HasPrefix(other, prefix) {

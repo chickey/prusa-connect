@@ -267,6 +267,9 @@
                   <li class="font-mono">{printer}</li>
                 {/each}
               </ul>
+              <p class="text-muted-foreground">
+                {t('settingsMaintenance.preflight.printingNote')}
+              </p>
             {/if}
           </div>
         {/if}
