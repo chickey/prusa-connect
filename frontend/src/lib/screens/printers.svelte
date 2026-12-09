@@ -115,6 +115,7 @@
           camera,
           pictures: {
             still: cameras.stillUrl(camera),
+            stillIsEmpty: () => cameras.stillIsEmpty(camera.name),
             live: camera.stream ? cameras.streamUrl(camera.name) : undefined,
           },
           watch: (camera, offer, signal) =>
@@ -128,6 +129,7 @@
         camera: found,
         pictures: {
           still: cameras.stillUrl(found),
+          stillIsEmpty: () => cameras.stillIsEmpty(found.name),
           live: found.stream ? cameras.streamUrl(found.name) : undefined,
         },
         watch: (camera, offer, signal) => cameras.watch(camera, offer, signal),

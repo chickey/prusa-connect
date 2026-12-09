@@ -52,6 +52,11 @@
   let still = $state<string | undefined>(undefined);
   // Derived, so a new pictures object with the same address probes nothing.
   const wanted = $derived(pictures.still);
+  const emptyStill = $derived(pictures.stillIsEmpty);
+  // The camera whose still last loaded. A camera that showed one and no
+  // longer does has lost its feed, which is a problem. A camera that never
+  // showed one may only have none yet, so the store is asked what it answered.
+  let shown: string | undefined;
   $effect(() => {
     const next = wanted;
     if (next === undefined || !camera.serving) {
@@ -61,19 +66,38 @@
     }
     // The still is hidden under a playing live view, so it waits for stop.
     if (live) return;
+    // An answer belongs to this run: a newer still, a live view or the
+    // picture going away makes it no news.
+    let current = true;
     const probe = new Image();
     probe.onload = () => {
+      shown = camera.name;
       still = next;
       if (tools) tools.pictureFailed = false;
     };
-    // A camera with no picture any more answers with none.
+    // An img reads the empty answer (204) as a failed load, but a camera with
+    // no still source, such as one that only streams, or one that has sent
+    // nothing yet, is not at fault. So a failed still is asked about, and only
+    // a different answer is a problem to report.
     probe.onerror = () => {
       still = undefined;
-      if (tools) tools.pictureFailed = true;
+      const empty = emptyStill;
+      if (shown === camera.name || empty === undefined) {
+        if (tools) tools.pictureFailed = true;
+
+        return;
+      }
+      const settle = (isEmpty: boolean): void => {
+        if (current && tools) tools.pictureFailed = !isEmpty;
+      };
+      empty().then(settle, () => {
+        settle(false);
+      });
     };
     probe.src = next;
 
     return () => {
+      current = false;
       probe.onload = null;
       probe.onerror = null;
     };

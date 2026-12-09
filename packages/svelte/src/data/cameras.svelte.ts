@@ -6,6 +6,7 @@ import {
   watchCamera,
   readCameras,
   snapshotUrl,
+  stillIsEmpty,
   streamUrl,
 } from './services/cameras';
 import { type DataFault, faultOf } from './fault';
@@ -28,6 +29,16 @@ export interface CamerasOptions {
 }
 
 const DEFAULT_REFRESH_MS = 2000;
+
+/**
+ * How long a camera's answer about its still is kept. The still is asked for
+ * on every tick, and a camera with no still source fails every one, so asking
+ * about each would double its requests.
+ */
+const STILL_ANSWER_KEPT_MS = 30_000;
+
+/** How long to wait for that answer before the camera counts as not answering. */
+const STILL_QUESTION_MS = 10_000;
 
 /**
  * The fastest a fleet screen asks, whatever a camera says it can do. Every
@@ -60,6 +71,12 @@ const FRAME_SILENCE_MS = 5 * 60_000;
 export class Cameras {
   readonly #client: CamerasClient;
   readonly #timers: Timers;
+  // Bookkeeping for the still questions, which nothing on screen reads, so
+  // these are plain maps and not reactive ones.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #stillAnswers = new Map<string, boolean>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #stillQuestions = new Map<string, Promise<boolean>>();
   readonly #fallbackMs: number;
   readonly #deviceId: string | undefined;
 
@@ -212,6 +229,42 @@ export class Cameras {
     return camera.snapshot ? this.snapshotUrl(camera.name) : undefined;
   }
 
+  /**
+   * Whether a camera's still answers with nothing, which is no fault of the
+   * camera. One question runs per camera at a time, and its answer is kept for
+   * a while. A camera that does not answer, or answers with an error, is not
+   * empty: the answer is false and the page reports the picture.
+   */
+  stillIsEmpty(camera: string): Promise<boolean> {
+    const kept = this.#stillAnswers.get(camera);
+    if (kept !== undefined) return Promise.resolve(kept);
+
+    const running = this.#stillQuestions.get(camera);
+    if (running !== undefined) return running;
+
+    const resets = this.#resets;
+    const question = new AbortController();
+    const giveUp = this.#timers.set(() => {
+      question.abort();
+    }, STILL_QUESTION_MS);
+    const asked = stillIsEmpty(this.#client, camera, question.signal)
+      .catch(() => false)
+      .then((empty) => {
+        this.#timers.clear(giveUp);
+        if (resets !== this.#resets) return empty;
+        this.#stillQuestions.delete(camera);
+        this.#stillAnswers.set(camera, empty);
+        this.#timers.set(() => {
+          this.#stillAnswers.delete(camera);
+        }, STILL_ANSWER_KEPT_MS);
+
+        return empty;
+      });
+    this.#stillQuestions.set(camera, asked);
+
+    return asked;
+  }
+
   /** The address a push camera sends its pictures to. */
   pushUrl(camera: string): string {
     return pushUrl(this.#client, camera);
@@ -318,13 +371,16 @@ export class Cameras {
   /**
    * Forgets every camera this store read. The app calls it when the person
    * signed in changes, so the next person never sees the cameras of the last
-   * one. A read that started before the reset records nothing.
+   * one. A read or a still question that started before the reset records
+   * nothing.
    */
   reset(): void {
     this.#resets += 1;
     this.#flight = undefined;
     this.#items = [];
     this.#frames = {};
+    this.#stillAnswers.clear();
+    this.#stillQuestions.clear();
     this.#loading = false;
     this.#loaded = false;
     this.#error = undefined;

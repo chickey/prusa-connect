@@ -33,6 +33,12 @@ export type CameraSettingsSource = Pick<
 export interface CameraPictures {
   /** The still frame, with the tick that makes the browser load a new one. */
   still?: string | undefined;
+  /**
+   * Asks the camera whether its still is empty, for a still that did not load.
+   * An empty still is a camera with nothing to show yet, not a broken picture.
+   * Left out, a still that does not load is a problem.
+   */
+  stillIsEmpty?: (() => Promise<boolean>) | undefined;
   /** The MJPEG live view, for a camera that declares one. */
   live?: string | undefined;
 }

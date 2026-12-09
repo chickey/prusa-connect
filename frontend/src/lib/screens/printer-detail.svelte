@@ -398,6 +398,7 @@
   // store's tick.
   const picturesOf = (camera: Camera): CameraPictures => ({
     still: cameras.stillUrl(camera),
+    stillIsEmpty: () => cameras.stillIsEmpty(camera.name),
     live: camera.stream ? cameras.streamUrl(camera.name) : undefined,
   });
 

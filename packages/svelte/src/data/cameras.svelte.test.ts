@@ -45,10 +45,16 @@ interface Calls {
 const stubClient = (
   rows: readonly Camera[],
   refuse?: StubApiError,
+  snapshot: (
+    request: unknown,
+    signal?: AbortSignal,
+  ) => Promise<Response> = () =>
+    Promise.resolve(new Response(null, { status: 204 })),
 ): { client: CamerasClient; calls: Calls } => {
   const calls: Calls = { list: 0, devices: [] };
   const client: CamerasClient = {
     watchCamera: () => Promise.resolve('v=0'),
+    getCameraSnapshot: snapshot,
     listCameras: (request) => {
       if (refuse) throw refuse;
       calls.list += 1;
@@ -150,6 +156,123 @@ describe('Cameras', () => {
     expect(store.streamUrl('front')).toBe(
       'https://printer.example/api/v1/cameras/front/stream',
     );
+  });
+
+  it('says a still is empty when the camera answers with no content', async () => {
+    const { client } = stubClient([]);
+
+    expect(
+      await createCameras(client, 'printer-1').stillIsEmpty('door-cam'),
+    ).toBe(true);
+  });
+
+  it('says a still is not empty when the camera answers with a picture', async () => {
+    const { client } = stubClient([], undefined, () =>
+      Promise.resolve(new Response(new Uint8Array([1]), { status: 200 })),
+    );
+
+    expect(
+      await createCameras(client, 'printer-1').stillIsEmpty('door-cam'),
+    ).toBe(false);
+  });
+
+  it('says a still is not empty when the question is refused', async () => {
+    const { client } = stubClient([], undefined, () =>
+      Promise.reject(new Error('unreachable')),
+    );
+
+    expect(
+      await createCameras(client, 'printer-1').stillIsEmpty('door-cam'),
+    ).toBe(false);
+  });
+
+  it('asks a camera once while its answer is kept, and again after', async () => {
+    const clock = fakeClock();
+    let asked = 0;
+    const { client } = stubClient([], undefined, () => {
+      asked += 1;
+
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    const store = createCameras(client, 'printer-1', { timers: clock });
+
+    await store.stillIsEmpty('door-cam');
+    await store.stillIsEmpty('door-cam');
+    await store.stillIsEmpty('door-cam');
+    expect(asked).toBe(1);
+
+    clock.advance(30_000);
+    await store.stillIsEmpty('door-cam');
+    expect(asked).toBe(2);
+  });
+
+  it('keeps one answer for each camera', async () => {
+    const asked: string[] = [];
+    const { client } = stubClient([], undefined, (request) => {
+      asked.push((request as { path: { camera: string } }).path.camera);
+
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    const store = createCameras(client, 'printer-1');
+
+    await Promise.all([
+      store.stillIsEmpty('door-cam'),
+      store.stillIsEmpty('shelf-cam'),
+      store.stillIsEmpty('door-cam'),
+    ]);
+
+    expect([...asked].sort()).toEqual(['door-cam', 'shelf-cam']);
+  });
+
+  it('gives every reader the question that is already running', async () => {
+    let asked = 0;
+    let answer: (response: Response) => void = () => undefined;
+    const { client } = stubClient([], undefined, () => {
+      asked += 1;
+
+      return new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    });
+    const store = createCameras(client, 'printer-1');
+
+    const first = store.stillIsEmpty('door-cam');
+    const second = store.stillIsEmpty('door-cam');
+    answer(new Response(null, { status: 204 }));
+
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(asked).toBe(1);
+  });
+
+  it('gives up on a camera that does not answer, and says it is not empty', async () => {
+    const clock = fakeClock();
+    let aborted = false;
+    const { client } = stubClient([], undefined, (_request, signal) => {
+      return new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(new DOMException('aborted', 'AbortError'));
+        });
+      });
+    });
+    const store = createCameras(client, 'printer-1', { timers: clock });
+
+    const answer = store.stillIsEmpty('door-cam');
+    clock.advance(10_000);
+
+    expect(await answer).toBe(false);
+    expect(aborted).toBe(true);
+  });
+
+  it('keeps no timer running once a question is answered and its answer has gone', async () => {
+    const clock = fakeClock();
+    const { client } = stubClient([]);
+    const store = createCameras(client, 'printer-1', { timers: clock });
+
+    await store.stillIsEmpty('door-cam');
+    clock.advance(30_000);
+
+    expect(clock.pending).toBe(0);
   });
 
   it('offers no still address for a camera that keeps no still', () => {
@@ -518,5 +641,32 @@ describe('Cameras reset', () => {
 
     expect(store.items).toEqual([]);
     expect(store.loaded).toBe(false);
+  });
+
+  it('forgets what a camera answered about its still, kept or in flight', async () => {
+    const replies: ((response: Response) => void)[] = [];
+    let asked = 0;
+    const { client } = stubClient([], undefined, () => {
+      asked += 1;
+
+      return new Promise<Response>((resolve) => {
+        replies.push(resolve);
+      });
+    });
+    const store = createCameras(client, 'printer-1');
+
+    const kept = store.stillIsEmpty('door-cam');
+    replies[0]?.(new Response(null, { status: 204 }));
+    await kept;
+    store.reset();
+    const inFlight = store.stillIsEmpty('door-cam');
+    expect(asked).toBe(2);
+
+    store.reset();
+    replies[1]?.(new Response(null, { status: 204 }));
+    await inFlight;
+    void store.stillIsEmpty('door-cam');
+
+    expect(asked).toBe(3);
   });
 });

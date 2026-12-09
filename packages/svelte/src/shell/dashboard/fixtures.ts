@@ -187,6 +187,7 @@ const NO_CAMERAS: CameraStore = {
   load: () => Promise.resolve(),
   listen: () => () => undefined,
   stillUrl: () => '',
+  stillIsEmpty: () => Promise.resolve(false),
   streamUrl: () => '',
   watch: () => Promise.resolve(''),
 };
