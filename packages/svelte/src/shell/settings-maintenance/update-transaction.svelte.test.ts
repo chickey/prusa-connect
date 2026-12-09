@@ -250,3 +250,75 @@ test('leaves focus alone for a transaction under way when the page opens', async
     'update-transaction',
   );
 });
+
+const PAUSE_PRINTS =
+  'Pause the prints that are running when the update starts, then restart the server. The prints stay paused after the update, so you resume them yourself.';
+
+const workingPreflight = {
+  checked_at: '2026-10-26T12:00:00Z',
+  disk_available: 2_000_000_000,
+  disk_required: 500_000_000,
+  managed: true,
+  writable: true,
+  printing: ['printer-1', 'printer-2'],
+};
+
+test('says an update now pauses the prints that are running', async () => {
+  await render(UpdateTransaction, {
+    props: {
+      source: maintenanceSource({
+        upgrade: preparedUpgrade({ preflight: workingPreflight }),
+      }),
+    },
+  });
+
+  await expect
+    .element(
+      page.getByText(
+        'If you update while printers are printing, the server pauses those prints first.',
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('checkbox', { name: PAUSE_PRINTS }))
+    .toBeVisible();
+});
+
+// The request carries the tick for the schedule the person picked. Now is the
+// schedule that pauses the prints at once, so the tests pick it, because the
+// pane opens on When every printer is idle.
+const applyNow = async (tick: boolean) => {
+  const apply = vi.fn<(schedule: UpgradeSchedule) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  await render(UpdateTransaction, {
+    props: {
+      source: maintenanceSource({
+        apply,
+        upgrade: preparedUpgrade({ preflight: workingPreflight }),
+      }),
+    },
+  });
+
+  await page.getByRole('radio', { name: 'Now' }).click();
+  if (tick) await page.getByRole('checkbox', { name: PAUSE_PRINTS }).click();
+  await page.getByRole('button', { name: 'Apply update' }).click();
+
+  return apply;
+};
+
+test('asks the server to pause the running prints when Now is applied with the box ticked', async () => {
+  const apply = await applyNow(true);
+
+  expect(apply).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ schedule: 'now', force_while_printing: true }),
+  );
+});
+
+test('does not ask the server to pause the running prints when the box is left unticked', async () => {
+  const apply = await applyNow(false);
+
+  expect(apply).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ schedule: 'now', force_while_printing: false }),
+  );
+});
