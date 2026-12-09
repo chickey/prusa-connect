@@ -191,7 +191,7 @@ document at `/openapi.json`.
 
 You need:
 
-- Go 1.26.11 or newer, the version `go.mod` names.
+- Go 1.27.5 or newer, the version `go.mod` names.
 - make with a POSIX shell. On Windows, use Git Bash.
 - Node.js and pnpm, only for the web app and the documentation. The `make`
   targets turn pnpm on through corepack, or offer to install it.

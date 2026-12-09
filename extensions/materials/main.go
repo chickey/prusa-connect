@@ -108,7 +108,7 @@ import (
 // manifest's, and the host holds the two to each other.
 const (
 	name    = "materials"
-	release = extension.Version("0.3.1")
+	release = extension.Version("0.3.2")
 )
 
 // Settings is what an operator writes under this instance's config block. The

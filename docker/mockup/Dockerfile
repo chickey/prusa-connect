@@ -17,7 +17,7 @@
 
 # Go toolchain version, kept in step with the `go` directive in go.mod.
 # `scripts/check-go-version.sh` enforces it.
-ARG GO_VERSION=1.26.11
+ARG GO_VERSION=1.27.5
 
 # The web app every server of the mockup serves at /, built the way
 # docker/server/Dockerfile builds it: the SDK, the component library and the
@@ -46,7 +46,7 @@ RUN cd frontend && pnpm install --frozen-lockfile && pnpm run build && test -f d
 # digest wins over the tag, so scripts/check-go-version.sh requires this digest
 # to equal the race image's, whose tag must name the release go.mod pins. A Go
 # bump therefore moves the digest here too, or the check fails.
-FROM golang:${GO_VERSION}-trixie@sha256:fa340cb59ebeb1d53ac1cccfc334201d938fe5f3458003cccb767096d8e032b8 AS builder
+FROM golang:${GO_VERSION}-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS builder
 
 WORKDIR /app
 

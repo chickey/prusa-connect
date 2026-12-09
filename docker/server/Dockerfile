@@ -2,7 +2,7 @@
 
 # Go toolchain version, kept in step with the `go` directive in go.mod.
 # `scripts/check-go-version.sh` enforces it.
-ARG GO_VERSION=1.26.11
+ARG GO_VERSION=1.27.5
 
 # The component library and the client SDK, built once for the two stages
 # below: the core's own application and the bundled extensions both read them
@@ -110,7 +110,7 @@ RUN cd extensions/simple-queue/client && pnpm install --frozen-lockfile && pnpm 
 # emulator. Only `go build` is pointed at the target. `go run` builds a tool
 # for this machine and runs it here, so GOOS and GOARCH are never set for the
 # whole stage.
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-trixie@sha256:fa340cb59ebeb1d53ac1cccfc334201d938fe5f3458003cccb767096d8e032b8 AS builder
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS builder
 
 # No apt step. The image built with a C toolchain and the SQLite headers while
 # a cgo-only driver was linked. Nothing reaches that driver now, so the build is

@@ -4,6 +4,12 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.3.10 - 2026-12-09
+
+### Changed
+
+- Built with Go 1.27.5.
+
 ## 0.3.9 - 2026-11-24
 
 ### Changed

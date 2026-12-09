@@ -24,7 +24,7 @@ the server over its own stdin and stdout, receives the name of whoever is
 calling, and is handed no secret. It serves routes under its own namespace at
 `/api/v1/modules/<namespace>/`.
 
-You need Go 1.26 and a checkout of this repository. The SDK is not published
+You need Go 1.27 and a checkout of this repository. The SDK is not published
 yet, so `go.mod` points at the checkout with a `replace` line that goes when
 it is released.
 
@@ -45,7 +45,7 @@ Write `go.mod` so it requires the SDK from your checkout:
 ```go
 module github.com/acme/sample-counter
 
-go 1.26.11
+go 1.27.5
 
 require github.com/prusa3d/prusa-connect/sdk v0.0.0
 

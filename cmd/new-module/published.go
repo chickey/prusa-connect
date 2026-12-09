@@ -8,7 +8,7 @@ package main
 // VERSION_TAG=0.1.0` in a checkout first.
 const (
 	// publishedGo is the go directive of sdk/go.mod.
-	publishedGo = "1.26.11"
+	publishedGo = "1.27.5"
 	// publishedSDK is the sdk version a module's go.mod requires.
 	publishedSDK = "v0.1.0"
 	// publishedPackages is the version of @prusa/connect and

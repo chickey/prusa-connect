@@ -28,7 +28,7 @@
 // chain.
 module example.com/prusa/storage-memory
 
-go 1.26.11
+go 1.27.5
 
 require github.com/prusa3d/prusa-connect/sdk v0.0.0
 

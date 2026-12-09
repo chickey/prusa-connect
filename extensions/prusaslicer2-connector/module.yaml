@@ -9,7 +9,7 @@ title: PrusaSlicer 2 Connector
 summary: Lets PrusaSlicer 2.4 and later send a print to each printer of this server as it sends one to a printer with PrusaLink.
 codeowner: Prusa Research
 kind: sink
-version: 0.1.2
+version: 0.1.3
 license: OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1
 contract_major: 1
 openapi: openapi.json

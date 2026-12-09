@@ -9,4 +9,4 @@
 // records against sdk/v1.
 module github.com/prusa3d/prusa-connect/sdk
 
-go 1.26.11
+go 1.27.5

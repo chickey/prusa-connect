@@ -39,7 +39,7 @@ import (
 // the newest entry of CHANGELOG.md and the version module.yaml declares.
 const (
 	name    = "prusaslicer3-connector"
-	release = extension.Version("0.1.2")
+	release = extension.Version("0.1.3")
 )
 
 // openAPI is the fragment describing the routes, with every path relative to

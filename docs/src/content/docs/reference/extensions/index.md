@@ -25,16 +25,16 @@ Each page below says what the extension adds to the app, what it needs from the 
 
 ## The extensions {#the-extensions}
 
-- **[Prusa printer logs](./buddy-debug-logs.md)** 0.1.10. Keeps the log lines and metrics your Prusa printers send, for a day, and adds them to the diagnostics bundle.
-- **[Buddy3D camera](./buddy3d-camera.md)** 0.10.4. Takes the pictures of a Buddy3D camera on your network, without Prusa's cloud, and shows them on its printer.
+- **[Prusa printer logs](./buddy-debug-logs.md)** 0.1.11. Keeps the log lines and metrics your Prusa printers send, for a day, and adds them to the diagnostics bundle.
+- **[Buddy3D camera](./buddy3d-camera.md)** 0.10.5. Takes the pictures of a Buddy3D camera on your network, without Prusa's cloud, and shows them on its printer.
 - **[EasyPrint](./easyprint.md)** 0.1.0. Lets EasyPrint, the Prusa slicer in the browser on Printables, send prints to this server.
 - **[Fleet stats](./fleet-stats.md)** 0.3.4. Job KPIs, a daily trend, the most printed files, a utilization heatmap and failures for the fleet, with dashboard cards.
-- **[Materials](./materials.md)** 0.3.1. A catalogue of filament materials, and the spools a person has of them.
-- **[Parts](./parts.md)** 0.3.9. A private catalogue of parts, with folders, versions of their files, comments and printing.
-- **[PrusaSlicer 2 Connector](./prusaslicer2-connector.md)** 0.1.2. Lets PrusaSlicer 2.4 and later send a print to each printer of this server as it sends one to a printer with PrusaLink.
-- **[PrusaSlicer 3 Connector](./prusaslicer3-connector.md)** 0.1.2. Lets PrusaSlicer 3 with Prusa Connect (local) sign in to this server, list its printers and send a print, as it does with Prusa Connect.
-- **[Server slicing](./server-slicing.md)** 0.2.4. Slices 3MF projects into G-code on this server with the PrusaSlicer command line, and writes the G-code into a storage.
-- **[Print queue](./simple-queue.md)** 0.1.1. A queue of print files for each printer. The next file starts when the bed is clear.
-- **[3MF projects](./threemf.md)** 0.1.13. Shows a 3MF project on the page of its file, with its beds, objects and settings, and reads 3MF files for the server.
+- **[Materials](./materials.md)** 0.3.2. A catalogue of filament materials, and the spools a person has of them.
+- **[Parts](./parts.md)** 0.3.10. A private catalogue of parts, with folders, versions of their files, comments and printing.
+- **[PrusaSlicer 2 Connector](./prusaslicer2-connector.md)** 0.1.3. Lets PrusaSlicer 2.4 and later send a print to each printer of this server as it sends one to a printer with PrusaLink.
+- **[PrusaSlicer 3 Connector](./prusaslicer3-connector.md)** 0.1.3. Lets PrusaSlicer 3 with Prusa Connect (local) sign in to this server, list its printers and send a print, as it does with Prusa Connect.
+- **[Server slicing](./server-slicing.md)** 0.2.5. Slices 3MF projects into G-code on this server with the PrusaSlicer command line, and writes the G-code into a storage.
+- **[Print queue](./simple-queue.md)** 0.1.2. A queue of print files for each printer. The next file starts when the bed is clear.
+- **[3MF projects](./threemf.md)** 0.1.14. Shows a 3MF project on the page of its file, with its beds, objects and settings, and reads 3MF files for the server.
 
 <!-- end generated -->

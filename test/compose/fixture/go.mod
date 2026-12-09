@@ -8,7 +8,7 @@
 // a replace binds only in the main module.
 module example.com/composefixture
 
-go 1.26.11
+go 1.27.5
 
 require github.com/prusa3d/prusa-connect/sdk v0.0.0
 

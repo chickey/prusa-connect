@@ -3,6 +3,12 @@
 What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host.
 
+## 0.1.3 - 2026-12-09
+
+### Changed
+
+- Built with Go 1.27.5.
+
 ## 0.1.2 - 2026-12-08
 
 ### Fixed
