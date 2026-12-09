@@ -709,7 +709,7 @@ func (s exampleStores) FileExtent(
 }
 
 func (s exampleStores) Save(
-	_ context.Context, _ string, _ string, path string, body io.Reader,
+	_ context.Context, _ string, _ string, path string, body io.Reader, _ bool,
 ) (SaveResult, error) {
 	sent, err := io.ReadAll(body)
 	if err != nil {
@@ -724,7 +724,7 @@ func (s exampleStores) Save(
 func (s exampleStores) SaveTemporary(
 	ctx context.Context, principal string, storage string, name string, body io.Reader,
 ) (SaveResult, error) {
-	saved, err := s.Save(ctx, principal, storage, ".pcl-incoming/1761300000-example/"+name, body)
+	saved, err := s.Save(ctx, principal, storage, ".pcl-incoming/1761300000-example/"+name, body, false)
 	saved.Temporary = err == nil
 
 	return saved, err
@@ -740,7 +740,9 @@ func (s exampleStores) DownloadURL(context.Context, string, string, string) (str
 
 func (s exampleStores) CreateFolder(context.Context, string, string, string) error { return nil }
 
-func (s exampleStores) Move(context.Context, string, string, string, string) error { return nil }
+func (s exampleStores) Move(context.Context, string, string, string, string, bool) error {
+	return nil
+}
 
 // exampleHistory is the stored past the history samples read, and the
 // command record beside it.

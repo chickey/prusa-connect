@@ -938,13 +938,13 @@ The printer refused the command.
 
 ### `core.printer/COMMAND_UNANSWERED` {#core-printer-command-unanswered}
 
-The printer lost its connection before it answered the command.
+The printer gave no usable answer to the command.
 
 - **status** `409`
 - **retryable** no
 - **occurrence detail** shown
 - **parameters** `verb`, `command_id`
-- **what to do** The command reached the printer, so it may have been carried out. Read the printer's state when it connects again and decide from that, rather than sending the command a second time. This server does not resend it for you.
+- **what to do** The command reached the printer, so it may have been carried out. Read the printer's state once the server can read it again and decide from that, rather than sending the command a second time. This server does not resend it for you.
 
 ### `core.printer/DEVICE_RESIDENT` {#core-printer-device-resident}
 
@@ -1590,6 +1590,16 @@ The file extension is not one this storage accepts.
 - **parameters** `storage_id`, `path`, `extension`
 - **what to do** Upload a file with an allowed extension. The allow-list is per storage and is part of the server configuration.
 
+### `core.storage/FILE_NAME_TAKEN` {#core-storage-file-name-taken}
+
+A file of that name is already in the storage.
+
+- **status** `409`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `storage_id`, `path`
+- **what to do** Ask the person whether to replace the file. If they agree, send the same request again with replace set to true. Otherwise use another name.
+
 ### `core.storage/FILE_NOT_FOUND` {#core-storage-file-not-found}
 
 The storage holds no file of that name.
@@ -1600,6 +1610,16 @@ The storage holds no file of that name.
 - **parameters** `storage_id`, `path`
 - **what to do** List the storage and send a name it reports. The name is relative to the storage root.
 
+### `core.storage/FOLDER_NAME_TAKEN` {#core-storage-folder-name-taken}
+
+A folder holds that name, or a folder is moved onto a file.
+
+- **status** `409`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `storage_id`, `path`
+- **what to do** Use another name. A folder is never replaced and never replaces a file, so sending the request again with replace set to true gets the same answer.
+
 ### `core.storage/INVALID_PATH` {#core-storage-invalid-path}
 
 The request names a path this storage will not accept.
@@ -1609,6 +1629,16 @@ The request names a path this storage will not accept.
 - **occurrence detail** shown
 - **parameters** `storage_id`, `path`
 - **what to do** Send a path relative to the storage root, with no .. segment and no drive or leading separator.
+
+### `core.storage/NOT_A_PRINT_FILE` {#core-storage-not-a-print-file}
+
+The file is not a print file.
+
+- **status** `400`
+- **retryable** no
+- **occurrence detail** shown
+- **parameters** `storage_id`, `path`
+- **what to do** Upload G-code or binary G-code. A file with a print extension must start like one: binary G-code, or text with a G-code comment or command in its first 4 KiB.
 
 ### `core.storage/NOT_FOUND` {#core-storage-not-found}
 

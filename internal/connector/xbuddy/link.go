@@ -87,6 +87,9 @@ type link struct {
 	// not read. It is per connection rather than per session because it is what
 	// bounds the log: see Session.refuse.
 	refused atomic.Uint64
+	// rebuilt is how many FILE_INFO frames this connection sent that were
+	// listed without their metadata. Only the first is logged at warn.
+	rebuilt atomic.Uint64
 }
 
 // waitLink blocks until a connection is live. ok is false when the session

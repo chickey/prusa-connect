@@ -198,14 +198,49 @@ func (s *Session) read(ctx context.Context, current *link) {
 
 		message, classifyErr := classify(data)
 		if classifyErr != nil {
+			if s.listWithoutMetadata(ctx, current, data, classifyErr) {
+				continue
+			}
+
 			s.refuse(ctx, current, "the printer sent a frame this dialect cannot read",
 				slog.String("error", classifyErr.Error()))
+
+			if id, name, found := unreadableAnswer(data); found {
+				s.answerUnreadable(id, name, classifyErr)
+			}
 
 			continue
 		}
 
 		s.dispatch(ctx, current, message)
 	}
+}
+
+// listWithoutMetadata rebuilds an unreadable FILE_INFO without the file's
+// metadata and acts on it, and reports whether it did. Only the first rebuild
+// on a connection is logged at warn, because a folder of such files rebuilds
+// on every listing.
+func (s *Session) listWithoutMetadata(ctx context.Context, current *link, data []byte, cause error) bool {
+	rebuilt, ok := withoutMetadata(data)
+	if !ok {
+		return false
+	}
+
+	message, err := classify(rebuilt)
+	if err != nil {
+		return false
+	}
+
+	log := s.logDebug
+	if current.rebuilt.Add(1) == 1 {
+		log = s.logWarn
+	}
+
+	log(ctx, "the printer sent a file's metadata this dialect cannot read, so the file is listed without it",
+		slog.String("error", cause.Error()))
+	s.dispatch(ctx, current, message)
+
+	return true
 }
 
 // dispatch acts on one classified frame.

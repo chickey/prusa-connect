@@ -8,10 +8,11 @@
   A printer prints one file at a time, so of several files the person picks
   the one to print, and the rest are only copied. Files of which none is a
   print file, such as a firmware image or a model, offer no print. One
-  firmware image alone can be flashed once it lands, on a printer that can
-  flash now, and the flash is picked when the dialog opens. A printer that
-  cannot start a print now says why, in the words the print dialog uses for
-  it. Cancel and closing the dialog send nothing.
+  firmware image, alone or among other files, can be flashed once it lands,
+  on a printer that can flash now. The other files are copied first, and the
+  flash is picked when the dialog opens only for a firmware image alone.
+  A printer that cannot start a print now says why, in the words the print
+  dialog uses for it. Cancel and closing the dialog send nothing.
 
   Files a module sent open it with that module's choice picked, and ask here
   whether to keep a copy in a storage, which the page asks beside its drop
@@ -66,10 +67,13 @@
   const printable = $derived(
     printFiles.length > 0 && printTarget?.ready === true,
   );
-  const firmwareAlone = $derived(
-    count === 1 && isFirmwareName(names?.[0] ?? ''),
+  // The places of the firmware images. One image can be flashed, with the
+  // other files copied beside it; of several, no one is picked for the flash.
+  const firmwares = $derived(
+    (names ?? []).flatMap((name, at) => (isFirmwareName(name) ? [at] : [])),
   );
-  const flashable = $derived(firmwareAlone && onFlash !== undefined);
+  const firmwareOne = $derived(firmwares.length === 1);
+  const flashable = $derived(firmwareOne && onFlash !== undefined);
 
   // Why Print now is not offered, said under it in place of what it does.
   const blocked = $derived.by((): string | undefined => {
@@ -97,7 +101,9 @@
 
       if (printable) return 'print';
 
-      return flashable ? 'flash' : 'copy';
+      // Flash is picked first only for a firmware image alone: among other
+      // files the person chooses it.
+      return flashable && count === 1 ? 'flash' : 'copy';
     });
     offeredFlash = untrack(() => flashable);
   });
@@ -113,9 +119,18 @@
       : (printFiles[0] ?? 0),
   );
 
+  // What the Flash choice says under it: why it is greyed, or what it does.
+  const flashNoteKey = $derived.by((): string => {
+    if (!flashable) return 'printerDetailFiles.drop.flashBlocked';
+
+    return several
+      ? 'printerDetailFiles.drop.flashRestNote'
+      : 'printerDetailFiles.drop.flashNote';
+  });
+
   // Flash stays in sight, greyed, once offered on a printer that stopped
   // being able to flash, so the person can pick the copy instead.
-  const flashShown = $derived(flashable || (firmwareAlone && offeredFlash));
+  const flashShown = $derived(flashable || (firmwareOne && offeredFlash));
 
   // Nothing to print or flash and no module's choice leaves the copy alone,
   // so there is nothing to pick and the button says what it does.
@@ -134,7 +149,7 @@
     if (choice === 'flash') {
       picked = undefined;
       offeredFlash = false;
-      onFlash?.();
+      onFlash?.(firmwares[0] ?? 0);
 
       return;
     }
@@ -265,13 +280,15 @@
               class="mt-0.5"
             />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span>{t('printerDetailFiles.drop.flash')}</span>
-              <span class="text-sm text-muted-foreground">
+              <span>
                 {t(
-                  flashable
-                    ? 'printerDetailFiles.drop.flashNote'
-                    : 'printerDetailFiles.drop.flashBlocked',
+                  several
+                    ? 'printerDetailFiles.drop.flashRest'
+                    : 'printerDetailFiles.drop.flash',
                 )}
+              </span>
+              <span class="text-sm text-muted-foreground">
+                {t(flashNoteKey)}
               </span>
             </span>
           </Label>

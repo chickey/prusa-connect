@@ -24,6 +24,7 @@ export type CameraStore = Pick<
   | 'load'
   | 'listen'
   | 'stillUrl'
+  | 'stillIsEmpty'
   | 'streamUrl'
   | 'watch'
 >;
@@ -71,6 +72,7 @@ export class CameraFrames {
       camera,
       pictures: {
         still: this.#store.stillUrl(camera),
+        stillIsEmpty: () => this.#store.stillIsEmpty(camera.name),
         live: camera.stream ? this.#store.streamUrl(camera.name) : undefined,
       },
       watch: (name, offer, signal) => this.#store.watch(name, offer, signal),

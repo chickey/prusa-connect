@@ -4,6 +4,12 @@ What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host, and
 `changelog_test.go` fails when the three differ.
 
+## 0.3.11 - 2026-12-09
+
+### Fixed
+
+- A new version can take two files whose names differ only in case, such as `Hook.stl` and `hook.stl`. It now keeps the later one, as a drop onto a folder does. It no longer fails the second upload on a storage that ignores case.
+
 ## 0.3.10 - 2026-12-09
 
 ### Changed

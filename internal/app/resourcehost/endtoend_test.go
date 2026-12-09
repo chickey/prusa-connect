@@ -415,7 +415,7 @@ func (noStorages) FileExtent(context.Context, string, string, string) (httpapi.F
 	return httpapi.FileExtent{}, errNoPrinter
 }
 
-func (noStorages) Save(context.Context, string, string, string, io.Reader) (httpapi.SaveResult, error) {
+func (noStorages) Save(context.Context, string, string, string, io.Reader, bool) (httpapi.SaveResult, error) {
 	return httpapi.SaveResult{}, errNoPrinter
 }
 
@@ -435,7 +435,9 @@ func (noStorages) DownloadURL(context.Context, string, string, string) (string, 
 
 func (noStorages) CreateFolder(context.Context, string, string, string) error { return errNoPrinter }
 
-func (noStorages) Move(context.Context, string, string, string, string) error { return errNoPrinter }
+func (noStorages) Move(context.Context, string, string, string, string, bool) error {
+	return errNoPrinter
+}
 
 // Caller is Principal with no scope.
 func (x operator) Caller(r *http.Request) (httpapi.Caller, error) {

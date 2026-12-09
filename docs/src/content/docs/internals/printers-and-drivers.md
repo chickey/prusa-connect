@@ -182,7 +182,9 @@ sequenceDiagram
 5. `awaitAnswer` waits for the event with the same id. It also stops at the
    command deadline of 60 seconds, when the connection ends or when the session
    closes. The result is then `COMMAND_UNANSWERED`, and the driver never sends
-   the frame again, because the printer may have done the work.
+   the frame again, because the printer may have done the work. An answer that
+   is not valid JSON ends the same way at once if it ends with the command id
+   and event name. The firmware writes those two last in every event.
    `START_PRINT` waits for `start_print_deadline` instead, 120 seconds by
    default. The firmware answers it only once it has taken the start and sends
    nothing until then, so the connection stays open through that silence. `RESET_PRINTER`
@@ -340,7 +342,7 @@ the serial and the model.
 | the registration table is full of approved entries | refuses the new registration with status 503 and `Retry-After` | log `the registration table is full` |
 | the token or the fingerprint is wrong | status 401 on the WebSocket path, status 403 on the auth path | nothing in the log |
 | the printer answers no ping for 60 seconds, or for the start deadline and 60 seconds more while a `START_PRINT` waits | `read` ends, `detach` keeps the session and its queue | event `presence changed`, `pcl_printer_up` |
-| the printer sends a frame the driver cannot read | drops the frame, keeps the connection, counts it | `link.refused_frames`, one warning for each connection |
+| the printer sends a frame the driver cannot read | drops and counts it, but lists a FILE_INFO without metadata. A frame with a command id answers it at once | `link.refused_frames`, one warning for each connection, `COMMAND_UNANSWERED` for the command |
 | the host reads patches too slowly | drops the oldest patch | `link.dropped_telemetry` |
 | the queue of a session is full | refuses the command | status 409, `COMMAND_QUEUE_FULL` |
 | the printer does not answer a command, or disconnects after the write | settles the command, never sends it again | `COMMAND_UNANSWERED`, record status `timed_out` or `failed`. A reset that drops the connection succeeds |

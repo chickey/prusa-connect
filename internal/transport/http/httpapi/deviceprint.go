@@ -98,7 +98,9 @@ func registerPrintFile(api huma.API, fleet DeviceFleet) {
 			"start command that follows it. A printer that refuses the " +
 			"command answers 200 with `command.ok` false, the way send-device-command does, and the " +
 			"transfer that already happened is reported beside it. A path carrying a .. segment is " +
-			"refused here and never reaches the printer.\n\n" +
+			"refused here and never reaches the printer. A stored `source` with no print extension that " +
+			"does not start like G-code, relayed to a `path` named .gcode, .bgcode, .gco or .g, is refused with 400 " +
+			"core.storage/NOT_A_PRINT_FILE before the printer is asked anything.\n\n" +
 			"It takes operate on the printer, and read_storage on the storage kind when a storage is " +
 			"named.",
 		Tags:     []string{"devices"},

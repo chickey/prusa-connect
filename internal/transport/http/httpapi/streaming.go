@@ -21,6 +21,11 @@ import (
 // served and a peer that says nothing for this long is still cut off.
 const transferIdleWindow = 60 * time.Second
 
+// drainWindow bounds how long a refused upload's body is read: enough for the
+// rest of a file already on its way over a LAN, and too short for a client
+// that trickles bytes to hold a handler.
+const drainWindow = 10 * time.Second
+
 // ErrNoConnectionControl reports a handler that cannot reach the connection's
 // deadlines, which is a server this package did not build.
 var ErrNoConnectionControl = errors.New("httpapi: the handler cannot reach the connection")
@@ -94,6 +99,38 @@ func (r *progressReader) Read(out []byte) (int, error) {
 	}
 
 	return read, err //nolint:wrapcheck // io.EOF reaches the caller as itself.
+}
+
+// discardRefusedBody reads what a refused upload left of its body, for at
+// most window, and closes the connection after the answer (ADR-20261113-4ds
+// rule 10).
+//
+// A browser sends the whole body before it reads the answer. A server that
+// answers and closes while bytes are still arriving resets the connection,
+// and the browser then reports the reset and loses the refusal. The raw body
+// is read and not the upload's progress reader, so one deadline bounds the
+// whole drain and a client that trickles bytes cannot move it. The body is
+// still bounded by the upload bound. A drain that the deadline, the bound or
+// the end of the request cuts short leaves the reset, which is the price of a
+// slow or oversized refused upload.
+func discardRefusedBody(ctx context.Context, window time.Duration) {
+	request, writer := requestFrom(ctx), writerFrom(ctx)
+	if request == nil || writer == nil {
+		return
+	}
+
+	writer.Header().Set("Connection", "close")
+
+	control := http.NewResponseController(writer)
+	if err := control.SetReadDeadline(time.Now().Add(window)); err != nil {
+		return
+	}
+
+	stop := context.AfterFunc(ctx, func() { _ = control.SetReadDeadline(time.Now()) })
+	defer stop()
+
+	// A read that fails ends the drain; the refusal is the answer either way.
+	_, _ = io.Copy(io.Discard, request.Body)
 }
 
 // liftWriteDeadline clears the connection's write deadline for a handler whose

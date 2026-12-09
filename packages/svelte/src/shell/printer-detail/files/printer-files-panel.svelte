@@ -208,13 +208,17 @@
   );
 
   // A firmware image goes to the top of the drive whatever folder is open,
-  // because M997 flashes only a file in the root of the stick.
+  // because M997 flashes only a file in the root of the stick. All the files
+  // go up in one call, each with its folder, so a drop of both kinds is one
+  // question and no file is lost.
   const receive = (dropped: File[]): void => {
-    const images = dropped.filter((file) => isFirmwareName(file.name));
-    const rest = dropped.filter((file) => !isFirmwareName(file.name));
-
-    if (images.length > 0) onUpload?.(images, drive);
-    if (rest.length > 0) onUpload?.(rest, files.directory);
+    onUpload?.(
+      dropped,
+      files.directory,
+      dropped.map((file) =>
+        isFirmwareName(file.name) ? drive : files.directory,
+      ),
+    );
   };
 
   // A search or another folder is a new list, so nothing in it is ticked:

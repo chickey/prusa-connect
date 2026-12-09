@@ -25,6 +25,36 @@ describe('ReplaceQuestion', () => {
     expect(onKeep).toHaveBeenCalledOnce();
   });
 
+  it('asks a kept file only whether to replace the file in the storage', async () => {
+    const onReplace = vi.fn();
+    await render(ReplaceQuestion, {
+      props: {
+        name: 'a.bgcode',
+        inStorage: true,
+        print: true,
+        onReplace,
+        onKeep: vi.fn(),
+      },
+    });
+
+    await expect
+      .element(
+        page.getByText(
+          'A file named a.bgcode is already in the storage. Replace it?',
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Keep both' }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: /Print the printer.s file/u }))
+      .not.toBeInTheDocument();
+    await page.getByRole('button', { name: 'Replace' }).click();
+
+    expect(onReplace).toHaveBeenCalledOnce();
+  });
+
   it('offers a module choice the file the printer holds', async () => {
     const onUseHeld = vi.fn();
     await render(ReplaceQuestion, {

@@ -30,9 +30,12 @@
 package printfile
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"path"
+	"strings"
 )
 
 // The bounds every read here is held to. They stop an uploaded file from
@@ -300,6 +303,74 @@ func sniff(r io.ReaderAt, size int64) format {
 	}
 
 	return formatTextGCode
+}
+
+// HeadSize is how many leading bytes [HeadLooksPrintable] needs to judge a file.
+const HeadSize = 4096
+
+// IsPrintName reports whether a file name ends in an extension a printer runs:
+// .gcode, .bgcode, .gco or .g, in any case.
+func IsPrintName(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".gcode", ".bgcode", ".gco", ".g":
+		return true
+	}
+
+	return false
+}
+
+// HeadLooksPrintable reports whether the first [HeadSize] bytes of a file can
+// belong to a print file: a binary G-code container, or G-code text. Text has
+// no NUL byte and a line that is a comment or a command, as a printer reads
+// one: after an optional UTF-8 byte order mark, spaces or tabs and a line
+// number such as "N1 ", a ";", or a "G", "M" or "T" in either case and a
+// digit. A README, an HTML page or a CSV file has no such line, and an EXE or
+// a ZIP carries NUL bytes in its first bytes. An empty head fails.
+func HeadLooksPrintable(head []byte) bool {
+	if hasPrefix(head, magicBinaryGCode) {
+		return true
+	}
+
+	return bytes.IndexByte(head, 0) < 0 && hasGCodeLine(bytes.TrimPrefix(head, utf8BOM))
+}
+
+//nolint:gochecknoglobals // a fixed byte sequence, read-only after init.
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
+// hasGCodeLine reports whether a line of head is a comment or a G, M or T
+// command, past leading blanks and a line number.
+func hasGCodeLine(head []byte) bool {
+	for line := range bytes.SplitSeq(head, []byte("\n")) {
+		line = skipLineNumber(bytes.TrimLeft(line, " \t"))
+
+		switch {
+		case len(line) > 0 && line[0] == ';':
+			return true
+		case len(line) > 1 && strings.IndexByte("GMTgmt", line[0]) >= 0 && '0' <= line[1] && line[1] <= '9':
+			return true
+		}
+	}
+
+	return false
+}
+
+// skipLineNumber drops a leading "N<digits>" and the blanks after it, which a
+// host sending G-code line by line puts in front of each command.
+func skipLineNumber(line []byte) []byte {
+	if len(line) < 2 || (line[0] != 'N' && line[0] != 'n') {
+		return line
+	}
+
+	digits := 1
+	for digits < len(line) && '0' <= line[digits] && line[digits] <= '9' {
+		digits++
+	}
+
+	if digits == 1 {
+		return line
+	}
+
+	return bytes.TrimLeft(line[digits:], " \t")
 }
 
 // atEnd reports whether a read stopped because the file ended, which is the

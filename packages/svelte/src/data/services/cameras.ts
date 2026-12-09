@@ -24,7 +24,7 @@ export interface UrlBuilder {
 /** What the cameras store needs of the SDK, and no more. */
 export type CamerasClient = Pick<
   PrusaConnect,
-  'listCameras' | 'watchCamera'
+  'listCameras' | 'watchCamera' | 'getCameraSnapshot'
 > & {
   readonly transport: UrlBuilder;
 };
@@ -77,6 +77,23 @@ export const snapshotUrl = (
   tick: number,
 ): string =>
   client.transport.urlOf(SNAPSHOT, { path: { camera }, query: { tick } });
+
+/**
+ * Whether the camera answers its still with nothing. A camera that has no
+ * still source, such as one that only streams, or has sent no frame yet, is
+ * working and answers 204, which an `<img>` reads as a failed load. Any other
+ * answer, and a request that fails, is not empty.
+ */
+export const stillIsEmpty = async (
+  client: CamerasClient,
+  camera: string,
+  signal?: AbortSignal,
+): Promise<boolean> => {
+  const answer = await client.getCameraSnapshot({ path: { camera } }, signal);
+  await answer.body?.cancel();
+
+  return answer.status === 204;
+};
 
 /** The address a push camera sends its JPEG to, with a PUT and a credential. */
 export const pushUrl = (client: CamerasClient, camera: string): string =>

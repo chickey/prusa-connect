@@ -398,6 +398,7 @@
   // store's tick.
   const picturesOf = (camera: Camera): CameraPictures => ({
     still: cameras.stillUrl(camera),
+    stillIsEmpty: () => cameras.stillIsEmpty(camera.name),
     live: camera.stream ? cameras.streamUrl(camera.name) : undefined,
   });
 
@@ -469,15 +470,24 @@
   // `from` is the module's choice when a module sent the files, such as a
   // queue's Upload: the question opens with it picked, and asks there whether
   // to keep a copy, since no drop zone is in sight.
+  // `directories` holds the folder each file goes to, in the order of `files`.
   let dropped = $state.raw<
-    { files: readonly File[]; directory: string; from?: DropAction } | undefined
+    | {
+        files: readonly File[];
+        directories: readonly string[];
+        from?: DropAction;
+      }
+    | undefined
   >(undefined);
 
   const onUpload = $derived(
     intake === undefined
       ? undefined
-      : (files: File[], directory: string) => {
-          dropped = { files, directory };
+      : (files: File[], directory: string, directories?: string[]) => {
+          dropped = {
+            files,
+            directories: directories ?? files.map(() => directory),
+          };
         },
   );
 
@@ -521,7 +531,11 @@
         return;
       }
       if (request.files.length > 0) {
-        dropped = { files: request.files, directory: to, from };
+        dropped = {
+          files: request.files,
+          directories: request.files.map(() => to),
+          from,
+        };
       }
       for (const stored of request.stored ?? []) {
         sendStored(stored.storage, stored.path, to, from);
@@ -599,35 +613,44 @@
     if (held === undefined || intake === undefined) return;
     const id = deviceId;
     const kept = keep && keptStorage !== undefined;
-    for (const one of printFirst(held.files, print)) {
-      const key = pickKey(id, `${held.directory}/${one.file.name}`);
+    const placed = held.files.map((file, at) => ({
+      file,
+      directory: held.directories[at] ?? '',
+    }));
+    for (const one of printFirst(placed, print)) {
+      const key = pickKey(id, `${one.file.directory}/${one.file.file.name}`);
       if (action === undefined) dropPicks.delete(key);
       else dropPicks.set(key, action);
-      void ctx.sends.send(
-        one.file,
-        id,
-        printerName,
-        kept ? keptStorage : intake,
-        held.directory,
-        {
-          keep: kept ? keptFolder : undefined,
-          print: one.print,
-          onRefused: (ended) => {
-            landings.notPrinted(one.file.name, ended);
+      void ctx.sends
+        .send(
+          one.file.file,
+          id,
+          printerName,
+          kept ? keptStorage : intake,
+          one.file.directory,
+          {
+            keep: kept ? keptFolder : undefined,
+            print: one.print,
+            onRefused: (ended) => {
+              landings.notPrinted(one.file.file.name, ended);
+            },
+            onItsWay:
+              action === undefined
+                ? undefined
+                : (path) => {
+                    void runSlotAction(
+                      slots,
+                      'device-upload-action',
+                      action,
+                      printerFileRefOf(id, path),
+                    );
+                  },
           },
-          onItsWay:
-            action === undefined
-              ? undefined
-              : (path) => {
-                  void runSlotAction(
-                    slots,
-                    'device-upload-action',
-                    action,
-                    printerFileRefOf(id, path),
-                  );
-                },
-        },
-      );
+        )
+        .then((outcome) => {
+          if (outcome === 'folderTaken')
+            landings.folderTaken(one.file.file.name);
+        });
     }
   };
 
@@ -672,46 +695,57 @@
   };
 
   // A printer flashes only a file at the root of a drive, such as usb/. The
-  // Files tab sends a firmware image there from any folder; one a module
-  // sends into a folder is offered no flash.
+  // Files tab sends a firmware image there from any folder, so the question
+  // offers the flash when some file of the drop goes there.
   const flashHere = $derived(
     flashAllowed &&
-      dropped !== undefined &&
-      !dropped.directory.replace(/^\/+|\/+$/gu, '').includes('/'),
+      dropped?.directories.some(
+        (directory) => !directory.replace(/^\/+|\/+$/gu, '').includes('/'),
+      ) === true,
   );
 
-  // Copies the one firmware image dropped and flashes it once it has landed,
-  // under the name it landed at. A flash the printer refuses is said as any
-  // other command is. A name the printer holds asks first, and the person's
-  // answer flashes the file once it has landed.
-  const deliverFlash = (): void => {
+  // Copies the files beside the one firmware image dropped, at place `at`,
+  // and sends the image last, then flashes it once it has landed, under the
+  // name it landed at. The sends are made in one pass, and the sends store
+  // keeps them in that order for one printer, so the flash restarts the printer
+  // only after the other files have gone. A flash the printer refuses
+  // is said as any other command is. A name the printer holds asks first, and
+  // the person's answer flashes the file once it has landed.
+  const deliverFlash = (at: number): void => {
     const held = dropped;
     dropped = undefined;
-    const file = held?.files[0];
+    const file = held?.files[at];
     if (held === undefined || file === undefined || intake === undefined) {
       return;
     }
     const id = deviceId;
     const store = commands;
     const kept = keep && keptStorage !== undefined;
-    const destination = `${held.directory}/${file.name}`;
-    dropPicks.delete(pickKey(id, destination));
-    void ctx.sends
-      .send(
-        file,
+    const sendOne = (
+      one: File,
+      directory: string,
+      options?: { flash: boolean },
+    ) => {
+      dropPicks.delete(pickKey(id, `${directory}/${one.name}`));
+
+      return ctx.sends.send(
+        one,
         id,
         printerName,
         kept ? keptStorage : intake,
-        held.directory,
-        {
-          keep: kept ? keptFolder : undefined,
-          flash: true,
-        },
-      )
-      .then((outcome) => {
-        // A send that met no name the printer holds lands where it was sent.
-        if (outcome === 'done') flashAt(store, id, destination);
-      });
+        directory,
+        { keep: kept ? keptFolder : undefined, ...options },
+      );
+    };
+    const directory = held.directories[at] ?? '';
+    const destination = `${directory}/${file.name}`;
+    held.files.forEach((one, place) => {
+      if (place !== at) void sendOne(one, held.directories[place] ?? '');
+    });
+    void sendOne(file, directory, { flash: true }).then((outcome) => {
+      // A send that met no name the printer holds lands where it was sent.
+      if (outcome === 'done') flashAt(store, id, destination);
+    });
   };
 
   // The choices modules add to the drop question that fit every dropped
@@ -870,6 +904,9 @@
       ? undefined
       : dropPicks.get(pickKey(deviceId, transfers.taken.path)),
   );
+
+  // A file kept onto a name a file holds in the storage waits for it too.
+  const keptTaken = $derived(ctx.sends.takenIn(deviceId));
 </script>
 
 <!-- Asked for every drop before anything goes up. -->
@@ -948,6 +985,19 @@
     </svelte:boundary>
   {/if}
 {/snippet}
+
+<!-- Asked for a kept file before the storage's file of its name is replaced. -->
+<ReplaceQuestion
+  name={keptTaken?.name}
+  print={keptTaken?.print}
+  inStorage
+  onReplace={() => {
+    if (keptTaken !== undefined) ctx.sends.answerTaken(keptTaken.id, true);
+  }}
+  onKeep={() => {
+    if (keptTaken !== undefined) ctx.sends.answerTaken(keptTaken.id, false);
+  }}
+/>
 
 <PrinterDetailScreen
   filamentPositions={MaterialsPositions ? materialHeader : undefined}

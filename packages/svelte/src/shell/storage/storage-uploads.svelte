@@ -8,17 +8,21 @@
     cancelled: 'storage.uploads.cancelled',
     done: 'storage.uploads.done',
     failed: 'storage.uploads.failed',
+    folderTaken: 'storage.uploads.folderTaken',
     sending: 'storage.uploads.sending',
+    taken: 'storage.uploads.taken',
   };
 
   let {
     uploads,
     onClear,
     onCancel,
+    onReplace,
   }: {
     uploads: readonly StorageUpload[];
     onClear: () => void;
     onCancel: (upload: StorageUpload) => void;
+    onReplace: (upload: StorageUpload) => void;
   } = $props();
 </script>
 
@@ -73,6 +77,21 @@
                 }}
               >
                 {t('storage.uploads.cancel')}
+              </Button>
+            </div>
+          {:else if sending.state === 'taken'}
+            <div class="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('storage.uploads.replaceFor', {
+                  name: sending.path,
+                })}
+                onclick={() => {
+                  onReplace(sending);
+                }}
+              >
+                {t('storage.uploads.replace')}
               </Button>
             </div>
           {/if}

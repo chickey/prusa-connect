@@ -88,7 +88,7 @@ import (
 // changelog_test.go holds the three together.
 const (
 	name    = "parts"
-	release = extension.Version("0.3.10")
+	release = extension.Version("0.3.11")
 )
 
 // openAPI is the fragment describing the routes, with every path relative to

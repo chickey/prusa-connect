@@ -83,6 +83,32 @@ Every route is under `/api/v1/storages`, and `{storage}` names one storage.
 The interactive reference at `/docs` on a running server carries the parameters
 and the error codes for each.
 
+### What happens when the name is taken
+
+An upload or a move onto a path that already holds a file is refused with 409
+`core.storage/FILE_NAME_TAKEN`, and the old file stays. Set `replace` to replace
+it. A folder is never replaced. A path that holds a folder is refused with 409
+`core.storage/FOLDER_NAME_TAKEN`, with `replace` or without. A move of a folder
+onto a file is refused the same way. A refused upload's body is still read, for
+at most 10 seconds, and the connection is closed after the answer. So a client
+that sends the whole file before it reads still gets the refusal. A refused
+upload whose rest takes longer than that is reset.
+
+A file named `.gcode`, `.bgcode`, `.gco` or `.g` must look like a print file.
+Its first 4 KiB must start with `GCDE` or be G-code text. Text here means no
+NUL byte and a line that starts with `;`, or with `G`, `M` or `T` in either
+case and a digit. Spaces or tabs and a line number such as `N1 ` may come
+first, and a UTF-8 byte order mark before the first line. Anything else, an
+empty file included, is refused with 400 `core.storage/NOT_A_PRINT_FILE`.
+Nothing is written. A rename that gives a file one of these extensions is
+checked the same way. So is a stored file sent or printed to a printer under
+one of these names when its stored name has none, before the printer is asked
+anything. A file stored under one of these names is sent as it is.
+
+A module that writes through the SDK is not checked: its write replaces the
+file, as the SDK contract says. The
+[storages API reference](reference/api/storages.md) has the parameters.
+
 ### Upload allowlist
 
 Each storage carries an `allowed_extensions` allowlist, applied on upload and on

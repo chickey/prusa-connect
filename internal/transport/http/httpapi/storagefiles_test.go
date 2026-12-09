@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,10 +53,15 @@ type fakeStorages struct {
 	// location is the URL DownloadURL hands out, and empty is a storage that
 	// presigns nothing.
 	location string
+	// replaced is the replace flag the last Save or Move was given.
+	replaced bool
 	// deleted is every batch DeleteMany was given, and deleteRefused what it
 	// answers instead of removing them.
 	deleted       [][]string
 	deleteRefused error
+	// saveRefused is what Save answers before it reads a byte of the body, as
+	// the storage does for a taken name or a head that is not G-code.
+	saveRefused error
 }
 
 func (s *fakeStorages) List(context.Context, string) ([]Storage, error) {
@@ -115,8 +124,14 @@ func (s *fakeStorages) FileExtent(
 }
 
 func (s *fakeStorages) Save(
-	_ context.Context, _ string, _ string, path string, body io.Reader,
+	_ context.Context, _ string, _ string, path string, body io.Reader, replace bool,
 ) (SaveResult, error) {
+	s.replaced = replace
+
+	if s.saveRefused != nil {
+		return SaveResult{}, s.saveRefused
+	}
+
 	written, err := io.Copy(&sink{into: &s.saved}, body)
 	if err != nil {
 		//nolint:wrapcheck // the reader's own failure is what the route maps.
@@ -133,7 +148,7 @@ func (s *fakeStorages) SaveTemporary(
 ) (SaveResult, error) {
 	s.temporary = true
 
-	saved, err := s.Save(ctx, principal, storage, ".pcl-incoming/1-copy/"+name, body)
+	saved, err := s.Save(ctx, principal, storage, ".pcl-incoming/1-copy/"+name, body, false)
 	saved.Temporary = err == nil
 
 	return saved, err
@@ -153,7 +168,11 @@ func (s *fakeStorages) DownloadURL(context.Context, string, string, string) (str
 
 func (s *fakeStorages) CreateFolder(context.Context, string, string, string) error { return nil }
 
-func (s *fakeStorages) Move(context.Context, string, string, string, string) error { return nil }
+func (s *fakeStorages) Move(_ context.Context, _ string, _ string, _ string, _ string, replace bool) error {
+	s.replaced = replace
+
+	return nil
+}
 
 // sink collects what was written without pretending to be a file.
 type sink struct{ into *[]byte }
@@ -364,6 +383,136 @@ func TestATemporaryUploadAnswersWhereTheServerPutIt(t *testing.T) {
 	require.False(t, kept.temporary)
 	require.Contains(t, rec.Body.String(), `"path":"models/part.gcode"`)
 	require.NotContains(t, rec.Body.String(), `"temporary"`)
+}
+
+// The upload hands the storage replace as the query says it, and false when
+// the query does not name it.
+func TestTheUploadRoutePassesReplace(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		query string
+		want  bool
+	}{
+		{"", false},
+		{"&replace=true", true},
+		{"&replace=false", false},
+	} {
+		stores := &fakeStorages{replaced: !tc.want}
+
+		req := httptest.NewRequest(http.MethodPut,
+			storagesPathPrefix+"/bench/content?path=part.gcode"+tc.query, strings.NewReader("G28\n"))
+		rec := httptest.NewRecorder()
+		serverWithStores(t, stores).Handler().ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Equal(t, tc.want, stores.replaced, "query %q", tc.query)
+	}
+}
+
+// A refusal the storage answers before it reads the body reaches a client that
+// sends the whole body before it reads the answer, as a browser does, and the
+// connection is not used again. The client is a bare connection because Go's
+// own client reads an early answer while it is still sending.
+func TestAnEarlyRefusalReachesAClientStillSendingTheBody(t *testing.T) {
+	t.Parallel()
+
+	// More than the socket buffers of a loopback connection hold, so the
+	// client is still writing when the server answers. 2 MiB fits in them.
+	body := bytes.Repeat([]byte("G1 X1\n"), 32<<20/6)
+	on := []fault.Param{fault.StringParam("storage_id", "bench"), fault.StringParam("path", "part.gcode")}
+
+	for name, tc := range map[string]struct {
+		code   *fault.Definition
+		status int
+	}{
+		"taken name":  {fault.StorageFileNameTaken, http.StatusConflict},
+		"not a print": {fault.StorageNotAPrintFile, http.StatusBadRequest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			stores := &fakeStorages{saveRefused: tc.code.New("refused").With(on...)}
+			server := httptest.NewServer(serverWithStores(t, stores).Handler())
+			t.Cleanup(server.Close)
+
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", server.Listener.Addr().String())
+			require.NoError(t, err)
+
+			defer func() { _ = conn.Close() }()
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+				server.URL+storagesPathPrefix+"/bench/content?path=part.gcode", bytes.NewReader(body))
+			require.NoError(t, err)
+			require.NoError(t, req.Write(conn), "the server cut the body off")
+
+			resp, err := http.ReadResponse(bufio.NewReader(conn), req)
+			require.NoError(t, err, "the client read no answer")
+
+			defer func() { _ = resp.Body.Close() }()
+
+			answer, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.Equal(t, tc.status, resp.StatusCode, string(answer))
+			require.Contains(t, string(answer), tc.code.Code().String())
+			require.True(t, resp.Close, "the answer does not close the connection")
+		})
+	}
+}
+
+// Only a refusal made from the name or the head of the body drains the rest of
+// it and closes the connection. Any other failure, such as a 403 or a storage
+// that cannot be written, answers at once and leaves the connection alone.
+func TestOnlyARefusalDrainsTheUploadBody(t *testing.T) {
+	t.Parallel()
+
+	on := []fault.Param{fault.StringParam("storage_id", "bench"), fault.StringParam("path", "part.gcode")}
+
+	for name, tc := range map[string]struct {
+		refused error
+		drains  bool
+	}{
+		"taken name":  {fault.StorageFileNameTaken.New("refused").With(on...), true},
+		"folder name": {fault.StorageFolderNameTaken.New("refused").With(on...), true},
+		"not a print": {fault.StorageNotAPrintFile.New("refused").With(on...), true},
+		"forbidden":   {fault.AuthSessionRequired.New("refused"), false},
+		"storage i/o": {errors.New("the disk is gone"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodPut,
+				storagesPathPrefix+"/bench/content?path=part.gcode", strings.NewReader("G28\n"))
+			rec := httptest.NewRecorder()
+			serverWithStores(t, &fakeStorages{saveRefused: tc.refused}).Handler().ServeHTTP(rec, req)
+
+			require.NotEqual(t, http.StatusOK, rec.Code)
+			require.Equal(t, tc.drains, rec.Header().Get("Connection") == "close",
+				"the answer to %s closes the connection: %q", name, rec.Header().Get("Connection"))
+		})
+	}
+}
+
+// The move hands the storage replace as the body says it, and false when the
+// body does not name it.
+func TestTheMoveRoutePassesReplace(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		body string
+		want bool
+	}{
+		{`{"from":"a.gcode","to":"b.gcode"}`, false},
+		{`{"from":"a.gcode","to":"b.gcode","replace":true}`, true},
+	} {
+		stores := &fakeStorages{replaced: !tc.want}
+
+		rec := call(t, serverWithStores(t, stores).Handler(), http.MethodPost,
+			storagesPathPrefix+"/bench/moves", tc.body)
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Equal(t, tc.want, stores.replaced, "body %s", tc.body)
+	}
 }
 
 // TestOnlyTheUploadRoutesCarryTheUploadBound holds carriesAFile against the

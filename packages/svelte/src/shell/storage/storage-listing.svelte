@@ -45,6 +45,7 @@
     Switch,
     SORT_DIRECTION,
   } from '../../primitives';
+  import { baseName } from './presentation';
   import fileIcon from './assets/file.svg';
   import folderIcon from './assets/folder.svg';
   import type {
@@ -158,9 +159,6 @@
 
   const printsFrom = (entry: StorageRow): boolean =>
     printable && !entry.folder && isPrintFile(entry.name);
-
-  const baseName = (path: string): string =>
-    path.slice(path.lastIndexOf('/') + 1);
 </script>
 
 {#snippet column(field: 'name' | 'size' | 'modified', className?: string)}

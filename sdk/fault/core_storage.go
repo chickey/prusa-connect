@@ -67,6 +67,44 @@ var (
 		"extension",
 	))
 
+	// StorageFileNameTaken refuses a write to a name the storage already holds.
+	// Replacing a file deletes something the person may want, so the person is
+	// asked first and the request carries replace when they agree.
+	StorageFileNameTaken = Register(DomainStorage(), "FILE_NAME_TAKEN", statusConflict, Document(
+		"A file of that name is already in the storage",
+		"Ask the person whether to replace the file. If they agree, send the same request again "+
+			"with replace set to true. Otherwise use another name.",
+		RetryNever,
+		ShowDetail,
+		"storage_id",
+		"path",
+	))
+
+	// StorageFolderNameTaken refuses a write or a move onto a name a folder
+	// holds, and a move of a folder onto a name a file holds. A folder is never
+	// replaced and never replaces a file, so replace does not change the answer.
+	StorageFolderNameTaken = Register(DomainStorage(), "FOLDER_NAME_TAKEN", statusConflict, Document(
+		"A folder holds that name, or a folder is moved onto a file",
+		"Use another name. A folder is never replaced and never replaces a file, so sending the "+
+			"request again with replace set to true gets the same answer.",
+		RetryNever,
+		ShowDetail,
+		"storage_id",
+		"path",
+	))
+
+	// StorageNotAPrintFile refuses a file with a print extension whose first
+	// bytes are neither binary G-code nor G-code text.
+	StorageNotAPrintFile = Register(DomainStorage(), "NOT_A_PRINT_FILE", statusBadRequest, Document(
+		"The file is not a print file",
+		"Upload G-code or binary G-code. A file with a print extension must start like one: "+
+			"binary G-code, or text with a G-code comment or command in its first 4 KiB.",
+		RetryNever,
+		ShowDetail,
+		"storage_id",
+		"path",
+	))
+
 	// StorageNoSpace reports a write that ran out of room. On FAT and USB it
 	// can arrive on close, after the last byte was accepted.
 	StorageNoSpace = Register(DomainStorage(), "NO_SPACE", statusInsufficientSpace, Document(

@@ -31,6 +31,8 @@
   "printerDetailFiles.drop.flash": "Firmware flashen",
   "printerDetailFiles.drop.flashBlocked": "Der Drucker kann gerade keine Firmware flashen.",
   "printerDetailFiles.drop.flashNote": "Lassen Sie diese Seite offen, bis die Datei auf dem Drucker ist. Er installiert dann diese Firmware und startet neu. Schalten Sie ihn nicht aus, bevor er fertig ist.",
+  "printerDetailFiles.drop.flashRest": "Firmware flashen, die anderen kopieren",
+  "printerDetailFiles.drop.flashRestNote": "Die anderen Dateien werden zuerst kopiert. Dann installiert der Drucker diese Firmware und startet neu. Lassen Sie diese Seite offen und schalten Sie ihn nicht aus, bevor er fertig ist.",
   "printerDetailFiles.drop.print": "Jetzt drucken",
   "printerDetailFiles.drop.printNote": "Der Druck beginnt, sobald die Datei auf dem Drucker ist.",
   "printerDetailFiles.drop.printOne": "Eine davon drucken, die anderen kopieren",

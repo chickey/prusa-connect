@@ -39,6 +39,58 @@ describe('DropChoice', () => {
     expect(onConfirm).toHaveBeenCalledExactlyOnceWith(0, undefined);
   });
 
+  it('offers to flash the one firmware image among other files', async () => {
+    const onFlash = vi.fn();
+    await render(DropChoice, {
+      props: props({
+        names: ['a.bgcode', 'MK4S_8.0.0.bbf', 'b.bgcode'],
+        onFlash,
+      }),
+    });
+
+    await page
+      .getByRole('radio', { name: /Flash firmware, copy the rest/u })
+      .click();
+    await page.getByRole('button', { name: 'Confirm' }).click();
+
+    expect(onFlash).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('starts a firmware image among other files on the copy, not the flash', async () => {
+    await render(DropChoice, {
+      props: props({
+        names: ['a.stl', 'MK4S_8.0.0.bbf'],
+        printTarget: undefined,
+        onFlash: vi.fn(),
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('radio', { name: /Only copy/u }))
+      .toBeChecked();
+    await expect
+      .element(
+        page.getByRole('radio', { name: /Flash firmware, copy the rest/u }),
+      )
+      .toBeEnabled();
+  });
+
+  it('offers no flash for two firmware images', async () => {
+    await render(DropChoice, {
+      props: props({
+        names: ['a.bbf', 'b.bbf', 'c.bgcode'],
+        onFlash: vi.fn(),
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('radio', { name: /Print one of them/u }))
+      .toBeVisible();
+    expect(
+      page.getByRole('radio', { name: /Flash firmware/u }).elements(),
+    ).toHaveLength(0);
+  });
+
   it('offers the action a module runs on a landed file as a choice', async () => {
     const onConfirm = vi.fn();
     const action = {
@@ -214,7 +266,7 @@ describe('DropChoice', () => {
     expect(onFlash).not.toHaveBeenCalled();
   });
 
-  it('offers no flash of several files or on a printer that cannot flash', async () => {
+  it('offers no flash of several images or on a printer that cannot flash', async () => {
     const onFlash = vi.fn();
     const screen = await render(DropChoice, {
       props: props({ names: ['a.bbf', 'b.bbf'], onFlash }),
@@ -225,7 +277,7 @@ describe('DropChoice', () => {
       .toBeVisible();
     expect(page.getByRole('radio').elements()).toHaveLength(0);
 
-    await screen.rerender({ names: ['a.bbf', 'bracket.bgcode'] });
+    await screen.rerender({ names: ['a.bbf', 'b.bbf', 'bracket.bgcode'] });
     await expect
       .element(page.getByRole('radio', { name: /Flash/u }))
       .not.toBeInTheDocument();

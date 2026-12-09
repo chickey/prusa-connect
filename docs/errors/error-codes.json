@@ -1063,8 +1063,8 @@
     {
       "code": "core.printer/COMMAND_UNANSWERED",
       "status": 409,
-      "summary": "The printer lost its connection before it answered the command",
-      "action": "The command reached the printer, so it may have been carried out. Read the printer's state when it connects again and decide from that, rather than sending the command a second time. This server does not resend it for you.",
+      "summary": "The printer gave no usable answer to the command",
+      "action": "The command reached the printer, so it may have been carried out. Read the printer's state once the server can read it again and decide from that, rather than sending the command a second time. This server does not resend it for you.",
       "retryable": false,
       "redacted": false,
       "params": [
@@ -1799,6 +1799,18 @@
       ]
     },
     {
+      "code": "core.storage/FILE_NAME_TAKEN",
+      "status": 409,
+      "summary": "A file of that name is already in the storage",
+      "action": "Ask the person whether to replace the file. If they agree, send the same request again with replace set to true. Otherwise use another name.",
+      "retryable": false,
+      "redacted": false,
+      "params": [
+        "storage_id",
+        "path"
+      ]
+    },
+    {
       "code": "core.storage/FILE_NOT_FOUND",
       "status": 404,
       "summary": "The storage holds no file of that name",
@@ -1811,10 +1823,34 @@
       ]
     },
     {
+      "code": "core.storage/FOLDER_NAME_TAKEN",
+      "status": 409,
+      "summary": "A folder holds that name, or a folder is moved onto a file",
+      "action": "Use another name. A folder is never replaced and never replaces a file, so sending the request again with replace set to true gets the same answer.",
+      "retryable": false,
+      "redacted": false,
+      "params": [
+        "storage_id",
+        "path"
+      ]
+    },
+    {
       "code": "core.storage/INVALID_PATH",
       "status": 400,
       "summary": "The request names a path this storage will not accept",
       "action": "Send a path relative to the storage root, with no .. segment and no drive or leading separator.",
+      "retryable": false,
+      "redacted": false,
+      "params": [
+        "storage_id",
+        "path"
+      ]
+    },
+    {
+      "code": "core.storage/NOT_A_PRINT_FILE",
+      "status": 400,
+      "summary": "The file is not a print file",
+      "action": "Upload G-code or binary G-code. A file with a print extension must start like one: binary G-code, or text with a G-code comment or command in its first 4 KiB.",
       "retryable": false,
       "redacted": false,
       "params": [

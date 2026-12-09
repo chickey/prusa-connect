@@ -7,6 +7,11 @@
   import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
   import Trash2Icon from '@lucide/svelte/icons/trash-2';
 
+  import {
+    STORAGE_FILE_NAME_TAKEN,
+    type MoveResult,
+    type StorageMove,
+  } from '../../data';
   import { compareFiles } from '../../primitives/table/ordering';
   import { describeFault, formatList, t } from '../../i18n';
   import {
@@ -41,6 +46,7 @@
   import { PrintDialog, type PrintableFile } from '../print-picker';
   import { browserStore } from '../printers/presentation';
   import {
+    baseName,
     describeInTurn,
     isPrintFile,
     siblingPath,
@@ -95,6 +101,12 @@
   let newName = $state('');
   // The folder waiting for the reader to confirm it is shared.
   let offering = $state<StorageRow | undefined>(undefined);
+  // The moves the core refused as taken, held until the reader says whether
+  // they replace what is there. A rename is one move, asked about in its own
+  // words.
+  let taken = $state<
+    { moves: readonly StorageMove[]; rename: boolean } | undefined
+  >(undefined);
 
   const FIELDS: ListField[] = [
     { id: 'name', label: t('storage.column.name'), required: true },
@@ -214,6 +226,10 @@
     storage.cancelUpload(upload.storage, upload.path);
   };
 
+  const replaceUpload = (upload: StorageUpload): void => {
+    void storage.replaceUpload(upload.storage, upload.path);
+  };
+
   // A search is a new list, so it starts on its first page with nothing
   // ticked: a tick the person can no longer see is never acted on.
   const search = (next: string): void => {
@@ -302,6 +318,39 @@
     void storage.browseFolders(storage.storage, '');
   };
 
+  // The refusals that are a taken name wait for one question. What is left
+  // is a fault of its own.
+  const holdTaken = (
+    moves: readonly StorageMove[],
+    results: readonly MoveResult[],
+    rename = false,
+  ): readonly MoveResult[] => {
+    const refused = new Set(
+      results
+        .filter((row) => row.fault?.code === STORAGE_FILE_NAME_TAKEN)
+        .map((row) => row.from),
+    );
+    if (refused.size > 0) {
+      taken = { moves: moves.filter((move) => refused.has(move.from)), rename };
+    }
+
+    return results.filter((row) => !refused.has(row.from));
+  };
+
+  // The moved rows leave the folder on screen, so the toast says they went
+  // somewhere. Each refused row is named, and its error stays on the page.
+  const report = (results: readonly MoveResult[]): void => {
+    const moved = results.filter((row) => row.fault === undefined).length;
+    if (moved > 0) toast.success(t('storage.move.done', { count: moved }));
+
+    for (const row of results) {
+      if (row.fault === undefined) continue;
+      toast.error(t('storage.move.failed', { name: baseName(row.from) }), {
+        description: describeFault(row.fault).title,
+      });
+    }
+  };
+
   // The rows are taken first, because the selection is cleared before the
   // first answer arrives.
   const moveTo = async (destination: string): Promise<void> => {
@@ -309,25 +358,26 @@
     moving = false;
     selection.clear();
 
+    const moves = rows.map((entry) => ({
+      from: entry.path,
+      to: under(destination, entry.name),
+    }));
+    report(holdTaken(moves, await storage.moveAll(storage.storage, moves)));
+  };
+
+  const replaceTaken = async (): Promise<void> => {
+    const held = taken;
+    taken = undefined;
+    if (held === undefined) return;
+
     const results = await storage.moveAll(
       storage.storage,
-      rows.map((entry) => ({
-        from: entry.path,
-        to: under(destination, entry.name),
-      })),
+      held.moves.map((move) => ({ ...move, replace: true })),
     );
-
-    // The moved rows leave the folder on screen, so the toast says they went
-    // somewhere. Each refused row is named, and its error stays on the page.
-    const moved = results.filter((row) => row.fault === undefined).length;
-    if (moved > 0) toast.success(t('storage.move.done', { count: moved }));
-
-    for (const row of results) {
-      if (row.fault === undefined) continue;
-      const name = rows.find((entry) => entry.path === row.from)?.name;
-      toast.error(t('storage.move.failed', { name: name ?? row.from }), {
-        description: describeFault(row.fault).title,
-      });
+    if (held.rename) {
+      renameFailed(results[0]);
+    } else {
+      report(results);
     }
   };
 
@@ -336,16 +386,8 @@
     moveTarget = undefined;
     if (entry === undefined) return;
 
-    const [result] = await storage.moveAll(storage.storage, [
-      { from: entry.path, to: under(destination, entry.name) },
-    ]);
-    if (result?.fault === undefined) {
-      toast.success(t('storage.move.done', { count: 1 }));
-    } else {
-      toast.error(t('storage.move.failed', { name: entry.name }), {
-        description: describeFault(result.fault).title,
-      });
-    }
+    const moves = [{ from: entry.path, to: under(destination, entry.name) }];
+    report(holdTaken(moves, await storage.moveAll(storage.storage, moves)));
   };
 
   // A path segment and never a path.
@@ -384,12 +426,21 @@
     const name = `${stem}${extension}`;
     if (stem === '' || name === entry.name) return;
 
-    const [result] = await storage.moveAll(storage.storage, [
-      { from: entry.path, to: siblingPath(entry.path, name) },
-    ]);
+    const moves = [{ from: entry.path, to: siblingPath(entry.path, name) }];
+    const [result] = holdTaken(
+      moves,
+      await storage.moveAll(storage.storage, moves),
+      true,
+    );
+    renameFailed(result);
+  };
+
+  // A rename that went through shows itself in the list, so only a refusal
+  // is said.
+  const renameFailed = (result: MoveResult | undefined): void => {
     if (result?.fault === undefined) return;
 
-    toast.error(t('storage.rename.failed', { name: entry.name }), {
+    toast.error(t('storage.rename.failed', { name: baseName(result.from) }), {
       description: describeFault(result.fault).title,
     });
   };
@@ -616,6 +667,7 @@
             storage.clearUploads();
           }}
           onCancel={cancelUpload}
+          onReplace={replaceUpload}
         />
 
         {#if storage.storage !== ''}
@@ -769,6 +821,27 @@
   description={deleteNote}
   confirmLabel={t('storage.action.delete')}
   onConfirm={() => void remove()}
+/>
+
+<ConfirmDialog
+  open={taken !== undefined}
+  onOpenChange={(next) => {
+    if (!next) taken = undefined;
+  }}
+  title={t('storage.move.taken.title', { count: taken?.moves.length ?? 0 })}
+  description={t('storage.move.taken.body', {
+    names: formatList(
+      (taken?.moves ?? []).map((move) => baseName(move.to)),
+      'conjunction',
+    ),
+  })}
+  confirmLabel={t(
+    taken?.rename === true
+      ? 'storage.rename.taken.replace'
+      : 'storage.move.taken.replace',
+  )}
+  cancelLabel={t('storage.move.taken.skip')}
+  onConfirm={() => void replaceTaken()}
 />
 
 <ConfirmDialog

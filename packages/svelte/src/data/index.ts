@@ -364,6 +364,8 @@ export {
   type ServerStorage,
   type StorageClient,
   type StorageEntry,
+  STORAGE_FILE_NAME_TAKEN,
+  STORAGE_FOLDER_NAME_TAKEN,
   type StorageListing,
   type StoragePage,
   type StoredFile,

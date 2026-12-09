@@ -50,6 +50,7 @@
     children,
     confirmLabel,
     onConfirm,
+    cancelLabel,
     confirmDisabled = false,
     variant = 'destructive',
   }: ConfirmDialogProps = $props();
@@ -80,7 +81,9 @@
       <!-- `lg` on both: this is the one dialog in the product where a mis-tap
            costs a file, and the two buttons have to be the same height or the
            pair reads as one control and one afterthought. -->
-      <AlertDialogCancel size="lg">{t('primitives.cancel')}</AlertDialogCancel>
+      <AlertDialogCancel size="lg"
+        >{cancelLabel ?? t('primitives.cancel')}</AlertDialogCancel
+      >
       <AlertDialogAction
         variant={variant === 'confirm' ? 'default' : 'destructive'}
         size="lg"

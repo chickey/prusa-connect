@@ -375,6 +375,10 @@ func assertMemoryStorageTakesAnUpload(t *testing.T, base string) {
 		content[i] = byte(i*31 + i/251)
 	}
 
+	// The binary G-code magic, because a storage refuses a .bgcode whose head
+	// is neither binary G-code nor text.
+	copy(content, "GCDE")
+
 	sum := sha256.Sum256(content)
 	digest := hex.EncodeToString(sum[:])
 

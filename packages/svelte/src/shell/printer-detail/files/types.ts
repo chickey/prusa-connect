@@ -61,8 +61,15 @@ export interface PrinterFilesPanelProps {
   device: Device;
   files: PrinterFilesSource;
   commands: PrinterFilesCommandPort;
-  /** Takes the files a reader drops or picks. */
-  onUpload?: ((files: File[], directory: string) => void) | undefined;
+  /**
+   * Takes the files a reader drops or picks, in one call. `directory` is the
+   * open folder. `directories`, when given, holds the folder of each file in
+   * the same order, for a file that belongs elsewhere, such as a firmware
+   * image at the top of the drive.
+   */
+  onUpload?:
+    | ((files: File[], directory: string, directories?: string[]) => void)
+    | undefined;
   /**
    * Why an upload cannot start, shown where the drop zone would be. Read only
    * while `onUpload` is absent.

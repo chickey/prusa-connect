@@ -10,7 +10,11 @@ import CameraTile from './camera-tile.svelte';
 import { listingOf, picturesOf } from '../../printer-cameras/cameras.fixtures';
 
 const camera = listingOf()[0]!;
-const contextFor = (serving = true) => {
+const contextFor = (
+  serving = true,
+  still = picturesOf(camera).still,
+  stillIsEmpty: () => Promise<boolean> = () => Promise.resolve(false),
+) => {
   const { context } = dashboardContextOver(fakeCore().client);
   return {
     ...context,
@@ -21,7 +25,8 @@ const contextFor = (serving = true) => {
       error: undefined,
       load: () => Promise.resolve(),
       listen: () => () => undefined,
-      stillUrl: () => picturesOf(camera).still,
+      stillUrl: () => still,
+      stillIsEmpty,
       streamUrl: () => picturesOf(camera).live ?? '',
       watch: () => Promise.resolve(''),
     }),
@@ -72,6 +77,55 @@ it('shows the shared problem indicator for an offline dashboard camera', async (
   await page.getByRole('button', { name: 'Camera problems · error' }).click();
   await expect
     .element(page.getByText('Camera unavailable', { exact: false }))
+    .toBeVisible();
+});
+
+// A camera that has a stream and no still source has no still to show, and
+// the server says so with 204. An img reads that as a failed load, but it is
+// not a fault of the camera.
+const STILL = '/no-still-for-this-camera.jpg';
+const drawWithStill = (stillIsEmpty: () => Promise<boolean>) =>
+  render(TileStory, {
+    props: {
+      context: contextFor(true, STILL, stillIsEmpty),
+      tile: CameraTile,
+      type: 'camera',
+      config: { camera: camera.name },
+    },
+  });
+
+it('raises no problem for a still the camera has none of yet', async () => {
+  let asked = 0;
+  let answered = false;
+  await drawWithStill(() => {
+    asked += 1;
+
+    return Promise.resolve(true).finally(() => {
+      answered = true;
+    });
+  });
+
+  await expect
+    .element(page.getByText('This camera has sent no picture yet.'))
+    .toBeVisible();
+  // The tile asked, and has had the answer; a macrotask later every reaction
+  // to it has run.
+  await expect.poll(() => answered).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(asked).toBe(1);
+  expect(
+    page.getByRole('button', { name: 'Camera problems · error' }).query(),
+  ).toBe(null);
+});
+
+it('still reports a still that fails to load', async () => {
+  await drawWithStill(() => Promise.resolve(false));
+
+  await page.getByRole('button', { name: 'Camera problems · error' }).click();
+  await expect
+    .element(
+      page.getByText('Camera image could not be loaded.', { exact: false }),
+    )
     .toBeVisible();
 });
 

@@ -957,8 +957,12 @@ describe('PrinterFilesPanel', () => {
 
   // M997 flashes only an image in the root of the stick, so a .bbf dropped in
   // a folder is sent to the top of the drive, and a print beside it is not.
+  // Both go up in one call, so the host asks about them once.
   it('sends a firmware image to the top of the drive', async () => {
-    const onUpload = vi.fn<(dropped: File[], directory: string) => void>();
+    const onUpload =
+      vi.fn<
+        (dropped: File[], directory: string, directories?: string[]) => void
+      >();
     const { container } = await render(PrinterFilesPanel, {
       props: props({
         files: source({ directory: 'usb/models' }),
@@ -976,16 +980,14 @@ describe('PrinterFilesPanel', () => {
         new File(['G28'], 'a.bgcode'),
       ]);
 
-    await expect.poll(() => onUpload.mock.calls.length).toBe(2);
-    expect(
-      onUpload.mock.calls.map(([dropped, directory]) => [
-        dropped.map((file) => file.name),
-        directory,
-      ]),
-    ).toEqual([
-      [['MK4S_8.0.0.bbf'], 'usb'],
-      [['a.bgcode'], 'usb/models'],
+    await expect.poll(() => onUpload.mock.calls.length).toBe(1);
+    const [dropped, directory, directories] = onUpload.mock.calls[0] ?? [];
+    expect(dropped?.map((file) => file.name)).toEqual([
+      'MK4S_8.0.0.bbf',
+      'a.bgcode',
     ]);
+    expect(directory).toBe('usb/models');
+    expect(directories).toEqual(['usb', 'usb/models']);
   });
 
   // The empty path is where the panel waits for the drives.

@@ -94,6 +94,19 @@
   }}
 />
 
+<!-- A firmware image among print files: the dialog offers to print one of
+     them or to flash the image and copy the rest. -->
+<Story
+  name="A Firmware Image Among Print Files"
+  args={{
+    names: ['bracket.bgcode', 'MK4S_8.0.0.bbf', 'lid.bgcode'],
+    printer: 'MK4 by the window',
+    printTarget: free,
+    onFlash: () => undefined,
+    ...handlers,
+  }}
+/>
+
 <!-- Flash greyed with the reason, after the printer stopped being able to
      flash while the dialog was open, has no story: it needs the printer to
      change under an open dialog, which the component's tests drive. -->

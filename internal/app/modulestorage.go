@@ -33,7 +33,7 @@ import (
 // moduleStanding states. Either way the storage plane decides read_storage on
 // the storage kind, so nothing here is a second door onto a file.
 type moduleStorage struct {
-	stores   httpapi.Storages
+	stores   moduleStores
 	standing moduleStanding
 	log      *refusalLog
 	// raw is the storages behind the permission check, read only through a
@@ -47,6 +47,17 @@ type moduleStorage struct {
 
 var _ storageapi.Files = moduleStorage{}
 
+// moduleStores is the storage plane as a module reaches it: what the routes
+// call, and a write that replaces and reads no content, because the SDK
+// contract says a module's write and move replace (ADR-20261113-4ds rule 4).
+type moduleStores interface {
+	httpapi.Storages
+
+	saveForModule(
+		ctx context.Context, principal string, storage string, path string, body io.Reader,
+	) (httpapi.SaveResult, error)
+}
+
 // moduleStorages binds an instance to the storages it may read.
 //
 // It is a late binding for the reason moduleFleets is: the storage plane needs
@@ -55,14 +66,14 @@ var _ storageapi.Files = moduleStorage{}
 // plane run with no storages, which the tests do, reads CodeMethodNotFound
 // rather than a nil.
 type moduleStorages struct {
-	stores  httpapi.Storages
+	stores  moduleStores
 	log     *refusalLog
 	raw     stores
 	handles *fileHandles
 }
 
 // bind fills the holder. It runs once, before any module starts.
-func (m *moduleStorages) bind(stores httpapi.Storages) { m.stores = stores }
+func (m *moduleStorages) bind(stores moduleStores) { m.stores = stores }
 
 // bindHandles hands the holder the storages a read handle reads, and the
 // handles the host makes. It runs once, beside bind.
@@ -110,7 +121,7 @@ func (m moduleStorage) Write(
 		return storageapi.Written{}, err
 	}
 
-	saved, err := m.stores.Save(ctx, who, params.Storage, params.Path, body)
+	saved, err := m.stores.saveForModule(ctx, who, params.Storage, params.Path, body)
 	if err != nil {
 		// A body the module cut short is the module's own failure, and it
 		// reads as one rather than as a storage that cannot be written.
@@ -151,7 +162,7 @@ func (m moduleStorage) Move(
 			stagingFault(deviceapi.ModuleDataStorage, params.Source, "open", err))
 	}
 
-	saved, err := m.stores.Save(ctx, who, params.Storage, params.Path, file)
+	saved, err := m.stores.saveForModule(ctx, who, params.Storage, params.Path, file)
 	_ = file.Close() // a read-only handle; the error of the save is the one to report
 
 	if err != nil {

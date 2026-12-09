@@ -275,6 +275,111 @@ describe('PrinterTools', () => {
     expect(await rowText(/Tool 1/)).toMatch(/No reading yet/);
   });
 
+  describe('following the live telemetry', () => {
+    const device: Device = {
+      ...fakeDevice('printer-1', 'XL'),
+      connected: true,
+      state: { '/state': 'IDLE' },
+    };
+    // A stream whose readings change after the table is drawn.
+    const stream = (initial: Record<string, number | boolean>) => {
+      const values = $state(initial);
+
+      return {
+        values,
+        telemetry: {
+          value: (path: string) => values[path],
+          points: () => [],
+          get paths() {
+            return Object.keys(values);
+          },
+        },
+      };
+    };
+    const headsOf = (...active: boolean[]): Tools => ({
+      tool_count: active.length,
+      tools: Object.fromEntries(
+        active.map((picked, index) => [
+          String(index),
+          { type: 'FFF_PRINT_HEAD', active: picked },
+        ]),
+      ),
+    });
+
+    it('moves the temperature of a head with the stream, not with the page load', async () => {
+      const { values, telemetry } = stream({ '/tools/0/nozzle_temp': 31 });
+      await render(PrinterTools, {
+        props: { tools: xl, live: { device, telemetry } },
+      });
+
+      await expect.poll(() => rowText(/Tool 1/)).toMatch(/31\s?°C/);
+      expect(await rowText(/Tool 1/)).not.toMatch(/215/);
+
+      values['/tools/0/nozzle_temp'] = 32;
+
+      await expect.poll(() => rowText(/Tool 1/)).toMatch(/32\s?°C/);
+    });
+
+    it('shows the live temperature over a snapshot that is still in the state', async () => {
+      const { telemetry } = stream({ '/tools/0/nozzle_temp': 30 });
+      await render(PrinterTools, {
+        props: {
+          tools: xl,
+          live: {
+            device: { ...device, state: { '/tools/0/nozzle_temp': 87 } },
+            telemetry,
+          },
+        },
+      });
+
+      await expect.poll(() => rowText(/Tool 1/)).toMatch(/30\s?°C/);
+      expect(await rowText(/Tool 1/)).not.toMatch(/87/);
+    });
+
+    it('keeps the record for a head the stream says nothing of', async () => {
+      const { telemetry } = stream({ '/tools/0/nozzle_temp': 31 });
+      await render(PrinterTools, {
+        props: {
+          tools: {
+            ...xl,
+            tools: {
+              ...xl.tools,
+              '1': { type: 'FFF_PRINT_HEAD', active: true, nozzle_temp: 190 },
+            },
+          },
+          live: { device, telemetry },
+        },
+      });
+
+      await expect.poll(() => rowText(/Tool 2/)).toMatch(/190\s?°C/);
+    });
+
+    it('moves the parked head when another head is picked', async () => {
+      const { values, telemetry } = stream({
+        '/tools/0/active': true,
+        '/tools/1/active': false,
+      });
+      await render(PrinterTools, {
+        props: { tools: headsOf(false, false), live: { device, telemetry } },
+      });
+
+      await expect.poll(() => rowText(/Tool 2/)).toMatch(/Parked/);
+      expect(await rowText(/Tool 1/)).toMatch(/No reading yet/);
+
+      values['/tools/0/active'] = false;
+      values['/tools/1/active'] = true;
+
+      await expect.poll(() => rowText(/Tool 1/)).toMatch(/Parked/);
+      await expect.poll(() => rowText(/Tool 2/)).toMatch(/No reading yet/);
+    });
+
+    it('reads the record as before when nothing is live', async () => {
+      await render(PrinterTools, { props: { tools: xl } });
+
+      expect(await rowText(/Tool 1/)).toMatch(/215\s?°C/);
+    });
+  });
+
   describe('assigning from the table', () => {
     const device: Device = {
       ...fakeDevice('printer-1', 'XL'),

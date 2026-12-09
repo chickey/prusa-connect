@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -240,4 +242,56 @@ func TestADownloadOfHTMLBytesIsNotServedAsHTML(t *testing.T) {
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	require.Contains(t, rec.Header().Get("Content-Security-Policy"), "sandbox")
 	require.Equal(t, `attachment; filename=xss.g`, rec.Header().Get("Content-Disposition"))
+}
+
+// A client that trickles the body of a refused upload does not hold the
+// handler: the drain ends at its window however often a byte arrives.
+func TestADrainEndsAtItsWindowWhateverTheClientSends(t *testing.T) {
+	t.Parallel()
+
+	const window = 200 * time.Millisecond
+
+	released := make(chan time.Duration, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(context.WithValue(r.Context(), requestKey{}, r), writerKey{}, w)
+		began := time.Now()
+		discardRefusedBody(ctx, window)
+		released <- time.Since(began)
+		w.WriteHeader(http.StatusConflict)
+	}))
+	t.Cleanup(server.Close)
+
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", server.Listener.Addr().String())
+	require.NoError(t, err)
+
+	defer func() { _ = conn.Close() }()
+
+	_, err = io.WriteString(conn, "PUT /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1000000\r\n\r\n")
+	require.NoError(t, err)
+
+	trickling, stop := context.WithCancel(t.Context())
+	defer stop()
+
+	go func() {
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+
+		for {
+			select {
+			case <-trickling.Done():
+				return
+			case <-tick.C:
+				if _, written := conn.Write([]byte{'G'}); written != nil {
+					return
+				}
+			}
+		}
+	}()
+
+	select {
+	case took := <-released:
+		require.Less(t, took, window+time.Second, "the drain outlived its window")
+	case <-time.After(window + 3*time.Second):
+		t.Fatal("a trickling client still holds the handler")
+	}
 }

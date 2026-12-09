@@ -131,7 +131,9 @@ func (a *fileAnalysis) read(
 	}
 
 	key := analysisKey{
-		file:   previewKey{storage: storage, path: info.Path, size: info.Size, modified: info.MTime},
+		file: previewKey{
+			storage: storage, path: info.Path, size: info.Size, modified: info.MTime, digest: info.SHA256,
+		},
 		module: analyst.Namespace, release: analyst.Release,
 	}
 

@@ -1,17 +1,24 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/authz"
 	"github.com/prusa3d/prusa-connect/internal/kernel/ref"
+	"github.com/prusa3d/prusa-connect/internal/printfile"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
+	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 	"github.com/prusa3d/prusa-connect/sdk/fault"
 	"github.com/prusa3d/prusa-connect/sdk/storageapi"
 )
@@ -41,6 +48,105 @@ type storagePlane struct {
 	// reads the file itself. A plane built without one reads every file
 	// itself.
 	analysis *fileAnalysis
+
+	// names holds a name from the taken-name check until its write or move
+	// is done (ADR-20261113-4ds rule 3). A plane built without one does not
+	// serialise them.
+	names *nameLocks
+}
+
+// nameLocks serialises the work on one name in one storage. A name is held
+// while anyone wants it and is forgotten after, so the map stays as small as
+// the work in flight.
+//
+// The lock is in-process because one server owns the storage. If several
+// processes ever write one storage, a provider-level create-only write
+// (RENAME_NOREPLACE) has to replace it.
+type nameLocks struct {
+	mu   sync.Mutex
+	held map[string]*nameLock
+}
+
+type nameLock struct {
+	// turn has room for one holder. A channel and not a mutex, so a caller
+	// that gives up waiting returns with its context.
+	turn  chan struct{}
+	wants int
+}
+
+// lock holds every path of one storage and answers the release. It takes them
+// in sorted order, so two moves that cross each other cannot each hold the
+// name the other waits for. A key ignores case, because a disk that ignores
+// case writes both spellings to one file.
+func (l *nameLocks) lock(ctx context.Context, storage string, paths ...string) (func(), error) {
+	if l == nil {
+		return func() {}, nil
+	}
+
+	keys := make([]string, 0, len(paths))
+	for _, path := range paths {
+		keys = append(keys, storage+"\x00"+strings.ToLower(path))
+	}
+
+	slices.Sort(keys)
+	keys = slices.Compact(keys)
+
+	held := make([]string, 0, len(keys))
+	release := func() {
+		for _, key := range held {
+			l.leave(key, true)
+		}
+	}
+
+	for _, key := range keys {
+		turn := l.want(key)
+
+		select {
+		case turn <- struct{}{}:
+			held = append(held, key)
+		case <-ctx.Done():
+			l.leave(key, false)
+			release()
+
+			return nil, ctx.Err()
+		}
+	}
+
+	return release, nil
+}
+
+func (l *nameLocks) want(key string) chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if l.held == nil {
+		l.held = map[string]*nameLock{}
+	}
+
+	entry := l.held[key]
+	if entry == nil {
+		entry = &nameLock{turn: make(chan struct{}, 1)}
+		l.held[key] = entry
+	}
+
+	entry.wants++
+
+	return entry.turn
+}
+
+func (l *nameLocks) leave(key string, holding bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	entry := l.held[key]
+	if holding {
+		<-entry.turn
+	}
+
+	entry.wants--
+	if entry.wants == 0 {
+		delete(l.held, key)
+	}
 }
 
 // refuseClimb refuses a path carrying a ".." segment, in either spelling of a
@@ -65,6 +171,158 @@ func refuseClimb(instance, name string) error {
 	}
 
 	return nil
+}
+
+// canonical is the path the provider will act on: refuseClimb on the raw input,
+// because cleaning resolves a ".." it must refuse, then storageapi.CleanRelPath.
+// Every later check reads the canonical form, so a spelling the provider
+// normalises, such as "x.gcode/", cannot pass a check as a different name. The
+// storage root is refused: no write or move names it.
+func canonical(storage, raw string) (string, error) {
+	if err := refuseClimb(storage, raw); err != nil {
+		return "", err
+	}
+
+	clean := storageapi.CleanRelPath(raw)
+	if clean == "" {
+		return "", fault.StorageInvalidPath.
+			New("the path names the storage root").
+			With(fault.StringParam("storage_id", storage), fault.StringParam("path", raw)).
+			Wrap(storageapi.ErrInvalidPath)
+	}
+
+	return clean, nil
+}
+
+// refuseTaken refuses a write or a move onto a path that already holds an
+// entry. A file there is replaced only when the caller said replace. A folder
+// is never replaced and never replaces a file, and has a code of its own, so a
+// client does not offer a replace that can only be refused again
+// (ADR-20261113-4ds rule 2).
+//
+// A name the store holds nothing under reads as free: the SDK contract answers
+// it with storageapi.ErrInvalidPath, a disk store adds os.ErrNotExist, and a
+// path through a file is a bare ENOTDIR. The write that follows refuses an
+// invalid name with 400 core.storage/INVALID_PATH.
+//
+// source is the entry a move takes the name from, and the zero FileInfo for a
+// write. Finding the source itself at path is no taken name.
+func (p storagePlane) refuseTaken(
+	ctx context.Context, storage, path string, replace bool, source storageapi.FileInfo,
+) error {
+	info, err := p.stores.Stat(ctx, storage, path)
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, storageapi.ErrInvalidPath) ||
+		errors.Is(err, syscall.ENOTDIR) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if source.Path != "" {
+		same, listErr := p.sameEntry(ctx, storage, source.Path, path)
+		if listErr != nil || same {
+			return listErr
+		}
+	}
+
+	if info.IsDir || source.IsDir {
+		return fault.StorageFolderNameTaken.
+			New("a folder holds that name, or a folder is moved onto a file").
+			With(fault.StringParam("storage_id", storage), fault.StringParam("path", path))
+	}
+
+	if replace {
+		return nil
+	}
+
+	return fault.StorageFileNameTaken.
+		New("the storage already holds a file of that name").
+		With(fault.StringParam("storage_id", storage), fault.StringParam("path", path))
+}
+
+// sameEntry reports whether a move's target, which a stat found, is the
+// move's source. A disk that ignores case (FAT, exFAT, NTFS, APFS) finds
+// "Benchy.gcode" under "benchy.gcode", so a rename that changes only the case
+// meets its own source. A stat answers the name it was asked, so the folder's
+// listing decides: a disk that keeps case lists both names, and a disk that
+// ignores case lists one. Only a rename inside one folder that changes only
+// the case reads the listing.
+func (p storagePlane) sameEntry(ctx context.Context, storage, from, to string) (bool, error) {
+	folder, name := splitPath(to)
+	if source, own := splitPath(from); source != folder || !strings.EqualFold(own, name) {
+		return false, nil
+	}
+
+	listed, err := p.stores.List(ctx, storage, folder)
+	if err != nil {
+		return false, err
+	}
+
+	for _, entry := range listed {
+		if entry.Name == name {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
+// splitPath is a canonical path's folder, empty for the root, and its name.
+func splitPath(p string) (string, string) {
+	folder, name, found := strings.CutLast(p, "/")
+	if !found {
+		return "", p
+	}
+
+	return folder, name
+}
+
+// refuseHead refuses a body on its way to a print name whose head is not
+// G-code (ADR-20261113-4ds rule 5). It reads the head before anything is
+// written, so a refused file leaves nothing on disk, and returns a reader that
+// gives the head back in front of the rest of the body.
+func refuseHead(storage, path string, body io.Reader) (io.Reader, error) {
+	head := make([]byte, printfile.HeadSize)
+
+	n, err := io.ReadFull(body, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		// The mapping a failure inside the provider's copy takes, so a body over
+		// the upload bound is still the published 413.
+		return nil, stagingFault(storage, path, "save", err)
+	}
+
+	head = head[:n]
+
+	if !printfile.HeadLooksPrintable(head) {
+		return nil, fault.StorageNotAPrintFile.
+			New("the file has a print extension but does not start like G-code").
+			With(fault.StringParam("storage_id", storage), fault.StringParam("path", path))
+	}
+
+	return io.MultiReader(bytes.NewReader(head), body), nil
+}
+
+// refuseNotPrintContent refuses a stored file sent to a printer under a print
+// extension its stored name does not have, when its head is not G-code
+// (ADR-20261113-4ds rule 6). A file stored under a print name keeps sending:
+// it was checked on upload, or stored before uploads were checked.
+func refuseNotPrintContent(ctx context.Context, upload httpapi.DeviceUpload, content connectorapi.Content) error {
+	if printfile.IsPrintName(upload.Source) || !printfile.IsPrintName(upload.Path) {
+		return nil
+	}
+
+	reader, err := content.Open(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("open %s for its head: %w", upload.Source, err)
+	}
+
+	defer func() { _ = reader.Close() }() // read only; nothing to flush
+
+	_, err = refuseHead(upload.Storage, upload.Source, reader)
+
+	return err
 }
 
 // permit refuses the caller before any storage is touched.
@@ -299,20 +557,60 @@ func (p storagePlane) DownloadURL(
 	return p.stores.downloadURL(ctx, storage, path)
 }
 
-// Save writes a stream into a storage.
+// Save writes a stream into a storage. A taken name is refused unless replace
+// is set, and a print file's head is checked before anything is written.
 func (p storagePlane) Save(
+	ctx context.Context, principal string, storage string, path string, body io.Reader, replace bool,
+) (httpapi.SaveResult, error) {
+	return p.save(ctx, principal, storage, path, body, replace, true)
+}
+
+// saveForModule is the write a module makes through storageapi.MethodWrite.
+// It asks nothing about the name and reads no content: the SDK contract says
+// a write replaces, and a module gains no new error (ADR-20261113-4ds rules 4
+// and 5). The storage root it is refused was never a name a write could take.
+func (p storagePlane) saveForModule(
 	ctx context.Context, principal string, storage string, path string, body io.Reader,
+) (httpapi.SaveResult, error) {
+	return p.save(ctx, principal, storage, path, body, true, false)
+}
+
+// save writes one stream. checked is a person's write, whose name and head are
+// asked about first; replace matters only to one.
+func (p storagePlane) save(
+	ctx context.Context, principal string, storage string, path string, body io.Reader,
+	replace bool, checked bool,
 ) (httpapi.SaveResult, error) {
 	if err := p.permit(ctx, principal, authz.ActionWriteStorage); err != nil {
 		return httpapi.SaveResult{}, err
 	}
 
-	if err := refuseClimb(storage, path); err != nil {
+	path, err := canonical(storage, path)
+	if err != nil {
 		return httpapi.SaveResult{}, err
 	}
 
-	if err := refuseIncoming(storage, path); err != nil {
+	if err = refuseIncoming(storage, path); err != nil {
 		return httpapi.SaveResult{}, err
+	}
+
+	release, err := p.names.lock(ctx, storage, path)
+	if err != nil {
+		return httpapi.SaveResult{}, err
+	}
+
+	defer release()
+
+	if checked {
+		if err = p.refuseTaken(ctx, storage, path, replace, storageapi.FileInfo{}); err != nil {
+			return httpapi.SaveResult{}, err
+		}
+
+		if printfile.IsPrintName(path) {
+			if body, err = refuseHead(storage, path, body); err != nil {
+				return httpapi.SaveResult{}, err
+			}
+		}
 	}
 
 	written, err := p.stores.Save(ctx, storage, path, body)
@@ -332,8 +630,15 @@ func (p storagePlane) SaveTemporary(
 		return httpapi.SaveResult{}, err
 	}
 
-	if err := refuseClimb(storage, name); err != nil {
+	name, err := canonical(storage, name)
+	if err != nil {
 		return httpapi.SaveResult{}, err
+	}
+
+	if printfile.IsPrintName(name) {
+		if body, err = refuseHead(storage, name, body); err != nil {
+			return httpapi.SaveResult{}, err
+		}
 	}
 
 	copies := p.incoming
@@ -407,31 +712,76 @@ func (p storagePlane) CreateFolder(
 	return p.stores.CreateFolder(ctx, storage, path)
 }
 
-// Move renames an entry inside one storage.
+// Move renames an entry inside one storage. A taken target is refused unless
+// replace is set, and a file that gains a print extension has its head checked.
 func (p storagePlane) Move(
-	ctx context.Context, principal string, storage string, from string, to string,
+	ctx context.Context, principal string, storage string, from string, to string, replace bool,
 ) error {
 	if err := p.permit(ctx, principal, authz.ActionWriteStorage); err != nil {
 		return err
 	}
 
-	if err := refuseClimb(storage, from); err != nil {
+	from, err := canonical(storage, from)
+	if err != nil {
 		return err
 	}
 
-	if err := refuseClimb(storage, to); err != nil {
+	to, err = canonical(storage, to)
+	if err != nil {
 		return err
 	}
 
-	if err := refuseIncoming(storage, from); err != nil {
+	if err = refuseIncoming(storage, from); err != nil {
 		return err
 	}
 
-	if err := refuseIncoming(storage, to); err != nil {
+	if err = refuseIncoming(storage, to); err != nil {
 		return err
+	}
+
+	release, err := p.names.lock(ctx, storage, from, to)
+	if err != nil {
+		return err
+	}
+
+	defer release()
+
+	source, err := p.stores.Stat(ctx, storage, from)
+	if err != nil {
+		return err
+	}
+
+	// A path does not take its own name.
+	if from == to {
+		return nil
+	}
+
+	if err = p.refuseTaken(ctx, storage, to, replace, source); err != nil {
+		return err
+	}
+
+	if !source.IsDir && !printfile.IsPrintName(from) && printfile.IsPrintName(to) {
+		if err = p.refuseNotPrintFile(ctx, storage, from, to); err != nil {
+			return err
+		}
 	}
 
 	return p.stores.Move(ctx, storage, from, to)
+}
+
+// refuseNotPrintFile checks the head of the stored file at from as if it were
+// written under to (ADR-20261113-4ds rule 6).
+func (p storagePlane) refuseNotPrintFile(ctx context.Context, storage, from, to string) error {
+	file, err := p.stores.Open(ctx, storage, from)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = file.Close() }()
+
+	_, err = refuseHead(storage, to, file)
+
+	return err
 }
 
 // entryOf renders one entry. The provider's own path is already relative to its

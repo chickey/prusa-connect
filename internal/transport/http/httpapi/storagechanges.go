@@ -42,6 +42,8 @@ type moveStorageEntryInput struct {
 	Body struct {
 		From string `json:"from" doc:"The entry to move, relative to the storage root." maxLength:"1024"`
 		To   string `json:"to"   doc:"Where it should be, relative to the same storage root." maxLength:"1024"`
+
+		Replace bool `json:"replace,omitempty" doc:"Replace the file already at to. Without it, a target that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN. A folder is never replaced: a target that holds one is refused with 409 core.storage/FOLDER_NAME_TAKEN, replace or not."`
 	}
 }
 
@@ -120,11 +122,22 @@ func registerMoveStorageEntry(api huma.API, stores Storages) {
 		Summary:     "Move or rename an entry in a storage",
 		Description: "Moves an entry to another path inside the same storage. It does not cross " +
 			"storages: two storages share no namespace and no atomic step between them, so moving " +
-			"between them is a download and an upload. It takes write_storage.",
+			"between them is a download and an upload. A target that holds a file is refused with 409 " +
+			"core.storage/FILE_NAME_TAKEN unless replace is true, and a target that holds a folder " +
+			"with 409 core.storage/FOLDER_NAME_TAKEN always, as is a folder moved onto a file. A move that gives a file the extension " +
+			".gcode, .bgcode, .gco or .g reads the file's first 4 KiB, and a file that is neither binary G-code nor G-code text is refused with " +
+			"400 core.storage/NOT_A_PRINT_FILE. It takes write_storage.",
 		Tags:   []string{"storages"},
 		Errors: storageErrors,
 	}, func(ctx context.Context, in *moveStorageEntryInput) (*storagePathBody, error) {
-		if err := stores.Move(ctx, principalFrom(ctx), in.Storage, in.Body.From, in.Body.To); err != nil {
+		if err := stores.Move(
+			ctx,
+			principalFrom(ctx),
+			in.Storage,
+			in.Body.From,
+			in.Body.To,
+			in.Body.Replace,
+		); err != nil {
 			return nil, err
 		}
 

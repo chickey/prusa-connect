@@ -1,0 +1,4 @@
+### Added
+- [sdk] `fault.StorageFileNameTaken`, code `core.storage/FILE_NAME_TAKEN`, is the 409 the storage REST API answers an upload or a move onto a name a file holds without `replace`. A client asks the person whether to replace the file, then sends the same request again with `replace` set to true. A module's own `storage.write` replaces and never gets it.
+- [sdk] `fault.StorageFolderNameTaken`, code `core.storage/FOLDER_NAME_TAKEN`, refuses with 409, `replace` or not, a REST upload or move onto a folder's name and a folder moved onto a file. A client offers no replace for it and asks for another name.
+- [sdk] `fault.StorageNotAPrintFile`, code `core.storage/NOT_A_PRINT_FILE`, is the 400 the storage REST API answers to a file that does not start like G-code. It answers an upload, a move or a send to a printer that gives a file a name ending `.gcode`, `.bgcode`, `.gco` or `.g`. A module's own `storage.write` is not checked.

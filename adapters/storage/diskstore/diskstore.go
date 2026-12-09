@@ -404,7 +404,7 @@ func (p *Provider) Rename(ctx context.Context, from, to string) error {
 		return err
 	}
 
-	moveSidecar(root, source, destination)
+	moveSidecar(root, source, destination, info.IsDir())
 
 	return nil
 }

@@ -70,6 +70,9 @@ const LABELS = new Set([
   'history.note',
   // The name of the drop choice's option that prints one file of several.
   'printerDetailFiles.drop.printOne',
+  // The name of the drop choice's option that flashes a firmware image and
+  // copies the other files.
+  'printerDetailFiles.drop.flashRest',
 ]);
 
 /** A line whose parts are joined by a middle dot is a legend. */

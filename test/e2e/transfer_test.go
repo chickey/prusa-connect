@@ -115,7 +115,9 @@ type sample struct {
 
 // sampleFile builds a deterministic body of the given length. It is
 // pseudo-random from a fixed seed rather than a run of zeros, so a digest that
-// matches is a digest of these bytes and not of any body of this length.
+// matches is a digest of these bytes and not of any body of this length. It
+// starts with the binary G-code magic, because a storage refuses a .bgcode
+// whose head is neither binary G-code nor text.
 func sampleFile(size int) sample {
 	source := rand.NewChaCha8([32]byte{'p', 'c', 'l', 'e', '2', 'e'})
 	data := make([]byte, size)
@@ -123,6 +125,8 @@ func sampleFile(size int) sample {
 	if _, err := io.ReadFull(source, data); err != nil {
 		panic("read the sample body: " + err.Error())
 	}
+
+	copy(data, "GCDE")
 
 	sum := sha256.Sum256(data)
 

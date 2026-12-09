@@ -52,23 +52,39 @@ export type SendsRunning = Pick<
 /**
  * Where one file still going somewhere is: on its way to this server, on this
  * server waiting for its printer to finish the file before it, waiting for the
- * person to answer about a name the printer holds, on this server while it
- * asks the printer about the name or deletes the printer's file to replace
- * it, or on its way from this server to the printer. A row is `'checking'`
- * or `'replacing'` while its job is sending and no transfer for it is listed
- * yet.
+ * person to answer about a name the printer or the storage holds, on this
+ * server while it asks the printer about the name or deletes the printer's
+ * file to replace it, or on its way from this server to the printer. A row
+ * is `'checking'` or `'replacing'` while its job is sending and no transfer
+ * for it is listed yet.
  */
 export type SendStep =
   'uploading' | 'waiting' | 'asking' | 'checking' | 'replacing' | 'sending';
 
 /**
- * What a send ended with. A job ended by `reset()` answers `'cancelled'`.
- * `'taken'` is a printer that holds a file of that name: the printer's page
- * asks the person whether to replace it. `'refused'` is a file that landed
- * and that the printer would not start: its reason is the printer store's
- * error.
+ * What a send ended with. A job ended by `reset()` answers `'cancelled'`, and
+ * so does a kept file the person chose not to put over the storage's file of
+ * that name. `'taken'` is a printer that holds a file of that name: the
+ * printer's page asks the person whether to replace it. `'folderTaken'` is a
+ * kept file whose name a folder holds in the storage, which nothing replaces.
+ * `'refused'` is a file that landed and that the printer would not start: its
+ * reason is the printer store's error.
  */
-export type SendOutcome = 'done' | 'failed' | 'cancelled' | 'taken' | 'refused';
+export type SendOutcome =
+  'done' | 'failed' | 'cancelled' | 'taken' | 'folderTaken' | 'refused';
+
+/**
+ * A kept file whose name a file already holds in the storage, waiting for the
+ * person to say whether to replace that file. `id` is what `answerTaken`
+ * takes.
+ */
+export interface StorageTaken {
+  readonly id: string;
+  readonly deviceId: string;
+  readonly name: string;
+  /** True when the file is to be printed once it lands. */
+  readonly print: boolean;
+}
 
 export interface SendRow {
   /** Stable while the row is drawn, and what `cancel` takes. */
@@ -264,6 +280,11 @@ export class Sends {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #held = new Map<string, { jobId: number; handOn: () => void }>();
   #next = 0;
+  // The kept files waiting for the person's answer about the storage's file
+  // of their name, oldest first, each with the way to hand the answer on.
+  #asking = $state.raw<
+    readonly (StorageTaken & { readonly answer: (replace: boolean) => void })[]
+  >([]);
   // Counts the resets. A chain that started before a reset records nothing.
   #resets = 0;
 
@@ -485,10 +506,36 @@ export class Sends {
     try {
       let job = uploading;
       const { storage, kept } = job;
-      const saved = kept
+      let saved = kept
         ? await this.#upload(storage, job.source, file)
         : await this.#uploadTemporary(job, file);
       if (resets !== this.#resets) return 'cancelled';
+      // A kept file meets the storage's own files before the printer's line:
+      // a folder of its name ends it, and a file of its name asks the person.
+      // Either ends only this file, and the finally below hands its turn on.
+      if (saved === undefined && kept) {
+        const state = this.#uploadOf(job)?.state;
+        if (state === 'folderTaken') {
+          this.#end(job.id);
+
+          return 'folderTaken';
+        }
+        if (state === 'taken') {
+          job = { ...job, step: 'asking' };
+          this.#put(job);
+          const replace = await this.#ask(job);
+          if (resets !== this.#resets) return 'cancelled';
+          if (!replace) {
+            this.#end(job.id);
+
+            return 'cancelled';
+          }
+          job = { ...job, step: 'uploading' };
+          this.#put(job);
+          saved = await this.#upload(storage, job.source, file, true);
+          if (resets !== this.#resets) return 'cancelled';
+        }
+      }
       if (saved === 'cancelled' || saved === 'failed') {
         this.#end(job.id);
 
@@ -724,6 +771,26 @@ export class Sends {
   }
 
   /**
+   * The oldest kept file sent to this printer whose name a file already holds
+   * in the storage, while it waits for the person's answer.
+   */
+  takenIn(deviceId: string): StorageTaken | undefined {
+    return this.#asking.find((one) => one.deviceId === deviceId);
+  }
+
+  /**
+   * Answers the question `takenIn` holds. Yes replaces the storage's file and
+   * goes on with the send; no ends it as cancelled, and the storage's file
+   * stays.
+   */
+  answerTaken(id: string, replace: boolean): void {
+    const asked = this.#asking.find((one) => one.id === id);
+    if (asked === undefined) return;
+    this.#asking = this.#asking.filter((one) => one !== asked);
+    asked.answer(replace);
+  }
+
+  /**
    * Stops one file. A file still going up is cancelled in the browser. A file
    * on its way to the printer is stopped on the server, whoever started it,
    * when the person may stop it.
@@ -764,6 +831,9 @@ export class Sends {
    */
   reset(): void {
     this.#resets += 1;
+    const asking = this.#asking;
+    this.#asking = [];
+    for (const asked of asking) asked.answer(false);
     this.#jobs = [];
     this.#flights.clear();
     for (const flight of this.#aborts.values()) flight.abort();
@@ -772,10 +842,27 @@ export class Sends {
     this.#held.clear();
   }
 
+  // Waits for the person's answer about the storage's file under a job's name.
+  #ask(job: Job): Promise<boolean> {
+    return new Promise((answer) => {
+      this.#asking = [
+        ...this.#asking,
+        {
+          id: `job:${String(job.id)}`,
+          deviceId: job.deviceId,
+          name: job.name,
+          print: job.print,
+          answer,
+        },
+      ];
+    });
+  }
+
   #upload(
     storage: string,
     path: string,
     file: File,
+    replace = false,
   ): Promise<SavedObject | undefined> {
     const key = `${storage}/${path}`;
     const running = this.#flights.get(key);
@@ -785,7 +872,7 @@ export class Sends {
     )
       return running.flight;
 
-    const flight = this.#storage.upload(storage, path, file);
+    const flight = this.#storage.upload(storage, path, file, replace);
     this.#flights.set(key, { file, flight });
     const forget = (): void => {
       if (this.#flights.get(key)?.flight === flight) this.#flights.delete(key);

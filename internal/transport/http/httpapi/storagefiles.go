@@ -12,6 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpfault"
+	"github.com/prusa3d/prusa-connect/sdk/fault"
 )
 
 // The server's own storage. A storage is a declared resource instance, so it is
@@ -316,15 +317,18 @@ type Storages interface {
 	) (StorageThumbnail, error)
 
 	// Save writes body into the storage under path and reports what landed. It
-	// reads body as it goes and never holds it.
+	// reads body as it goes and never holds it. A path that holds a file is
+	// core.storage/FILE_NAME_TAKEN unless replace is set, and a path that holds
+	// a folder is core.storage/FOLDER_NAME_TAKEN always. A body under a print
+	// extension that does not start like G-code is core.storage/NOT_A_PRINT_FILE.
 	Save(
-		ctx context.Context, principal string, storage string, path string, body io.Reader,
+		ctx context.Context, principal string, storage string, path string, body io.Reader, replace bool,
 	) (SaveResult, error)
 
 	// SaveTemporary writes body as a temporary copy: a file on its way to a
 	// printer, which the server deletes once it is sent. The server chooses
 	// where it lands and name gives only the file's own name. It takes the
-	// permission Save takes.
+	// permission Save takes, and refuses what Save refuses as not a print file.
 	SaveTemporary(
 		ctx context.Context, principal string, storage string, name string, body io.Reader,
 	) (SaveResult, error)
@@ -341,14 +345,16 @@ type Storages interface {
 	CreateFolder(ctx context.Context, principal string, storage string, path string) error
 
 	// Move renames an entry inside one storage. It does not cross storages: two
-	// storages share no namespace and no atomic step between them.
-	Move(ctx context.Context, principal string, storage string, from string, to string) error
+	// storages share no namespace and no atomic step between them. A target
+	// that is taken is refused as Save refuses it, and a file that gains a
+	// print extension has its head checked as Save checks a body.
+	Move(ctx context.Context, principal string, storage string, from string, to string, replace bool) error
 }
 
 // storageErrors is what a storage operation answers with. 404 is a storage or a
-// path that is not there, 400 a path the storage will not take, 409 a type that
-// cannot do it, 413 a body over the bound and 415 an extension the storage
-// refuses.
+// path that is not there, 400 a path the storage will not take or a print file
+// that is not one, 409 a type that cannot do it or a name that is taken, 413 a
+// body over the bound and 415 an extension the storage refuses.
 var storageErrors = []int{
 	http.StatusBadRequest,
 	http.StatusForbidden,
@@ -806,14 +812,20 @@ func registerPostObject(api huma.API, stores Storages) {
 
 // uploadDescription is shared, so the PUT and the POST carry one description.
 const uploadDescription = "Writes the request body into the storage at the given path, creating " +
-	"parent directories and replacing any file already there. The storage's type decides what " +
-	"extensions it accepts. The file is streamed: nothing here holds it. The answer carries the " +
+	"parent directories. A path that already holds a file is refused with 409 " +
+	"core.storage/FILE_NAME_TAKEN unless replace is true, and a path that holds a folder with " +
+	"409 core.storage/FOLDER_NAME_TAKEN always. A file named .gcode, .bgcode, .gco or .g whose " +
+	"first 4 KiB are neither binary G-code nor G-code text is refused with 400 core.storage/NOT_A_PRINT_FILE, temporary or not. " +
+	"After a taken name or a file that is not a print, the rest of the body is read for at most 10 seconds " +
+	"and the connection is closed after the answer. " +
+	"The storage's type decides what extensions it accepts. The file is streamed: nothing here " +
+	"holds it. The answer carries the " +
 	"SHA-256 the storage took of the bytes it wrote, so a client that hashed what it sent can " +
 	"check the two agree. The same upload is published under PUT and under POST. It takes " +
 	"write_storage."
 
-// uploadObjectInput is the upload's path and whether the file is a temporary
-// copy.
+// uploadObjectInput is the upload's path, whether the file is a temporary copy
+// and whether it replaces a file already there.
 //
 // It spells the path out rather than embedding requiredPathInput, because the
 // check for unknown query parameters reads one level of embedding and no more.
@@ -823,6 +835,18 @@ type uploadObjectInput struct {
 	Path string `query:"path" required:"true" doc:"The entry, relative to the storage root." maxLength:"1024" example:"models/bracket.bgcode"`
 
 	Temporary bool `query:"temporary" example:"true" doc:"Write the file as a temporary copy: a file on its way to a printer that is not kept. The server puts it in a folder of its own and answers where, and only the last part of path, the file's name, is used. A file uploaded without it is never deleted by the server."`
+
+	Replace bool `query:"replace" example:"true" doc:"Replace the file already at path. Without it, a path that holds a file is refused with 409 core.storage/FILE_NAME_TAKEN. A folder is never replaced: a path that holds one is refused with 409 core.storage/FOLDER_NAME_TAKEN, replace or not. It applies to a kept file only: a temporary copy always lands in a folder of its own, so the server ignores it with temporary=true."`
+}
+
+// refusedBeforeWriting reports the refusals an upload answers from the name and
+// the head of its body, before the rest of the body is read: a taken name or
+// a file that is not a print. Those are what a browser still sending the body
+// must be able to read, so only those drain it.
+func refusedBeforeWriting(err error) bool {
+	return fault.HasCode(err, fault.StorageFileNameTaken.Code()) ||
+		fault.HasCode(err, fault.StorageFolderNameTaken.Code()) ||
+		fault.HasCode(err, fault.StorageNotAPrintFile.Code())
 }
 
 // uploadHandler is the body both spellings run.
@@ -833,17 +857,22 @@ func uploadHandler(stores Storages) func(context.Context, *uploadObjectInput) (*
 			return nil, err
 		}
 
-		save := stores.Save
+		var saved SaveResult
 		if in.Temporary {
-			save = stores.SaveTemporary
+			saved, err = stores.SaveTemporary(ctx, principalFrom(ctx), in.Storage, in.Path, body)
+		} else {
+			saved, err = stores.Save(ctx, principalFrom(ctx), in.Storage, in.Path, body, in.Replace)
 		}
 
-		saved, err := save(ctx, principalFrom(ctx), in.Storage, in.Path, body)
 		if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return nil, httpfault.UploadTooLarge(tooLarge.Limit)
 		}
 
 		if err != nil {
+			if refusedBeforeWriting(err) {
+				discardRefusedBody(ctx, drainWindow)
+			}
+
 			return nil, err
 		}
 

@@ -59,7 +59,7 @@ func TestATemporaryCopyLandsApartAndIsNotListed(t *testing.T) {
 		require.Equal(t, "part.gcode", filepath.Base(saved.Path))
 		require.True(t, onDisk(root, saved.Path))
 
-		_, err = plane.Save(t.Context(), who, "bench", "kept.gcode", bytes.NewReader([]byte("G28\n")))
+		_, err = plane.Save(t.Context(), who, "bench", "kept.gcode", bytes.NewReader([]byte("G28\n")), false)
 		require.NoError(t, err)
 
 		listed, err := plane.Files(t.Context(), who, "bench", "")
@@ -83,15 +83,22 @@ func TestNothingAPersonKeepsCanLandInTheTemporaryArea(t *testing.T) {
 		plane, _, _ := planeWithCopies(t, t.TempDir())
 		who := subjectOf(config.Default().Principal)
 
-		_, err := plane.Save(t.Context(), who, "bench", incomingDir+"/x/part.gcode", bytes.NewReader([]byte("G28\n")))
+		_, err := plane.Save(
+			t.Context(),
+			who,
+			"bench",
+			incomingDir+"/x/part.gcode",
+			bytes.NewReader([]byte("G28\n")),
+			false,
+		)
 		requireInvalidPath(t, err)
 
 		requireInvalidPath(t, plane.CreateFolder(t.Context(), who, "bench", incomingDir+"/x"))
 
-		_, err = plane.Save(t.Context(), who, "bench", "part.gcode", bytes.NewReader([]byte("G28\n")))
+		_, err = plane.Save(t.Context(), who, "bench", "part.gcode", bytes.NewReader([]byte("G28\n")), false)
 		require.NoError(t, err)
 
-		requireInvalidPath(t, plane.Move(t.Context(), who, "bench", "part.gcode", incomingDir+"/part.gcode"))
+		requireInvalidPath(t, plane.Move(t.Context(), who, "bench", "part.gcode", incomingDir+"/part.gcode", false))
 	})
 }
 
@@ -189,7 +196,7 @@ func TestTheSweepDeletesLeftoversAndNothingElse(t *testing.T) {
 		left, err := plane.SaveTemporary(t.Context(), who, "bench", "left.gcode", bytes.NewReader([]byte("G28\n")))
 		require.NoError(t, err)
 
-		_, err = plane.Save(t.Context(), who, "bench", "models/kept.gcode", bytes.NewReader([]byte("G28\n")))
+		_, err = plane.Save(t.Context(), who, "bench", "models/kept.gcode", bytes.NewReader([]byte("G28\n")), false)
 		require.NoError(t, err)
 
 		// The process starts again a minute later, and a copy is made at once.

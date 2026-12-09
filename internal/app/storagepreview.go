@@ -26,9 +26,11 @@ const previewCacheEntries = 256
 // previewCache holds what was read out of a file, keyed by the file's identity
 // and not by its name alone.
 //
-// The key carries the length and the modification time, so a file replaced
-// under the same name is a different key and the old preview is never served
-// for the new file. Nothing here has to be invalidated on a write.
+// The key carries the length and the modification time, and the file's SHA-256
+// digest when the storage keeps one. A file replaced under the same name is a
+// different key, even by one of the same length within the same second, so the
+// old preview is never served for the new file. Nothing here has to be
+// invalidated on a write.
 type previewCache struct {
 	mu      sync.Mutex
 	entries map[previewKey]printfile.Preview
@@ -59,6 +61,9 @@ type previewKey struct {
 	path     string
 	size     int64
 	modified int64
+	// digest is the storage's SHA-256 of the file, empty when it keeps none and
+	// for every file on a printer.
+	digest string
 }
 
 func newPreviewCache(maxBytes int) *previewCache {
@@ -214,7 +219,9 @@ func (p storagePlane) preview(
 		return answered.preview, answered.facts
 	}
 
-	key := previewKey{storage: storage, path: info.Path, size: info.Size, modified: info.MTime}
+	key := previewKey{
+		storage: storage, path: info.Path, size: info.Size, modified: info.MTime, digest: info.SHA256,
+	}
 
 	return p.previews.once(ctx, key, func() printfile.Preview {
 		file, err := p.stores.Open(ctx, storage, info.Path)

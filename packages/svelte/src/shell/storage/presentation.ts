@@ -105,6 +105,10 @@ export const splitName = (
   return { stem: name.slice(0, dot), extension: name.slice(dot) };
 };
 
+/** The last part of a path: the name of the file or folder it ends in. */
+export const baseName = (path: string): string =>
+  path.slice(path.lastIndexOf('/') + 1);
+
 /** The path of an entry's neighbour in the same folder, under another name. */
 export const siblingPath = (path: string, name: string): string =>
   `${path.slice(0, path.lastIndexOf('/') + 1)}${name}`;
