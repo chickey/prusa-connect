@@ -29,6 +29,7 @@ func TestADeviceRefusalBecomesTheLinkRefusal(t *testing.T) {
 		{deviceapi.ErrNotReady, link.ErrNotReady},
 		{deviceapi.ErrPrintRefused, link.ErrPrintRefused},
 		{deviceapi.ErrPrintFailed, link.ErrPrintRefused},
+		{deviceapi.ErrBusy, link.ErrBusy},
 	} {
 		t.Run(tc.door.Error(), func(t *testing.T) {
 			t.Parallel()
@@ -45,8 +46,8 @@ func TestADeviceRefusalBecomesTheLinkRefusal(t *testing.T) {
 func TestAnUnknownDeviceErrorPassesThrough(t *testing.T) {
 	t.Parallel()
 
-	door := fmt.Errorf("device.print: %w", deviceapi.ErrBusy)
-	if got := deviceRefusal(door); !errors.Is(got, deviceapi.ErrBusy) || errors.Is(got, link.ErrNotReady) {
+	door := fmt.Errorf("device.print: %w", deviceapi.ErrArgument)
+	if got := deviceRefusal(door); !errors.Is(got, deviceapi.ErrArgument) || errors.Is(got, link.ErrNotReady) {
 		t.Errorf("deviceRefusal = %v, want the error unchanged", got)
 	}
 }
