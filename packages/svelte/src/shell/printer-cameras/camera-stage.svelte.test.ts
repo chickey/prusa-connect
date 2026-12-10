@@ -351,3 +351,21 @@ describe('a camera whose live view works', () => {
     expect(label.top - stage.top).toBeLessThan(24);
   });
 });
+
+it('turns the picture by a quarter and still fills the frame', async () => {
+  const { container } = await render(CameraStage, {
+    props: { ...props, camera: { ...camera, rotation: 90 } },
+  });
+  const frame = container.querySelector('[data-slot="aspect-ratio"]')!;
+  const turned = container.querySelector<HTMLElement>(
+    '[data-part="camera-turn"]',
+  )!;
+
+  expect(getComputedStyle(turned).rotate).toBe('90deg');
+  const outer = frame.getBoundingClientRect();
+  const inner = turned.getBoundingClientRect();
+  expect(inner.width).toBeCloseTo(outer.width, 0);
+  expect(inner.height).toBeCloseTo(outer.height, 0);
+  expect(inner.left).toBeCloseTo(outer.left, 0);
+  expect(inner.top).toBeCloseTo(outer.top, 0);
+});

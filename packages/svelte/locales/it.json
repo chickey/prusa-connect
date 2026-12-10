@@ -169,6 +169,7 @@
   "setupWizard.history.label": "Conserva la cronologia di ogni stampante",
   "setupWizard.history.retention": "Conservala per",
   "setupWizard.history.retentionHint": "I campioni e gli eventi più vecchi vengono rimossi. Il registro dei comandi e i trasferimenti vengono conservati. Un periodo più lungo richiede più spazio su disco.",
+  "setupWizard.history.wear": "La cronologia scrive sul disco di continuo, e questo consuma prima una scheda SD. Su un Raspberry Pi, tieni i dati su un SSD USB o su una scheda SD ad alta resistenza (High Endurance).",
   "setupWizard.identity.confirm": "Conferma la password",
   "setupWizard.identity.custom.link": "Come scrivere un provider di identità",
   "setupWizard.identity.custom.note": "Usi un sistema di accesso diverso da OpenID Connect, come LDAP o SAML? Un'estensione lo collega a questo server.",

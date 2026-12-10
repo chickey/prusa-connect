@@ -1,9 +1,16 @@
 // The store the views read: where cameras send, the cameras this module
-// paired, and the core's camera declarations, which say which cameras are of
-// this module's type. It talks to this module's routes
+// paired, the core's camera declarations, which say which cameras are of
+// this module's type, and the core's camera listing, which says how far each
+// picture is turned. It talks to this module's routes
 // and, through the library's CameraSettings, to the core's camera resources.
 import type { ModuleHost } from '@prusa/connect-ui/slots';
-import { CameraSettings, printerOf } from '@prusa/connect-ui/data';
+import {
+  type CameraRotation,
+  type Cameras,
+  CameraSettings,
+  createCameras,
+  printerOf,
+} from '@prusa/connect-ui/data';
 
 import {
   apiOn,
@@ -38,6 +45,7 @@ export class Buddy3d {
   readonly #api: Buddy3dApi;
   readonly #host: ModuleHost;
   readonly #settings: CameraSettings;
+  readonly #listing: Cameras;
   // Whether the person may operate each camera, as the core answered once.
   // svelte/reactivity is not in the app's import map, so a record it is.
   #operable = $state<Record<string, boolean>>({});
@@ -52,6 +60,7 @@ export class Buddy3d {
     this.#api = apiOn(host);
     this.#host = host;
     this.#settings = new CameraSettings(host.client);
+    this.#listing = createCameras(host.client);
     host.signal.addEventListener('abort', () => {
       clearInterval(this.#timer);
     });
@@ -73,6 +82,34 @@ export class Buddy3d {
     const time = Date.parse(since);
 
     return Number.isNaN(time) ? undefined : time;
+  }
+
+  /**
+   * How far clockwise the core turns the camera's picture, in degrees. The
+   * listing answers it to anyone who sees the camera, and the declarations
+   * only to a person who may configure cameras.
+   */
+  rotation(camera: string): CameraRotation {
+    return (
+      this.#listing.items.find((row) => row.name === camera)?.rotation ?? 0
+    );
+  }
+
+  /**
+   * Turns the camera's picture a quarter further clockwise, round to none.
+   * The core keeps the turn and turns the picture, so this writes nothing of
+   * the module's own.
+   */
+  turnPicture(camera: string): Promise<boolean> {
+    const next = ((this.rotation(camera) + 90) % 360) as CameraRotation;
+
+    return this.#act(camera, async () => {
+      if (!(await this.#settings.rotate(camera, next)))
+        throw new Error(
+          this.#settings.error?.message ?? this.#host.t('buddy3d.notTurned'),
+        );
+      await this.#listing.load();
+    });
   }
 
   /** Whether the core declares camera as a Buddy3D camera, the type this module offers. */
@@ -185,7 +222,11 @@ export class Buddy3d {
     if (this.#watchers === 1) {
       void this.load();
       void this.loadDeclared();
-      this.#timer = setInterval(() => void this.load(), REFRESH_MS);
+      void this.#listing.load();
+      this.#timer = setInterval(() => {
+        void this.load();
+        void this.#listing.load();
+      }, REFRESH_MS);
     }
 
     return () => {

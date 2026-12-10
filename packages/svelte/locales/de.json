@@ -198,6 +198,7 @@
   "setupWizard.history.label": "Verlauf jedes Druckers aufbewahren",
   "setupWizard.history.retention": "Aufbewahren für",
   "setupWizard.history.retentionHint": "Ältere Messwerte und Ereignisse werden entfernt. Das Befehlsprotokoll und die Übertragungen bleiben erhalten. Eine längere Dauer braucht mehr Speicherplatz.",
+  "setupWizard.history.wear": "Der Verlauf schreibt ständig auf den Datenträger, und eine SD-Karte nutzt sich dadurch schneller ab. Speichere die Daten auf einem Raspberry Pi besser auf einer USB-SSD oder auf einer High-Endurance-SD-Karte.",
   "setupWizard.identity.confirm": "Passwort bestätigen",
   "setupWizard.identity.custom.link": "So schreibst du einen Identitätsanbieter",
   "setupWizard.identity.custom.note": "Nutzt du ein anderes Anmeldesystem als OpenID Connect, etwa LDAP oder SAML? Eine Erweiterung bindet es an diesen Server an.",

@@ -192,5 +192,7 @@
   "buddy3d.check.listening.ok": "Camera port open",
   "buddy3d.check.listening.failed": "Camera port not open",
   "buddy3d.check.listening.fix": "Another program may be using it. Pick another port on the Ports tab.",
-  "buddy3d.check.incomplete": "Setup is not finished. The How to tab says what is missing."
+  "buddy3d.check.incomplete": "Setup is not finished. The How to tab says what is missing.",
+  "buddy3d.rotate": "Turn the picture by 90°",
+  "buddy3d.notTurned": "The picture was not turned."
 }

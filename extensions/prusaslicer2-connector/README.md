@@ -83,7 +83,8 @@ A refusal is JSON with a `title` and a `message`, and PrusaSlicer shows both:
 | 400 | the name holds a character a printer refuses, the form names a folder, or the file is empty |
 | 403 | the key lacks the operate scope, or its person may not operate the printer or write into the Save to storage storage |
 | 404 | no such printer or storage |
-| 409 | the printer is not ready or refused the file, or the Save to storage folder holds every free name |
+| 409 | the printer is not ready to print, refused the file, or the printer or the server is busy |
+| 409 | the Save to storage folder holds every free name |
 | 415 | the file is not `.gcode` or `.bgcode` |
 | 503 | the module is starting, the Save to storage storage is gone, or the module failed and logged why |
 

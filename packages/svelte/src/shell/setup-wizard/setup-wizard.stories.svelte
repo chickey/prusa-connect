@@ -2,7 +2,8 @@
   The wizard as the first page of a server never set up. The steps after the
   setup code need the configuration that code unlocks, so the client here
   refuses every code and the story ends at the code step. The wizard keeps
-  its step in the browser, so a reload opens the step last reached.
+  its step in the browser, so a reload opens the step last reached. The
+  history block of the storage step is drawn on its own for the same reason.
 
   Omitted Back From Summary: it needs the steps after the code step.
 -->
@@ -10,6 +11,8 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
   import { SetupFlow, type SetupWizardClient } from '../../data';
+  import HistoryBlock from './history-block.svelte';
+  import { SetupDraft } from './setup-draft.svelte';
   import SetupWizard from './setup-wizard.svelte';
 
   const { Story } = defineMeta({
@@ -54,4 +57,11 @@
     onlanguage={ignore}
     onfinish={finish}
   />
+</Story>
+
+<!-- A new draft has the history on, so the note about SD card wear shows. -->
+<Story name="History On" asChild>
+  <div class="max-w-xl p-6">
+    <HistoryBlock draft={new SetupDraft(null, null)} />
+  </div>
 </Story>

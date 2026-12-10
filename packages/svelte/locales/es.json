@@ -169,6 +169,7 @@
   "setupWizard.history.label": "Guardar el historial de cada impresora",
   "setupWizard.history.retention": "Guardarlo durante",
   "setupWizard.history.retentionHint": "Las muestras y los eventos más antiguos se borran. El registro de comandos y las transferencias se conservan. Más tiempo necesita más espacio en disco.",
+  "setupWizard.history.wear": "El historial escribe en el disco todo el tiempo, y eso desgasta antes una tarjeta SD. En una Raspberry Pi, guarda los datos en un SSD USB o en una tarjeta SD de alta resistencia (High Endurance).",
   "setupWizard.identity.confirm": "Confirma la contraseña",
   "setupWizard.identity.custom.link": "Cómo escribir un proveedor de identidad",
   "setupWizard.identity.custom.note": "¿Usas un sistema de inicio de sesión distinto de OpenID Connect, como LDAP o SAML? Una extensión lo conecta con este servidor.",

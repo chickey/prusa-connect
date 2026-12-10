@@ -119,6 +119,7 @@ func startPlane(
 	switchOff install.SwitchOff,
 	reaper *procgroup.Reaper,
 	refuse func(context.Context, ref.Ref, string, json.RawMessage) error,
+	sampleDelay time.Duration,
 ) (*plane, error) {
 	types, err := builtin.Registry()
 	if err != nil {
@@ -129,7 +130,7 @@ func startPlane(
 
 	feed := newSinkFeed(hub, logger)
 	lists := newCameraLists(hub, logger)
-	past := newHistoryFeed(hub, types, logger)
+	past := newHistoryFeed(hub, types, logger, sampleDelay)
 
 	// The state door is built empty and handed to the host as a function, then
 	// the host is written into it below. This breaks a cycle: the record

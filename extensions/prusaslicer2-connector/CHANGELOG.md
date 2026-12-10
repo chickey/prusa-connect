@@ -3,6 +3,12 @@
 What changed in this module, newest first. The top heading is the version
 `module.yaml` declares and the version this process reports to the host.
 
+## 0.1.4 - 2026-12-09
+
+### Fixed
+
+- When the printer or the server is busy, an upload now gets a 409 that tells PrusaSlicer to try again in a moment, not a generic server error.
+
 ## 0.1.3 - 2026-12-09
 
 ### Changed

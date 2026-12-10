@@ -1,8 +1,8 @@
 <!--
   What sits beside a camera's picture in the Cameras tab: what the camera
-  serves and where it is sent its pictures. A person who may change a generic
-  or MJPEG camera also changes the addresses it is read from here. A module's
-  camera gets its own section below.
+  serves and where it is sent its pictures. A person who may change a camera
+  turns its picture here, and for a generic or MJPEG camera also changes the
+  addresses it is read from. A module's camera gets its own section below.
 -->
 <script lang="ts">
   import {
@@ -24,6 +24,8 @@
     TabsContent,
     TabsList,
     TabsTrigger,
+    ToggleGroup,
+    ToggleGroupItem,
   } from '../../primitives';
 
   let {
@@ -58,6 +60,10 @@
   // What is typed, until the camera is read again after a save.
   let snapshotUrl = $derived(textOf(declared?.config.snapshot_url));
   let streamUrl = $derived(textOf(declared?.config.stream_url));
+  const ROTATIONS = ['0', '90', '180', '270'] as const;
+  const degreesOf = (value: unknown): string =>
+    typeof value === 'number' ? String(value) : '0';
+  let rotation = $derived(degreesOf(declared?.config.rotation));
 
   const type = $derived(declared === undefined ? '' : cameraTypeOf(declared));
   // A generic camera needs no address: with none it takes the pictures the
@@ -68,7 +74,8 @@
   const changed = $derived(
     declared !== undefined &&
       (snapshotUrl.trim() !== textOf(declared.config.snapshot_url) ||
-        streamUrl.trim() !== textOf(declared.config.stream_url)),
+        streamUrl.trim() !== textOf(declared.config.stream_url) ||
+        rotation !== degreesOf(declared.config.rotation)),
   );
   const missingUrl = $derived(
     needsUrl && snapshotUrl.trim() === '' && streamUrl.trim() === '',
@@ -83,6 +90,7 @@
       printer: printerOf(declared) ?? deviceId,
       snapshotUrl,
       streamUrl,
+      rotation: Number(rotation),
     });
   };
 
@@ -167,7 +175,7 @@
   <KeyValueList {rows} />
 {/snippet}
 
-{#if writable && takesUrls}
+{#if writable && declared !== undefined}
   <Tabs value="settings">
     <TabsList>
       <TabsTrigger value="settings">
@@ -182,29 +190,57 @@
         {#if fault}
           <FaultAlert {fault} />
         {/if}
-        <Field
-          label={t('printerCameras.form.snapshotUrl')}
-          {...needsUrl
-            ? {}
-            : { description: t('printerCameras.form.snapshotUrlNote') }}
-          error={changed && missingUrl
-            ? t('printerCameras.form.missingUrl')
-            : ''}
-          control={Input}
-          controlProps={urlProps(snapshotUrl, (next) => {
-            snapshotUrl = next;
-          })}
-        />
-        <Field
-          label={t('printerCameras.form.streamUrl')}
-          {...needsUrl
-            ? {}
-            : { description: t('printerCameras.form.streamUrlNote') }}
-          control={Input}
-          controlProps={urlProps(streamUrl, (next) => {
-            streamUrl = next;
-          })}
-        />
+        {#if takesUrls}<Field
+            label={t('printerCameras.form.snapshotUrl')}
+            {...needsUrl
+              ? {}
+              : { description: t('printerCameras.form.snapshotUrlNote') }}
+            error={changed && missingUrl
+              ? t('printerCameras.form.missingUrl')
+              : ''}
+            control={Input}
+            controlProps={urlProps(snapshotUrl, (next) => {
+              snapshotUrl = next;
+            })}
+          />
+          <Field
+            label={t('printerCameras.form.streamUrl')}
+            {...needsUrl
+              ? {}
+              : { description: t('printerCameras.form.streamUrlNote') }}
+            control={Input}
+            controlProps={urlProps(streamUrl, (next) => {
+              streamUrl = next;
+            })}
+          />{/if}
+        <div class="flex flex-col gap-2" data-part="rotation">
+          <span class="text-body font-medium" id="camera-rotation-{camera.name}"
+            >{t('printerCameras.form.rotation')}</span
+          >
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={rotation}
+            onValueChange={(next: string) => {
+              if (next !== '') rotation = next;
+            }}
+            disabled={busy}
+            aria-labelledby="camera-rotation-{camera.name}"
+            aria-describedby="camera-rotation-note-{camera.name}"
+          >
+            {#each ROTATIONS as degrees (degrees)}
+              <ToggleGroupItem value={degrees}>
+                {t('printerCameras.form.degrees', { degrees })}
+              </ToggleGroupItem>
+            {/each}
+          </ToggleGroup>
+          <p
+            class="text-sm text-muted-foreground"
+            id="camera-rotation-note-{camera.name}"
+          >
+            {t('printerCameras.form.rotationNote')}
+          </p>
+        </div>
         <div>
           <Button
             type="submit"

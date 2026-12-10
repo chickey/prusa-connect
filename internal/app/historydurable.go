@@ -12,11 +12,11 @@ import (
 // The frames this server writes to the store as it publishes them, without
 // waiting for the feed's next flush.
 //
-// The feed is a buffered reader of the bus. It holds a batch until it has a
-// thousand rows or two seconds have passed, because one transaction of a
-// thousand rows runs three times faster than a thousand transactions of one.
-// That suits telemetry, where losing the last two seconds costs two seconds of
-// a temperature curve.
+// The feed is a buffered reader of the bus. It holds facts until it has a
+// thousand rows or until two seconds have passed, because one transaction of a
+// thousand rows runs three times faster than a thousand transactions of one. It
+// holds samples for 30 s. That suits telemetry, where losing the last 30 s
+// costs 30 s of a temperature curve.
 //
 // It does not suit the record of an instruction. A command posted just before
 // the process is killed would leave no row, so the restart sweep would have

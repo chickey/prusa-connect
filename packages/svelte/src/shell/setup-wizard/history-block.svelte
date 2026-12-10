@@ -4,6 +4,8 @@
   kept either way.
 -->
 <script lang="ts">
+  import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+
   import { t } from '../../i18n';
   import {
     Label,
@@ -71,6 +73,13 @@
       </Select>
       <p class="text-sm text-muted-foreground">
         {t('setupWizard.history.retentionHint')}
+      </p>
+      <p
+        class="flex items-start gap-2 text-sm text-warning-text"
+        data-part="wear"
+      >
+        <TriangleAlertIcon aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
+        {t('setupWizard.history.wear')}
       </p>
     </div>
   {/if}

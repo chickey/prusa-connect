@@ -3,6 +3,7 @@ package app
 import (
 	"io"
 	"os"
+	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/app/config"
 	"github.com/prusa3d/prusa-connect/internal/kernel/procgroup"
@@ -52,6 +53,10 @@ type Options struct {
 	// appMount builds the mount that serves the core's app. Nil is
 	// httpapi.AppMount. Tests set it to serve a fixture bundle.
 	appMount appMounter
+	// historySampleDelay is how long a stored measurement may wait for its
+	// write. Zero is the history feed's own delay. Tests shorten it to read
+	// their rows back.
+	historySampleDelay time.Duration
 	// Stderr is where the setup code is printed for a person to read. Nil is
 	// the process's own standard error.
 	Stderr io.Writer

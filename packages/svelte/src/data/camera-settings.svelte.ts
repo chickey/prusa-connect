@@ -12,6 +12,7 @@ import {
   removeCamera,
   writeCamera,
 } from './services/camera-settings';
+import type { CameraRotation } from './services/cameras';
 
 /** What a person fills in to add or change one camera. */
 export interface CameraDraft {
@@ -24,6 +25,8 @@ export interface CameraDraft {
   readonly snapshotUrl?: string | undefined;
   /** The stream: rtsp:// for H.264, or http:// for MJPEG. */
   readonly streamUrl?: string | undefined;
+  /** How far clockwise the browser turns the picture, in degrees. */
+  readonly rotation?: number | undefined;
 }
 
 /** Each act this store sends is a save or a removal. */
@@ -57,6 +60,7 @@ const configOf = (
   type: string,
 ): Record<string, unknown> => {
   const config: Record<string, unknown> = { [PRINTER_KEY]: draft.printer };
+  if (draft.rotation !== undefined) config.rotation = draft.rotation;
   if (type !== 'generic' && type !== 'mjpeg') return config;
 
   const snapshot = draft.snapshotUrl?.trim();
@@ -178,6 +182,26 @@ export class CameraSettings {
             { ...this.#keptOf(held), ...configOf(draft, cameraTypeOf(held)) },
             held.version,
           ),
+    );
+  }
+
+  /**
+   * Turns one camera's picture and keeps every other setting. A module's
+   * control calls this, so it writes no camera settings of its own.
+   */
+  async rotate(camera: string, rotation: CameraRotation): Promise<boolean> {
+    if (!this.#loaded) await this.load();
+    const held = this.#items.find((item) => item.name === camera);
+    if (held === undefined) return false;
+
+    return this.#act('save', () =>
+      writeCamera(
+        this.#client,
+        held.name,
+        held.type,
+        { ...held.config, rotation },
+        held.version,
+      ),
     );
   }
 

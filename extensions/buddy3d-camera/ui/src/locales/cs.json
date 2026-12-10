@@ -191,5 +191,7 @@
   "buddy3d.check.listening.ok": "Port pro kamery otevřen",
   "buddy3d.check.listening.failed": "Port pro kamery není otevřen",
   "buddy3d.check.listening.fix": "Možná ho používá jiný program. Zvol jiný port na kartě Porty.",
-  "buddy3d.check.incomplete": "Nastavení není dokončené. Karta Návod říká, co chybí."
+  "buddy3d.check.incomplete": "Nastavení není dokončené. Karta Návod říká, co chybí.",
+  "buddy3d.rotate": "Otočit obraz o 90°",
+  "buddy3d.notTurned": "Obraz se neotočil."
 }

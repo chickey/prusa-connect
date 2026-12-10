@@ -384,6 +384,7 @@ func TestOnlyARefusedPrintLeavesThePrintFolderAtOnce(t *testing.T) {
 	}{
 		{"taken name", link.ErrNameTaken, 0},
 		{"not ready", link.ErrNotReady, 0},
+		{"busy", link.ErrBusy, 0},
 		{"slicer gone", context.Canceled, 1},
 		{"wire failed", errors.New("wire: the session ended"), 1},
 	} {
@@ -706,5 +707,22 @@ func TestTheSweepKeepsEveryPrintYoungerThanADay(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(data, "print"))
 	if err != nil || len(entries) != 3 {
 		t.Fatalf("the print folder holds %d entries, %v, want 3", len(entries), err)
+	}
+}
+
+// A second upload while the printer is still fetching one is a 409, not a
+// generic 503, so PrusaSlicer tells the person the printer is busy.
+func TestAPutToABusyPrinterIsAConflict(t *testing.T) {
+	r := newRig(t)
+	r.stage([]byte("G28\n"))
+	r.fleet.failed = link.ErrBusy
+
+	rec := r.do(http.MethodPut, "/printers/"+printer+"/api/v1/files/local/benchy.bgcode", nil, nil)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
+	}
+
+	if !strings.Contains(rec.Body.String(), "busy") {
+		t.Errorf("body %s, want it to mention the printer is busy", rec.Body)
 	}
 }

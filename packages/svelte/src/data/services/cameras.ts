@@ -12,6 +12,8 @@ export type CameraPage = Awaited<ReturnType<PrusaConnect['listCameras']>>;
 
 /** One camera: its name, its device, and whether it is serving. */
 export type Camera = NonNullable<CameraPage['items']>[number];
+/** How far clockwise the browser turns a camera's picture, in degrees. */
+export type CameraRotation = NonNullable<Camera['rotation']>;
 
 /**
  * What builds a URL from an operation. `PrusaConnect.transport` satisfies it,

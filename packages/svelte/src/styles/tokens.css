@@ -1254,6 +1254,14 @@ body {
   clip-path: inset(0 0 -1px);
 }
 
+/* A camera picture turned a quarter, inside an `@container-size` frame: as
+   wide as the frame is tall and as tall as it is wide, so the turned picture
+   fills the frame. */
+@utility quarter-turned {
+  width: 100cqh;
+  height: 100cqw;
+}
+
 :root {
   --file-upload-pane-width: calc(331px + var(--spacing-panel-padding));
   /* The swatch of a colour filter that stands for every colour. */

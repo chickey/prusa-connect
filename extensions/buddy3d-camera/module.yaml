@@ -13,7 +13,7 @@ codeowner: Prusa Research
 # The kind the one instance is declared under. It offers the service runtime,
 # which a module with a process half needs.
 kind: sink
-version: 0.10.5
+version: 0.11.0
 license: OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1
 # The major version of the protocol between this process and the host.
 contract_major: 1
@@ -23,10 +23,11 @@ openapi: openapi.json
 # What this module cannot run without. camera.accept hands each picture to a
 # camera of the core (ADR-20261106-2er), and access.check asks whether a person
 # may see a camera before their live view is started. The core range starts at
-# the first core that reads camera_overlay. An older core refuses a manifest
-# with a key it does not know, so a catalogue does not offer it this release.
+# the first core that turns a camera's picture by its rotation setting, which
+# the turn pad and the Rotate button rely on. A catalogue offers this release to
+# no older core.
 require:
-  core: ">=0.1.0-beta.3"
+  core: ">=0.1.0-beta.4"
   core-camera.accept: "*"
   core-access.check: "*"
 

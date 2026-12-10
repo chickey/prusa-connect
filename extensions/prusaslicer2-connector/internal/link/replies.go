@@ -83,6 +83,11 @@ func refusal(printer string, err error) Reply {
 		}
 	case errors.Is(err, ErrPrintRefused):
 		return Reply{status: http.StatusConflict, title: "Conflict", message: "The printer refused to start the print."}
+	case errors.Is(err, ErrBusy):
+		return Reply{
+			status: http.StatusConflict, title: "Conflict",
+			message: "The printer or the server is busy. Try again in a moment.",
+		}
 	case errors.Is(err, ErrNoShelf):
 		return Reply{
 			status: http.StatusServiceUnavailable, title: "Service Unavailable",

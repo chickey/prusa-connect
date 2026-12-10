@@ -25,7 +25,7 @@ func TestAStartUpPassOutlivesItsCallerAndStillEnds(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
-		feed := newHistoryFeed(nil, nil, discard())
+		feed := newHistoryFeed(nil, nil, discard(), 0)
 
 		running := make(chan struct{})
 
@@ -65,7 +65,7 @@ func TestAStartUpPassOutlivesItsCallerAndStillEnds(t *testing.T) {
 func TestTheFeedWaitsForAStartUpPassBeforeItDetaches(t *testing.T) {
 	t.Parallel()
 
-	feed := newHistoryFeed(nil, nil, discard())
+	feed := newHistoryFeed(nil, nil, discard(), 0)
 
 	release := make(chan struct{})
 	waited := make(chan struct{})

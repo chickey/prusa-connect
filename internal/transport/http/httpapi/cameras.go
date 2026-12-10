@@ -142,6 +142,10 @@ type Camera struct {
 	Formats  []string `json:"formats"   doc:"What this camera can emit, in the driver's order of preference. Nothing is converted: a format that is not here is unsupported."`
 	Serving  bool     `json:"serving"   doc:"Whether the camera is ready right now. A camera that is not serving is listed and answers no frame."`
 
+	// Rotation is a host-owned setting of the camera, so every viewer turns
+	// the picture the same way.
+	Rotation int `json:"rotation,omitempty" enum:"0,90,180,270" doc:"How far clockwise to turn the camera's picture when it is drawn, in degrees. The frames themselves are not turned. Absent is 0."`
+
 	// MinIntervalMS is the driver's own cadence, so a page refreshes a still
 	// image at the rate the camera can answer it. A duration on the wire is
 	// milliseconds under a key ending _ms.

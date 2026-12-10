@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/quick"
@@ -259,6 +260,38 @@ func TestDeclaringAndRemovingACameraPublishesItsPrinterTwice(t *testing.T) {
 		settle, 20*time.Millisecond, "a camera taken off a printer published nothing on it")
 	require.Equal(t, "p-alpha", owned.seen()[len(owned.seen())-1])
 	require.NotContains(t, owned.seen(), "p-beta", "a printer with no camera was told its cameras changed")
+}
+
+// TestTurningACameraAlonePublishesItsPrinter is a change of only the turn. The
+// printer's list reads the new turn, and a frame tells an open page to read it,
+// so the picture and a module's turn pad follow the same setting.
+func TestTurningACameraAlonePublishesItsPrinter(t *testing.T) {
+	t.Parallel()
+
+	hub, _ := camerasOnTwoPrinters(t)
+	owned := readCameraFrames(t, hub, "user:"+config.DefaultPrincipal)
+
+	supervision := startTestPlane(t, hub)
+
+	camera := pushedCameraConfig("front", "p-alpha")
+	book := addCameras(t, newGraph(t), supervision.host, camera)
+
+	require.Eventually(t, func() bool { return slices.Contains(owned.seen(), "p-alpha") },
+		settle, 20*time.Millisecond, "a camera declared for a printer published nothing on it")
+
+	before := len(owned.seen())
+
+	camera.Generation = 1
+	turned := camera
+	turned.Generation = 2
+	turned.Config = json.RawMessage(`{"printer":"p-alpha","rotation":90}`)
+	require.NoError(t, book.write(t.Context(), turned, camera, true))
+
+	require.Eventually(t, func() bool {
+		return strings.Contains(cameraListsOf(supervision.host)["p-alpha"], `"rotation":90`)
+	}, settle, 20*time.Millisecond, "the printer's camera list kept the old turn")
+	require.Eventually(t, func() bool { return len(owned.seen()) > before },
+		settle, 20*time.Millisecond, "a turned camera published nothing on its printer")
 }
 
 // timedFrame is one frame the loop emitted and when, on the bubble's clock.

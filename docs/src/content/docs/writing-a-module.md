@@ -1774,6 +1774,15 @@ A camera of the type is declared as `<namespace>/buddy3d`. The core runs it on i
 
 To draw a camera's live view, such as a direct WebRTC connection to the camera, declare a `camera-view`. It is drawn over the camera's picture while a person plays it, and only for a camera of a type the module offers (ADR-20261106-km2).
 
+The core turns a camera's picture, and the module's live view with it, by the camera's `rotation` setting: 0, 90, 180 or 270 degrees clockwise. The camera listing answers it as `rotation`. A module that offers its own control for it calls `rotate` on the library's `CameraSettings` store, from `@prusa/connect-ui/data`. The store keeps the camera's other settings, and the write takes the same right as every other change to a camera:
+
+```ts
+const settings = new CameraSettings(host.client);
+await settings.rotate('bed-cam', 90);
+```
+
+A module never turns the frames itself. A control that moves the camera, such as a pan pad, turns its directions back by the rotation, so up on the screen stays up.
+
 ## Checking that a file fits a printer
 
 A module that picks a printer for a file asks whether the printer will take

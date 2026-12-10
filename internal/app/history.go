@@ -28,12 +28,24 @@ import (
 // How much one instance holds before it writes, and how long it waits.
 //
 // One transaction of 1,000 rows was measured at 78,951 rows per second on
-// SQLite, against 23,336 at one row per transaction. The interval matches the
-// device record's own flush, so a quiet deployment writes on one cadence and
-// not on two.
+// SQLite, against 23,336 at one row per transaction.
+//
+// Facts are written on the short interval and samples on the long one. The
+// store indexes samples by series, so every write changes about one page per
+// series, however few rows each series has. On SQLite with 123 series, a write
+// every 2 s put 1.1 GB an hour into the WAL, and a write every 30 s put
+// 0.16 GB. On a Raspberry Pi that is the SD card's wear. A power cut, or a
+// store that refuses the write, loses up to 30 s of a temperature curve.
+//
+// Samples have their own row cap, which only bounds memory. A printer sends
+// about 20 rows a second, so 1,000 rows would write every 16 s with three
+// printers and the delay would never be reached. 20,000 rows hold about 30
+// printers for the whole delay.
 const (
 	historyFlushRows     = 1000
+	historySampleRows    = 20_000
 	historyFlushInterval = 2 * time.Second
+	historySampleDelay   = 30 * time.Second
 )
 
 // historyDrainBudget bounds the last write on the way out. The feed's context is
@@ -98,6 +110,10 @@ type historyFeed struct {
 
 	wake chan struct{}
 	done chan struct{}
+
+	// sampleDelay is how long a sample may wait for its write. It is
+	// historySampleDelay, and shorter only in tests that read rows back.
+	sampleDelay time.Duration
 
 	// swept is the start-up pass that closes the commands the last process left
 	// open. It runs once per process, on the first provider that folds
@@ -174,14 +190,22 @@ type historyCounts struct {
 	through atomic.Uint64
 }
 
-func newHistoryFeed(hub *stream.Hub, types *registry.Registry, logger *slog.Logger) *historyFeed {
+// newHistoryFeed builds the feed. A sampleDelay of zero is historySampleDelay.
+func newHistoryFeed(
+	hub *stream.Hub, types *registry.Registry, logger *slog.Logger, sampleDelay time.Duration,
+) *historyFeed {
+	if sampleDelay <= 0 {
+		sampleDelay = historySampleDelay
+	}
+
 	return &historyFeed{
-		hub:     hub,
-		log:     logger,
-		types:   types,
-		wake:    make(chan struct{}, 1),
-		done:    make(chan struct{}),
-		serving: map[ref.Ref]*historyStream{},
+		hub:         hub,
+		log:         logger,
+		types:       types,
+		wake:        make(chan struct{}, 1),
+		done:        make(chan struct{}),
+		sampleDelay: sampleDelay,
+		serving:     map[ref.Ref]*historyStream{},
 	}
 }
 
@@ -565,18 +589,19 @@ func (f *historyFeed) drain(ctx context.Context, feeding *historyStream) {
 		select {
 		case batch, open := <-feeding.sub.Batches():
 			if !open {
-				f.write(context.WithoutCancel(ctx), feeding, &pending, historyDrainBudget)
+				f.write(context.WithoutCancel(ctx), feeding, &pending, historyDrainBudget, true)
 
 				return
 			}
 
 			f.collect(feeding, batch, &pending)
+			pending.stamp(time.Now())
 
 			if pending.full() {
-				f.write(ctx, feeding, &pending, 0)
+				f.write(ctx, feeding, &pending, 0, true)
 			}
-		case <-flush.C:
-			f.write(ctx, feeding, &pending, 0)
+		case now := <-flush.C:
+			f.write(ctx, feeding, &pending, 0, pending.samplesDue(now, f.sampleDelay))
 		}
 	}
 }
@@ -585,11 +610,26 @@ func (f *historyFeed) drain(ctx context.Context, feeding *historyStream) {
 type historyBatch struct {
 	samples []historyapi.Sample
 	facts   []historyapi.Fact
+	// since is when the oldest pending sample arrived. It is zero while no
+	// sample is pending.
+	since time.Time
 }
 
-// full reports a batch that has reached the size one transaction is measured at.
+// full reports a batch that has reached the row cap of its samples or its facts.
 func (b *historyBatch) full() bool {
-	return len(b.samples) >= historyFlushRows || len(b.facts) >= historyFlushRows
+	return len(b.samples) >= historySampleRows || len(b.facts) >= historyFlushRows
+}
+
+// stamp records when the oldest pending sample arrived.
+func (b *historyBatch) stamp(now time.Time) {
+	if len(b.samples) > 0 && b.since.IsZero() {
+		b.since = now
+	}
+}
+
+// samplesDue reports whether the oldest pending sample has waited delay.
+func (b *historyBatch) samplesDue(now time.Time, delay time.Duration) bool {
+	return len(b.samples) > 0 && now.Sub(b.since) >= delay
 }
 
 // collect turns one window into rows for one instance.
@@ -649,10 +689,13 @@ func (s *historyStream) wants(class event.Class) bool { return slices.Contains(s
 // provider answered. A refusal is counted and logged. The frames in a refused
 // batch are lost, because holding them would grow without a bound while the
 // store stays down.
+//
+// It writes the facts every time, and the samples only when samples is true.
+// Samples it does not write stay pending.
 func (f *historyFeed) write(
-	ctx context.Context, feeding *historyStream, pending *historyBatch, budget time.Duration,
+	ctx context.Context, feeding *historyStream, pending *historyBatch, budget time.Duration, samples bool,
 ) {
-	if len(pending.samples) == 0 && len(pending.facts) == 0 {
+	if len(pending.facts) == 0 && (!samples || len(pending.samples) == 0) {
 		return
 	}
 
@@ -663,7 +706,7 @@ func (f *historyFeed) write(
 		defer cancel()
 	}
 
-	if len(pending.samples) > 0 {
+	if samples && len(pending.samples) > 0 {
 		if err := feeding.provider.AppendSamples(ctx, pending.samples); err != nil {
 			feeding.counts.failed.Add(1)
 			f.log.WarnContext(ctx, "a history provider refused a batch of samples",
@@ -685,7 +728,11 @@ func (f *historyFeed) write(
 		}
 	}
 
-	pending.samples = pending.samples[:0]
+	if samples {
+		pending.samples = pending.samples[:0]
+		pending.since = time.Time{}
+	}
+
 	pending.facts = pending.facts[:0]
 }
 

@@ -16,6 +16,7 @@
   import type { CameraPictures, CameraWatch } from './types';
   import WebrtcView from './webrtc-view.svelte';
   import { cameraTools } from './camera-tools.svelte';
+  import { turnClasses } from './turn';
   const tools = cameraTools();
 
   let {
@@ -201,34 +202,40 @@
     </p>
   {/if}
   {#if camera.serving}
-    {#if still !== undefined}
-      <img
-        src={still}
-        alt={live ? '' : alt}
-        class="absolute inset-0 size-full object-contain"
-      />
-    {/if}
-    {#if live && view !== undefined}
-      <div class="absolute inset-0">
-        {@render view(camera)}
+    <!-- The camera does not turn its picture, so the browser turns the still
+         and every live view by the rotation its settings name. -->
+    <div class="@container-size absolute inset-0">
+      <div data-part="camera-turn" class={turnClasses(camera.rotation)}>
+        {#if still !== undefined}
+          <img
+            src={still}
+            alt={live ? '' : alt}
+            class="absolute inset-0 size-full object-contain"
+          />
+        {/if}
+        {#if live && view !== undefined}
+          <div class="absolute inset-0">
+            {@render view(camera)}
+          </div>
+        {:else if live && pictures.live !== undefined}
+          <img
+            src={pictures.live}
+            {alt}
+            class="absolute inset-0 size-full object-contain"
+            onload={confirm}
+            onerror={fail}
+          />
+        {:else if live && watch !== undefined}
+          <WebrtcView
+            camera={camera.name}
+            label={alt}
+            {watch}
+            onFail={fail}
+            onPlaying={confirm}
+          />
+        {/if}
       </div>
-    {:else if live && pictures.live !== undefined}
-      <img
-        src={pictures.live}
-        {alt}
-        class="absolute inset-0 size-full object-contain"
-        onload={confirm}
-        onerror={fail}
-      />
-    {:else if live && watch !== undefined}
-      <WebrtcView
-        camera={camera.name}
-        label={alt}
-        {watch}
-        onFail={fail}
-        onPlaying={confirm}
-      />
-    {/if}
+    </div>
     {#if edgeControls}
       <div
         data-camera-dock=""

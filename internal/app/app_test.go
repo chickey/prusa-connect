@@ -363,6 +363,12 @@ func launchWith(t *testing.T, dir string, stderr io.Writer) *process {
 func launchOptions(t *testing.T, options Options) *process {
 	t.Helper()
 
+	// A test reads its samples back within settle, so they are written on every
+	// flush, as the facts are, and not after the long delay a deployment uses.
+	if options.historySampleDelay == 0 {
+		options.historySampleDelay = time.Nanosecond
+	}
+
 	addr := options.APIAddr
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
 	done := make(chan error, 1)

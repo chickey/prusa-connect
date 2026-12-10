@@ -3,6 +3,7 @@ package builtin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,7 +14,9 @@ import (
 	"github.com/prusa3d/prusa-connect/adapters/storage/local"
 	"github.com/prusa3d/prusa-connect/internal/extension/host"
 	"github.com/prusa3d/prusa-connect/internal/extension/registry"
+	"github.com/prusa3d/prusa-connect/internal/extension/supervised"
 	"github.com/prusa3d/prusa-connect/internal/kernel/ref"
+	"github.com/prusa3d/prusa-connect/sdk/cameraapi"
 	"github.com/prusa3d/prusa-connect/sdk/extension"
 	"github.com/prusa3d/prusa-connect/sdk/storageapi"
 )
@@ -242,3 +245,36 @@ func (p pathlessStore) DeleteMany(context.Context, []string) error {
 }
 
 func (p pathlessStore) Mkdir(context.Context, string) error { return storageapi.ErrInvalidPath }
+
+// TestACameraTurnedOtherThanAQuarterIsNotBuilt is the host's own check on a
+// declaration that never went through the settings API, such as a row an older
+// build wrote: the turn is refused before the driver is asked for a camera.
+func TestACameraTurnedOtherThanAQuarterIsNotBuilt(t *testing.T) {
+	t.Parallel()
+
+	built := false
+	registered, err := cameraapi.Declare("proof-camera", extension.Doc{
+		Summary: "A camera this case builds.", Description: "It counts its builds and serves nothing.",
+		Version: "1.0.0", Contract: cameraapi.Contract, Stability: extension.StabilityStable,
+	}, func(cameraapi.ProviderSpec) (cameraapi.Camera, error) {
+		built = true
+
+		return nil, errors.New("no camera here")
+	})
+	require.NoError(t, err)
+
+	declared, err := adoptCamera(registered)
+	require.NoError(t, err)
+
+	types, err := registry.NewFrom(declared)
+	require.NoError(t, err)
+
+	instance, err := ref.New(ref.KindCamera, "bed")
+	require.NoError(t, err)
+
+	_, err = registry.Construct[supervised.Bound](t.Context(), types, ref.KindCamera, host.Discard(),
+		registry.Spec{Ref: instance, Type: "proof-camera", Config: json.RawMessage(`{"rotation":45}`)})
+	require.ErrorIs(t, err, ErrAdapterConfig)
+	require.Contains(t, err.Error(), "rotation")
+	require.False(t, built, "a camera with a refused turn reached its driver")
+}

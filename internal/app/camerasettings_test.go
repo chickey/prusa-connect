@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -234,6 +235,27 @@ func TestACameraIsJudgedByItsType(t *testing.T) {
 	held, _, err := book.find(t.Context(), "gate")
 	require.NoError(t, err)
 	require.JSONEq(t, `{"password":"hunter2","printer":"p2"}`, string(held.Config))
+}
+
+// TestACameraIsTurnedOnlyByAQuarterTurn is the write: any other turn is refused
+// and the refusal names the key, and a quarter turn is kept as written.
+func TestACameraIsTurnedOnlyByAQuarterTurn(t *testing.T) {
+	t.Parallel()
+
+	book := cameraBookOn(t, newGraph(t), &planeLog{}, cameraTypes{})
+
+	_, _, err := book.PutCamera(t.Context(), cameraOperator, "door",
+		settingsSpec("generic", `{"rotation":45}`), create())
+	require.True(t, fault.HasCode(err, httpfault.CodeRequestInvalid()), "got %v", err)
+
+	var refused *fault.Fault
+	require.ErrorAs(t, err, &refused)
+	require.Contains(t, fmt.Sprint(refused.Params()), "body.config.rotation", "the refusal does not name the key")
+
+	added, _, err := book.PutCamera(t.Context(), cameraOperator, "door",
+		settingsSpec("generic", `{"rotation":90}`), create())
+	require.NoError(t, err)
+	require.JSONEq(t, `{"rotation":90}`, string(added.Config))
 }
 
 // TestARemovedPrinterTakesItsCameras holds the retirement: a printer an

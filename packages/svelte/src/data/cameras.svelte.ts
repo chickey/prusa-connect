@@ -397,7 +397,6 @@ export class Cameras {
       this.#error = undefined;
     } catch (thrown) {
       if (resets !== this.#resets) return;
-      this.#items = [];
       this.#error = faultOf(thrown);
     } finally {
       if (resets === this.#resets) this.#loading = false;

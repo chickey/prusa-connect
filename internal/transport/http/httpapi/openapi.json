@@ -1273,6 +1273,17 @@
             "description": "The name the camera was added under, which is its device id.",
             "type": "string"
           },
+          "rotation": {
+            "description": "How far clockwise to turn the camera's picture when it is drawn, in degrees. The frames themselves are not turned. Absent is 0.",
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
           "serving": {
             "description": "Whether the camera is ready right now. A camera that is not serving is listed and answers no frame.",
             "type": "boolean"

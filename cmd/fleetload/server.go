@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/prusa3d/prusa-connect/internal/app"
+	"github.com/prusa3d/prusa-connect/internal/app/resource"
 )
 
 // registrationHeadroom multiplies the fleet size to get the connector's
@@ -40,6 +41,10 @@ func serveRole(ctx context.Context, opts options) error {
 	path := filepath.Join(opts.dir, "config.yaml")
 	if err := os.WriteFile(path, []byte(coreConfig(opts)), 0o600); err != nil {
 		return fmt.Errorf("write the core configuration: %w", err)
+	}
+
+	if err := recordOpenSetup(opts.dir); err != nil {
+		return err
 	}
 
 	if opts.maxprocs > 0 {
@@ -127,9 +132,6 @@ func coreConfig(opts options) string {
 		"  authz:\n" +
 		"    database: " + slashed(filepath.Join(opts.dir, "authz.db")) + "\n" +
 		"  overlay: " + slashed(filepath.Join(opts.dir, "resources.json")) + "\n" +
-		"  history:\n" +
-		"    enabled: " + boolWord(opts.history) + "\n" +
-		"    database: " + slashed(filepath.Join(opts.dir, "history.db")) + "\n" +
 		"  connectors:\n" +
 		"    prusa-xbuddy:\n" +
 		"      type: xbuddy\n" +
@@ -145,16 +147,40 @@ func coreConfig(opts options) string {
 		config += "  postgres:\n    dsn: \"" + opts.dsn + "\"\n"
 	}
 
+	// The same store the setup wizard declares: one SQLite file beside the
+	// configuration.
+	if opts.history {
+		config += "resources:\n" +
+			"  history:\n" +
+			"    past:\n" +
+			"      type: sqlite\n" +
+			"      config:\n" +
+			"        path: " + slashed(filepath.Join(opts.dir, "history.db")) + "\n"
+	}
+
 	return config
+}
+
+// recordOpenSetup writes the first-run decision of a server that admits every
+// printer and asks no caller for a credential. Without one, the server answers
+// every request but the first run with 503. A decision already in the overlay
+// is kept.
+func recordOpenSetup(dir string) error {
+	overlay := filepath.Join(dir, "resources.json")
+	if _, err := os.Stat(overlay); err == nil {
+		return nil
+	}
+
+	document := `{"version":1,"instances":[],` +
+		`"auth":{"mode":"` + resource.SetupOpen + `"},` +
+		`"admission":{"mode":"` + resource.AdmissionOpen + `"}}` + "\n"
+
+	if err := os.WriteFile(overlay, []byte(document), 0o600); err != nil {
+		return fmt.Errorf("record the first-run decision: %w", err)
+	}
+
+	return nil
 }
 
 // slashed returns a path with forward slashes, which are safe in YAML.
 func slashed(path string) string { return filepath.ToSlash(path) }
-
-func boolWord(value bool) string {
-	if value {
-		return "true"
-	}
-
-	return "false"
-}

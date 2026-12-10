@@ -45,6 +45,12 @@ the live view. While the camera is connected, three tabs hold the rest:
 - **Information** shows the camera's name, firmware, hardware, temperature,
   network and SD card. The name can be changed here.
 
+**Turn the picture by 90°** is the button with a round arrow over a camera's
+picture. Each press turns it a quarter further clockwise, and the fourth turns
+it back. The turn is the camera's own setting in the core, the same one its
+settings on the printer's Cameras tab change. The turn pad then turns the
+camera the way the picture shows.
+
 Changing anything takes a person who may operate the camera. The module keeps
 the picture interval and the stream, and tells the camera each time it
 connects. The camera keeps the rest itself, so it changes only while the

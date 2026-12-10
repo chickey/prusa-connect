@@ -94,6 +94,7 @@ var (
 	ErrNameTaken    = errors.New("link: the printer holds a file of that name")
 	ErrNotReady     = errors.New("link: the printer is not ready to print")
 	ErrPrintRefused = errors.New("link: the printer refused to start the print")
+	ErrBusy         = errors.New("link: the printer or the server is busy")
 	ErrNoStorage    = errors.New("link: no such storage")
 	// ErrCannotAsk is an Access the operator did not let the module ask. The
 	// print itself is then the check.
@@ -355,7 +356,7 @@ func (s *Service) deliver(ctx context.Context, upload Upload, printer Printer) e
 // failure, such as the slicer going away mid-call, the printer may be reading
 // it, and the sweep removes it later.
 func refusedBeforeTransfer(err error) bool {
-	for _, refusal := range []error{ErrNoPrinter, ErrDenied, ErrNameTaken, ErrNotReady, ErrPrintRefused} {
+	for _, refusal := range []error{ErrNoPrinter, ErrDenied, ErrNameTaken, ErrNotReady, ErrPrintRefused, ErrBusy} {
 		if errors.Is(err, refusal) {
 			return true
 		}

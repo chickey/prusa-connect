@@ -130,6 +130,8 @@ func deviceRefusal(err error) error {
 		return fmt.Errorf("%w: %w", link.ErrNotReady, err)
 	case errors.Is(err, deviceapi.ErrPrintRefused), errors.Is(err, deviceapi.ErrPrintFailed):
 		return fmt.Errorf("%w: %w", link.ErrPrintRefused, err)
+	case errors.Is(err, deviceapi.ErrBusy):
+		return fmt.Errorf("%w: %w", link.ErrBusy, err)
 	default:
 		return err
 	}
