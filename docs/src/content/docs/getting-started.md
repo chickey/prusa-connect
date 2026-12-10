@@ -319,8 +319,8 @@ sentence each.
 
 `mode` says whether a caller has to present a credential. `required` asks for
 one, and the same call creates the first administrator from the `account`
-field. `open` serves every request as `core.principal`, which is `operator` in
-the shipped file. With `open`, the server answers only a request sent to its
+field. `open` serves every request as `core.principal`, which is `operator`
+unless a configuration file sets it. With `open`, the server answers only a request sent to its
 address, to a name of one label, or to a local-network name such as
 `printers.local` or `farm.lan`. Any other name is refused with `HOST_REFUSED`
 until an allowed origin names it. A web page then cannot point a name it owns at
