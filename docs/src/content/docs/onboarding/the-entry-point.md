@@ -67,7 +67,7 @@ for a usage error, `1` for a failure to run (`compose/compose.go:48`).
 | `--version` | nothing. It prints the version and stops | off |
 | `--json` | nothing. It makes `--version` write machine-readable output | off |
 
-`Options.applyTo` (`internal/app/options.go:103`) lays them over the loaded
+`Options.applyTo` (`internal/app/options.go:111`) lays them over the loaded
 configuration, and validation runs afterwards, so a flag can no more start a
 broken process than a file key can.
 

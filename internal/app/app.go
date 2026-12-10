@@ -228,14 +228,12 @@ func serve(
 	// plane's own feed. A deployment that declares none opens no file, runs no
 	// migration and holds no subscription, and that needs no branch here.
 	supervision, err := startPlane(
-		ctx,
-		logger,
-		hub,
-		metrics,
+		ctx, logger, hub, metrics,
 		moduleDataRoot(core),
 		!core.ModulesOn(), core.SafeMode, core.ModulesSwitchOff,
 		opts.Reaper,
 		storageGuard{core: core, configPath: opts.ConfigPath, log: logger}.refuse,
+		opts.historySampleDelay,
 	)
 	if err != nil {
 		return err

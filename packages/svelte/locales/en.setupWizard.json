@@ -139,6 +139,7 @@
   "setupWizard.history.label": "Keep the history of each printer",
   "setupWizard.history.retention": "Keep it for",
   "setupWizard.history.retentionHint": "Older samples and events are removed. The command log and the transfers are kept. A longer time needs more disk space.",
+  "setupWizard.history.wear": "The history writes to the disk all the time, and this wears out an SD card sooner. On a Raspberry Pi, keep the data on a USB SSD or on a high-endurance SD card.",
   "setupWizard.identity.confirm": "Confirm the password",
   "setupWizard.identity.custom.link": "Writing an identity provider",
   "setupWizard.identity.custom.note": "Using a sign-in system other than OpenID Connect, such as LDAP or SAML? An extension connects it to this server.",

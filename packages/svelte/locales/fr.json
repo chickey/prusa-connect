@@ -169,6 +169,7 @@
   "setupWizard.history.label": "Conserver l'historique de chaque imprimante",
   "setupWizard.history.retention": "Durée de conservation",
   "setupWizard.history.retentionHint": "Les mesures et événements plus anciens sont supprimés. Le journal des commandes et les transferts sont conservés. Une durée plus longue demande plus d'espace disque.",
+  "setupWizard.history.wear": "L'historique écrit sur le disque en permanence, ce qui use plus vite une carte SD. Sur un Raspberry Pi, conservez les données sur un SSD USB ou sur une carte SD haute endurance.",
   "setupWizard.identity.confirm": "Confirmer le mot de passe",
   "setupWizard.identity.custom.link": "Écrire un fournisseur d'identité",
   "setupWizard.identity.custom.note": "Vous utilisez un autre système de connexion qu'OpenID Connect, comme LDAP ou SAML ? Une extension le relie à ce serveur.",

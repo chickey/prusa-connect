@@ -521,6 +521,7 @@ func TestThePlaneHoldsAnInstalledModuleWhileModulesAreOff(t *testing.T) {
 		install.SwitchOff{},
 		nil,
 		nil,
+		0,
 	)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = supervision.shutdown(context.WithoutCancel(t.Context()), discard(), time.Second) })
